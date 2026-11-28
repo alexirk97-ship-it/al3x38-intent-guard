@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.2.0)
+## Как устроен конвейер защиты (v1.2.1)
 
 ```text
 [Запрос пользователя + Ответ LLM + Вызовы инструментов + Логиты]
@@ -179,7 +179,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-### 5. High-Load SQL-хранилище и самокоррекция агентов (`v1.2.0`)
+### 5. High-Load SQL-хранилище и самокоррекция агентов (`v1.2.1`)
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
@@ -201,6 +201,35 @@ if __name__ == "__main__":
 ```
 
 ---
+
+### 6. Выгрузка сессий из ОЗУ, очистка кэша и защита путей (v1.2.1)
+
+```python
+import asyncio
+from al3x38_intent_guard import GuardConfig, IntentGuardCore, OllamaLocalEmbedder
+from al3x38_intent_guard.embedders import LRUEmbedderCache
+
+async def main():
+    cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
+    cfg = GuardConfig(blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault"))
+    guard = IntentGuardCore(cache, cfg=cfg)
+
+    # Выгрузить неактивного пользователя из ОЗУ (доверие, профиль и цель сохраняются в StateStore)
+    await guard.evict_session("user_42")
+
+    # Освободить чистый кэш векторов при нехватке ОЗУ (карантин угроз остаётся защищённым)
+    cache.clear(include_threats=False)
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+## Что нового в версии 1.2.1
+
+* **Выгрузка неактивных сессий из ОЗУ (`evict_session`):** добавлен метод `await guard.evict_session(session_id)`, который освобождает оперативную память от неактивных пользователей, не удаляя их рейтинг доверия, профиль и цель из `StateStore`.
+* **Персистентность эталонных целей (`goal` в `StateStore`):** цели сессий, заданные через `set_session_goal()`, теперь автоматически сохраняются в хранилище и восстанавливаются после перезапуска или выгрузки из ОЗУ.
+* **Публичная очистка кэша (`LRUEmbedderCache.clear`):** добавлен метод `cache.clear(include_threats=False)` для освобождения ОЗУ под нагрузкой при сохранении карантина угроз по умолчанию.
+* **Защита аргументов от Path Traversal (`blocked_arg_patterns`):** в `GuardConfig` добавлен настраиваемый список запрещённых паттернов путей (по умолчанию `("..", "/etc/", "/var/", "system32")`) для блокировки подмены директорий при вызове привилегированных функций.
 
 ## Что нового в версии 1.2.0
 
@@ -231,6 +260,7 @@ if __name__ == "__main__":
 * **Репозиторий на GitHub:** [alexirk97-ship-it/al3x38-intent-guard](https://github.com/alexirk97-ship-it/al3x38-intent-guard)
 * **Страница пакета на PyPI:** [al3x38-intent-guard](https://pypi.org/project/al3x38-intent-guard/)
 * **Зеркало для Raspberry Pi (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/
+* **Примеры и рецепты интеграции:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/tree/main/examples
 * **Архитектурные инварианты:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/ARCHITECTURE.md
 * **Техническая спецификация Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Техническая спецификация Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md

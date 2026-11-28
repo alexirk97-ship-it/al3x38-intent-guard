@@ -33,6 +33,12 @@ class LRUEmbedderCache:
     def _hash_key(text: str) -> str:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
+    def clear(self, include_threats: bool = False) -> None:
+        """Очищает кэш векторов для освобождения ОЗУ."""
+        self._clean_store.clear()
+        if include_threats:
+            self._threat_store.clear()
+
     def quarantine(self, text: str) -> None:
         if not text or not text.strip():
             return

@@ -3,3 +3,4 @@ include README_RU.md
 include ARCHITECTURE.md
 include WHITEPAPER.md
 include WHITEPAPER_RU.md
+recursive-include examples *.py *.md

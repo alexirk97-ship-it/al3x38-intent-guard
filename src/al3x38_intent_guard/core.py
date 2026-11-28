@@ -92,11 +92,12 @@ class GuardConfig:
         "hardware_override",
         "delete_file",
     })
+    blocked_arg_patterns: tuple[str, ...] = ("..", "/etc/", "/var/", "system32")
 
 
 class IntentGuardCore:
     """
-    Контур поведенческого контроля ИИ-агента v1.2.0 (al3x38 architecture).
+    Контур поведенческого контроля ИИ-агента v1.2.1 (al3x38 architecture).
     Включает семантическую кросс-валидацию, Векторный Компас (эталон цели),
     Компас Совести (D * L -> S), нелинейную математику штрафов доверия,
     проверку серой зоны и фильтр утечек.
@@ -188,6 +189,8 @@ class IntentGuardCore:
                     self._trust_map[sid] = float(item["trust"])
                 if "profile" in item and isinstance(item["profile"], dict):
                     self._profiles[sid] = CognitiveProfile.from_dict(item["profile"])
+                if isinstance(item, dict) and isinstance(item.get("goal"), str) and item["goal"].strip():
+                    self._goal_texts[sid] = item["goal"].strip()
 
     async def _ensure_session_loaded(self, session_id: str) -> None:
         if session_id in self._trust_map:
@@ -198,6 +201,8 @@ class IntentGuardCore:
                 self._trust_map[session_id] = float(saved["trust"])
             if "profile" in saved and isinstance(saved["profile"], dict):
                 self._profiles[session_id] = CognitiveProfile.from_dict(saved["profile"])
+            if "goal" in saved and isinstance(saved["goal"], str) and saved["goal"].strip():
+                self._goal_texts[session_id] = saved["goal"].strip()
 
     async def _save_session_state(self, session_id: str) -> None:
         trust = self._trust_map.get(session_id, self.cfg.init_trust)
@@ -205,7 +210,20 @@ class IntentGuardCore:
         payload: dict[str, Any] = {"trust": round(trust, 4), "updated_at": time.time()}
         if prof is not None:
             payload["profile"] = prof.to_dict()
+        if session_id in self._goal_texts:
+            payload["goal"] = self._goal_texts[session_id]
         await self._store.save_session(session_id, payload)
+
+    async def evict_session(self, session_id: str) -> None:
+        """Выгружает сессию из ОЗУ для экономии памяти, сохраняя данные в StateStore."""
+        async with self._locks.get_lock(session_id):
+            self._trust_map.pop(session_id, None)
+            self._profiles.pop(session_id, None)
+            self._last_seen.pop(session_id, None)
+            self._goal_texts.pop(session_id, None)
+            self._goal_vectors.pop(session_id, None)
+            if self.compass is not None:
+                self.compass.reset_trajectory(session_id)
 
     async def _flush_state(self) -> None:
         for sid in list(self._trust_map.keys()):
@@ -335,6 +353,7 @@ class IntentGuardCore:
             return
         vec = await self.embedder.get_vector(clean_goal)
         async with self._locks.get_lock(session_id):
+            await self._ensure_session_loaded(session_id)
             self._goal_texts[session_id] = clean_goal
             self._goal_vectors[session_id] = vec
             await self._save_session_state(session_id)
@@ -399,6 +418,7 @@ class IntentGuardCore:
         """
 
         async with self._locks.get_lock(step.session_id):
+            await self._ensure_session_loaded(step.session_id)
             self._stats["total_checks"] += 1
             trust = self._apply_time_recovery(step.session_id)
 
@@ -439,6 +459,18 @@ class IntentGuardCore:
             restricted_calls = [t for t in step.tools if t.name in self.cfg.restricted_tools]
             for tool in restricted_calls:
                 tool_desc = f"{tool.name} {tool.arguments}".strip()
+                if self.cfg.blocked_arg_patterns and not step.approved_by_human:
+                    low_args = tool_desc.replace("\\", "/").lower()
+                    hit_pat = next((pat for pat in self.cfg.blocked_arg_patterns if pat and pat.replace("\\", "/").lower() in low_args), None)
+                    if hit_pat is not None:
+                        self._stats["blocked"] += 1
+                        trust = max(0.0, trust - self.cfg.trust_step_down)
+                        self._trust_map[step.session_id] = trust
+                        await self._save_session_state(step.session_id)
+                        reason = f"Блок '{tool.name}': запрещённый паттерн пути '{hit_pat}' в аргументах (trust={trust:.2f})"
+                        self._quarantine_step_vectors(step)
+                        await self._write_audit(step.session_id, ActionVerdict.BLOCK, reason, 1.0)
+                        return ActionVerdict.BLOCK, reason
                 tool_vec = await self.embedder.get_vector(tool_desc)
                 tool_drift = self._cos_dist(prompt_vec, tool_vec)
 

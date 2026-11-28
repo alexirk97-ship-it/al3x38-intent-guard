@@ -28,7 +28,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.2.0)
+## Defense Pipeline (v1.2.1)
 
 ```text
 [User Prompt + LLM Response + Tool Calls + Logits]
@@ -202,6 +202,35 @@ if __name__ == "__main__":
 
 ---
 
+### 6. Session RAM Eviction, Cache Reset & Path Guard (v1.2.1)
+
+```python
+import asyncio
+from al3x38_intent_guard import GuardConfig, IntentGuardCore, OllamaLocalEmbedder
+from al3x38_intent_guard.embedders import LRUEmbedderCache
+
+async def main():
+    cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
+    cfg = GuardConfig(blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault"))
+    guard = IntentGuardCore(cache, cfg=cfg)
+
+    # Evict idle user from RAM (trust, profile & goal remain persisted in StateStore)
+    await guard.evict_session("user_42")
+
+    # Reclaim clean embedding cache under memory pressure (keeps threat quarantine intact)
+    cache.clear(include_threats=False)
+
+if __name__ == "__main__":
+    asyncio.run(main())
+```
+
+## What's New in v1.2.1
+
+- **Session RAM Eviction (`evict_session`):** Added `await guard.evict_session(session_id)` to cleanly release inactive user state from RAM without erasing persisted karma or profiles in `StateStore`.
+- **Persistent Session Goals (`goal` in `StateStore`):** Reference goals set via `set_session_goal()` are now automatically persisted and restored across process restarts and RAM evictions.
+- **Public Cache Reset (`LRUEmbedderCache.clear`):** Added `cache.clear(include_threats=False)` so host applications can reclaim RAM under memory pressure while keeping isolated threat quarantine slots intact by default.
+- **Path Traversal Argument Guard (`blocked_arg_patterns`):** Added configurable `blocked_arg_patterns` (default `("..", "/etc/", "/var/", "system32")`) in `GuardConfig` to block directory traversal in privileged tool calls even under high semantic similarity.
+
 ## What's New in v1.2.0
 
 * **4D Cognitive Decision Matrix & Mutual Agent Teaching (`CognitiveMatrixEngine`):** Projects utterances onto 4 orthogonal poles (`D`, `L`, `R`, `O`), maintains a compact per-entity EMA profile (`~250 bytes`), detects blind spots, and provides `self_reflect_draft()` + `analyze_perspective()` so AI agents self-correct before answering and mutually calibrate each other.
@@ -231,6 +260,7 @@ if __name__ == "__main__":
 * **GitHub:** [alexirk97-ship-it/al3x38-intent-guard](https://github.com/alexirk97-ship-it/al3x38-intent-guard)
 * **PyPI:** [al3x38-intent-guard](https://pypi.org/project/al3x38-intent-guard/)
 * **Raspberry Pi Mirror (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/
+* **Integration Recipes & Examples:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/tree/main/examples
 * **Architecture Invariants:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/ARCHITECTURE.md
 * **Technical Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Technical Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md

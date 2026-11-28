@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.2.0)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.2.1)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -72,7 +72,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 * **Stream Interceptor (`verify_stream`):** Token-level sliding window validator that halts streaming generation mid-flight upon secret leak or semantic drift, rewarding session trust strictly once upon full, clean completion.
 
 
-## 5. High-Load Persistence & 4D Cognitive Decision Matrix (`v1.2.0`)
+## 5. High-Load Persistence & 4D Cognitive Decision Matrix (`v1.2.1`)
 
 * **Sharded Concurrency (`ShardedLockPool`):** Uses a `256`-shard loop-safe `asyncio.Lock` pool hashed via `BLAKE2b(session_id)`.
 * **Pluggable `StateStore` (`storage.py`):** Decouples session persistence via `MemoryStateStore`, `JsonFileStateStore` (debounce flush), and `SQLStateStore` (DB-API 2.0 for SQLite, MySQL, PostgreSQL).

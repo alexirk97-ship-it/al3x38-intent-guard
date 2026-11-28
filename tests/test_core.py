@@ -77,7 +77,7 @@ class MockSemanticEmbedder:
 
 
 def test_version() -> None:
-    assert __version__ == "1.2.0"
+    assert __version__ == "1.2.1"
 
 
 def test_bilingual_and_language_presets() -> None:
@@ -245,7 +245,7 @@ def test_high_load_sharded_locks_and_sql_store(tmp_path) -> None:
         await asyncio.gather(*[_worker(f"cluster_user_{i}") for i in range(12)])
         assert await store.count_sessions() == 12
 
-        # ерезапуск воркера с той же : профиль и доверие восстанавливаются без потерь
+        # Перезапуск воркера с той же : профиль и доверие восстанавливаются без потерь
         guard_restarted = IntentGuardCore(embedder, state_store=SQLStateStore.from_sqlite(db_path))
         guide = await guard_restarted.analyze_perspective("cluster_user_0", "full_harmony next step")
         assert guide is not None
@@ -269,7 +269,7 @@ def test_cognitive_matrix_self_reflection_and_peer_teaching(tmp_path) -> None:
         assert good_draft is not None
         assert good_draft.needs_self_correction is False
 
-        # 2. заимное обучение двух агентов через передачу векторного паспорта профиля
+        # 2. Взаимное обучение двух агентов через передачу векторного паспорта профиля
         await guard.analyze_perspective("agent_beta", "harsh_truth blunt aggressive statement")
         beta_exported = guard.export_profile("agent_beta")
 
