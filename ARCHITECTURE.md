@@ -80,5 +80,5 @@ All applied intelligence connects to the core through minimal, dependency-free i
 
 ## 6. Interpreter-Level Runtime Interception (1.3.0)
 
-* **Bytecode & Audit Hybrid (RuntimeMonitoringGuard):** Combines **PEP 669 (sys.monitoring)** on ttool_id=2 (coexisting cleanly with coverage.py on ttool_id=1) with **PEP 578 (sys.addaudithook)** to intercept open() writes, socket.connect(), os.system(), and subprocess.Popen() at the VM boundary.
+* **Bytecode & Audit Hybrid (RuntimeMonitoringGuard):** Combines **PEP 669 (sys.monitoring)** on tool_id=2 (coexisting cleanly with coverage.py on tool_id=1) with **PEP 578 (sys.addaudithook)** to intercept open() writes, socket.connect(), os.system(), and subprocess.Popen() at the VM boundary.
 * **Async-Safe Context Isolation (WatchContext):** Propagates active session_id and prompt across threads via contextvars while isolating internal audit/embedding I/O against re-entrancy.

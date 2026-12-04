@@ -236,7 +236,7 @@ loop = asyncio.new_event_loop()
 threading.Thread(target=loop.run_forever, daemon=True).start()
 guard = IntentGuardCore(OfflineFastEmbedder())
 
-# По умолчанию использует ttool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (ttool_id=1)
+# По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
 with RuntimeMonitoringGuard(guard=guard, loop=loop):
     with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
         shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
@@ -244,8 +244,8 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 
 ## Что нового в версии 1.3.0
 
-* **Защита на уровне интерпретатора (RuntimeMonitoringGuard и WatchContext):** встраивается в виртуальную машину CPython 3.12+ через **PEP 669 (sys.monitoring, ttool_id=2)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, системные команды и сетевые подключения до их исполнения.
-* **Совместимость с coverage.py без конфликтов:** по умолчанию занимает слот ttool_id=2, позволяя запускать замер покрытия ветвлений Неда Батчелдера (ttool_id=1) параллельно с перехватчиком.
+* **Защита на уровне интерпретатора (RuntimeMonitoringGuard и WatchContext):** встраивается в виртуальную машину CPython 3.12+ через **PEP 669 (sys.monitoring, tool_id=2)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, системные команды и сетевые подключения до их исполнения.
+* **Совместимость с coverage.py без конфликтов:** по умолчанию занимает слот tool_id=2, позволяя запускать замер покрытия ветвлений Неда Батчелдера (tool_id=1) параллельно с перехватчиком.
 * **Расширение покрытия тестами:** добавлены тесты для парсеров OpenAI/Ollama (parsers.py) и граничных веток VM-мониторинга.
 
 ## Что нового в версии 1.2.1
