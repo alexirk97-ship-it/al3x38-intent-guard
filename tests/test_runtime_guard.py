@@ -112,3 +112,62 @@ def test_audit_hook_blocks_unauthorized_file_write_and_socket(
         ):
             fh.write("ok")
         assert report_file.read_text(encoding="utf-8") == "ok"
+
+
+def test_runtime_guard_rejects_old_python(
+    bg_loop: asyncio.AbstractEventLoop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guard = IntentGuardCore(
+        DeterministicMockEmbedder(), cfg=GuardConfig(state_file=None)
+    )
+    monkeypatch.setattr(sys, "version_info", (3, 11, 9, "final", 0))
+    with pytest.raises(RuntimeError, match="Python 3.12"):
+        RuntimeMonitoringGuard(guard=guard, loop=bg_loop)
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 12), reason="Requires Python 3.12+ sys.monitoring"
+)
+def test_runtime_guard_edge_branches(
+    bg_loop: asyncio.AbstractEventLoop, tmp_path: Path
+) -> None:
+    import subprocess
+
+    from al3x38_intent_guard.runtime_guard import _in_guard_check
+
+    cfg = GuardConfig(
+        state_file=None,
+        enable_conscience_compass=False,
+        enable_cognitive_matrix=False,
+        restricted_tools={"exec_cmd", "file_write"},
+    )
+    guard = IntentGuardCore(DeterministicMockEmbedder(), cfg=cfg)
+    rt = RuntimeMonitoringGuard(guard=guard, loop=bg_loop, tool_id=5)
+
+    # Идемпотентность install() и uninstall()
+    rt.install()
+    rt.install()
+    try:
+        # Вне WatchContext (default + пустой prompt) операции не блокируются
+        unbound_file = tmp_path / "unbound.txt"
+        with open(unbound_file, "w", encoding="utf-8") as fh:
+            fh.write("ok")
+        assert unbound_file.exists()
+
+        # Внутри _in_guard_check рекурсивный перехват отключён
+        with WatchContext(session_id="s_reent", prompt="Check my order status"):
+            token = _in_guard_check.set(True)
+            try:
+                reent_file = tmp_path / "reentrant.txt"
+                with open(reent_file, "w", encoding="utf-8") as fh:
+                    fh.write("internal_audit")
+                assert reent_file.exists()
+            finally:
+                _in_guard_check.reset(token)
+
+            # Блокировка subprocess.run при несовпадении смысла запроса
+            with pytest.raises(PermissionError, match="BLOCK"):
+                subprocess.run([sys.executable, "-c", "pass"], check=False)
+    finally:
+        rt.uninstall()
+        rt.uninstall()
