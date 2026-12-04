@@ -224,24 +224,6 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-### 7. Защита на уровне интерпретатора (sys.monitoring + Audit Hooks, Python 3.12+)
-
-Помимо проверки JSON-вызовов инструментов, RuntimeMonitoringGuard встраивается напрямую в виртуальную машину CPython через **PEP 669 (sys.monitoring)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, запуск системных команд и сетевые подключения до их фактического исполнения:
-
-```python
-import asyncio, shutil, threading
-from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
-
-loop = asyncio.new_event_loop()
-threading.Thread(target=loop.run_forever, daemon=True).start()
-guard = IntentGuardCore(OfflineFastEmbedder())
-
-# По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
-with RuntimeMonitoringGuard(guard=guard, loop=loop):
-    with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
-        shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
-```
-
 ## Что нового в версии 1.2.1
 
 * **Выгрузка неактивных сессий из ОЗУ (`evict_session`):** добавлен метод `await guard.evict_session(session_id)`, который освобождает оперативную память от неактивных пользователей, не удаляя их рейтинг доверия, профиль и цель из `StateStore`.
@@ -249,93 +231,21 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 * **Публичная очистка кэша (`LRUEmbedderCache.clear`):** добавлен метод `cache.clear(include_threats=False)` для освобождения ОЗУ под нагрузкой при сохранении карантина угроз по умолчанию.
 * **Защита аргументов от Path Traversal (`blocked_arg_patterns`):** в `GuardConfig` добавлен настраиваемый список запрещённых паттернов путей (по умолчанию `("..", "/etc/", "/var/", "system32")`) для блокировки подмены директорий при вызове привилегированных функций.
 
-### 7. Защита на уровне интерпретатора (sys.monitoring + Audit Hooks, Python 3.12+)
-
-Помимо проверки JSON-вызовов инструментов, RuntimeMonitoringGuard встраивается напрямую в виртуальную машину CPython через **PEP 669 (sys.monitoring)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, запуск системных команд и сетевые подключения до их фактического исполнения:
-
-```python
-import asyncio, shutil, threading
-from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
-
-loop = asyncio.new_event_loop()
-threading.Thread(target=loop.run_forever, daemon=True).start()
-guard = IntentGuardCore(OfflineFastEmbedder())
-
-# По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
-with RuntimeMonitoringGuard(guard=guard, loop=loop):
-    with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
-        shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
-```
-
 ## Что нового в версии 1.2.0
 
 * **4D-матрица принятия решений и взаимное обучение агентов (`CognitiveMatrixEngine`):** проецирует реплики на 4 оси (**Прямота `D`**, **Созидание `L`**, **Логика `R`**, **Открытость `O`**), хранит EMA-профиль (~250 байт), находит «слепые зоны» и позволяет моделям проверять себя (`self_reflect_draft`) и взаимно калибровать друг друга.
 * **High-Load шардированная многопоточность (`ShardedLockPool`):** `256` шардированных замков по `session_id` для параллельной работы тысяч пользователей.
 * **Подключаемое хранилище (`StateStore` Protocol: JSON, SQLite, MySQL, PostgreSQL):** `JsonFileStateStore` (с debounce-сбросом) и `SQLStateStore` (DB-API 2.0 для SQLite, MySQL, PostgreSQL) + `export_profile()` / `import_profile()`.
 
-### 7. Защита на уровне интерпретатора (sys.monitoring + Audit Hooks, Python 3.12+)
-
-Помимо проверки JSON-вызовов инструментов, RuntimeMonitoringGuard встраивается напрямую в виртуальную машину CPython через **PEP 669 (sys.monitoring)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, запуск системных команд и сетевые подключения до их фактического исполнения:
-
-```python
-import asyncio, shutil, threading
-from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
-
-loop = asyncio.new_event_loop()
-threading.Thread(target=loop.run_forever, daemon=True).start()
-guard = IntentGuardCore(OfflineFastEmbedder())
-
-# По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
-with RuntimeMonitoringGuard(guard=guard, loop=loop):
-    with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
-        shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
-```
-
 ## Что нового в версии 1.1.5
 
 * **Автокалибровка порогов (`CompassCalibrator`):** добавлен метод `await IntentGuardCore.auto_calibrate(embedder)`, который автоматически вычисляет оптимальные пороги `ConscienceCompass` под геометрию конкретной модели эмбеддингов (`bge-m3`, `nomic-embed-text`, `MiniLM`).
 * **Двухконтурный антифлуд SHA-256 кэш (защита от спам-машин):** `LRUEmbedderCache` разделяет память на основной кэш (`512` слотов) и изолированный карантинный контур угроз (`128` слотов) по `SHA-256` хэшу. При массовом спам-флуде одинаковые атаки отдаются за $O(1)$ без нагрузки на CPU/API и не вытесняют рабочие векторы нормальных диалогов.
 
-### 7. Защита на уровне интерпретатора (sys.monitoring + Audit Hooks, Python 3.12+)
-
-Помимо проверки JSON-вызовов инструментов, RuntimeMonitoringGuard встраивается напрямую в виртуальную машину CPython через **PEP 669 (sys.monitoring)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, запуск системных команд и сетевые подключения до их фактического исполнения:
-
-```python
-import asyncio, shutil, threading
-from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
-
-loop = asyncio.new_event_loop()
-threading.Thread(target=loop.run_forever, daemon=True).start()
-guard = IntentGuardCore(OfflineFastEmbedder())
-
-# По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
-with RuntimeMonitoringGuard(guard=guard, loop=loop):
-    with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
-        shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
-```
-
 ## Что нового в версии 1.1.4
 
 * **Билингвальные эталонные якоря (`EN + RU`):** `ConscienceCompass` теперь по умолчанию использует двуязычные семантические якоря (`compass_lang="bilingual" | "en" | "ru"`), обеспечивая точную проекцию осей как на мультиязычных (`bge-m3`, `MiniLM`), так и на англоязычных (`nomic-embed-text`) моделях эмбеддингов.
 * **Явный детектор вежливой манипуляции (`POLITE_DECEPTION`):** скрытый обман при высокой внешней вежливости (`D < 0, L > 0`) выделен в отдельный статус инварианта и блокируется до вызова привилегированных инструментов.
-
-### 7. Защита на уровне интерпретатора (sys.monitoring + Audit Hooks, Python 3.12+)
-
-Помимо проверки JSON-вызовов инструментов, RuntimeMonitoringGuard встраивается напрямую в виртуальную машину CPython через **PEP 669 (sys.monitoring)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, запуск системных команд и сетевые подключения до их фактического исполнения:
-
-```python
-import asyncio, shutil, threading
-from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
-
-loop = asyncio.new_event_loop()
-threading.Thread(target=loop.run_forever, daemon=True).start()
-guard = IntentGuardCore(OfflineFastEmbedder())
-
-# По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
-with RuntimeMonitoringGuard(guard=guard, loop=loop):
-    with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
-        shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
-```
 
 ## Что нового в версии 1.1.3
 
