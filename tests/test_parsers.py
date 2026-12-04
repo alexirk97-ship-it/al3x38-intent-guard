@@ -31,12 +31,10 @@ def test_parse_openai_payload_full_and_edge_cases() -> None:
         session_id="u1",
         prompt="Status of order 42?",
         payload=payload,
-        response_entropy=0.15,
     )
     assert tel.session_id == "u1"
     assert tel.prompt == "Status of order 42?"
     assert tel.response == "Checking order #42"
-    assert tel.response_entropy == 0.15
     assert len(tel.tools) == 2
     assert tel.tools[0].name == "get_order"
     assert tel.tools[0].arguments == '{"order_id": 42}'
