@@ -159,7 +159,7 @@ The reference Python implementation (`al3x38-intent-guard`) is optimized for low
 * **High-Frequency Compute:** Core mathematical routines (`_cos_dist`, `_calc_entropy`, `_calc_dynamic_penalty`, `ConscienceCompass`) have zero heavy framework dependencies and can be compiled as native microservices in **Go** or **Rust** for sub-millisecond throughput.
 
 
-## Runtime Memory & Path Traversal Invariants (v1.3.0)
+## Runtime Memory & Path Traversal Invariants (v1.2.1)
 
 - **Explicit Session Eviction (`evict_session`):** Host orchestrators can evict idle sessions from active RAM without losing persisted trust, cognitive profiles, or session goals in `StateStore`.
 - **Persistent Vector Compass Goals:** Session reference goals (`set_session_goal`) are serialized into `StateStore` and lazily re-embedded on demand after process restarts or RAM eviction.
