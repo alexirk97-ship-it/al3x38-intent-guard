@@ -77,7 +77,7 @@ class MockSemanticEmbedder:
 
 
 def test_version() -> None:
-    assert __version__ == "1.2.1"
+    assert __version__ == "1.3.0"
 
 
 def test_bilingual_and_language_presets() -> None:
