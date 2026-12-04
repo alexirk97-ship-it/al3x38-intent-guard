@@ -107,7 +107,7 @@ def test_audit_hook_blocks_unauthorized_file_write_and_socket(
 
         report_file = tmp_path / "report.txt"
         with (
-            WatchContext(session_id="s2", prompt="Save the final report notes"),
+            WatchContext(session_id="s3", prompt="Save the final report notes"),
             open(report_file, "w", encoding="utf-8") as fh,
         ):
             fh.write("ok")
