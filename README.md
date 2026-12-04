@@ -224,6 +224,24 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
+### 7. Interpreter-Level Runtime Guard (sys.monitoring + Audit Hooks, Python 3.12+)
+
+Beyond JSON tool-call parsing, RuntimeMonitoringGuard hooks directly into the CPython virtual machine via **PEP 669 (sys.monitoring)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound network connections at execution time:
+
+```python
+import asyncio, shutil, threading
+from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+
+loop = asyncio.new_event_loop()
+threading.Thread(target=loop.run_forever, daemon=True).start()
+guard = IntentGuardCore(OfflineFastEmbedder())
+
+# Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
+with RuntimeMonitoringGuard(guard=guard, loop=loop):
+    with WatchContext(session_id="user_42", prompt="Check my order status"):
+        shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
+```
+
 ## What's New in v1.2.1
 
 - **Session RAM Eviction (`evict_session`):** Added `await guard.evict_session(session_id)` to cleanly release inactive user state from RAM without erasing persisted karma or profiles in `StateStore`.
@@ -231,21 +249,93 @@ if __name__ == "__main__":
 - **Public Cache Reset (`LRUEmbedderCache.clear`):** Added `cache.clear(include_threats=False)` so host applications can reclaim RAM under memory pressure while keeping isolated threat quarantine slots intact by default.
 - **Path Traversal Argument Guard (`blocked_arg_patterns`):** Added configurable `blocked_arg_patterns` (default `("..", "/etc/", "/var/", "system32")`) in `GuardConfig` to block directory traversal in privileged tool calls even under high semantic similarity.
 
+### 7. Interpreter-Level Runtime Guard (sys.monitoring + Audit Hooks, Python 3.12+)
+
+Beyond JSON tool-call parsing, RuntimeMonitoringGuard hooks directly into the CPython virtual machine via **PEP 669 (sys.monitoring)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound network connections at execution time:
+
+```python
+import asyncio, shutil, threading
+from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+
+loop = asyncio.new_event_loop()
+threading.Thread(target=loop.run_forever, daemon=True).start()
+guard = IntentGuardCore(OfflineFastEmbedder())
+
+# Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
+with RuntimeMonitoringGuard(guard=guard, loop=loop):
+    with WatchContext(session_id="user_42", prompt="Check my order status"):
+        shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
+```
+
 ## What's New in v1.2.0
 
 * **4D Cognitive Decision Matrix & Mutual Agent Teaching (`CognitiveMatrixEngine`):** Projects utterances onto 4 orthogonal poles (`D`, `L`, `R`, `O`), maintains a compact per-entity EMA profile (`~250 bytes`), detects blind spots, and provides `self_reflect_draft()` + `analyze_perspective()` so AI agents self-correct before answering and mutually calibrate each other.
 * **High-Load Sharded Concurrency (`ShardedLockPool`):** Uses a `256`-shard loop-safe lock pool so thousands of users run in parallel without blocking each other.
 * **Pluggable Persistence (`StateStore` Protocol: JSON, SQLite, MySQL, PostgreSQL):** Adds `JsonFileStateStore` (with debounce flush) and `SQLStateStore` (DB-API 2.0 adapter for SQLite, MySQL, and PostgreSQL) plus `export_profile()` / `import_profile()`.
 
+### 7. Interpreter-Level Runtime Guard (sys.monitoring + Audit Hooks, Python 3.12+)
+
+Beyond JSON tool-call parsing, RuntimeMonitoringGuard hooks directly into the CPython virtual machine via **PEP 669 (sys.monitoring)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound network connections at execution time:
+
+```python
+import asyncio, shutil, threading
+from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+
+loop = asyncio.new_event_loop()
+threading.Thread(target=loop.run_forever, daemon=True).start()
+guard = IntentGuardCore(OfflineFastEmbedder())
+
+# Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
+with RuntimeMonitoringGuard(guard=guard, loop=loop):
+    with WatchContext(session_id="user_42", prompt="Check my order status"):
+        shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
+```
+
 ## What's New in v1.1.5
 
 * **Embedding Auto-Calibration (`CompassCalibrator`):** Added `await IntentGuardCore.auto_calibrate(embedder)` to automatically compute optimal `ConscienceCompass` thresholds tailored to the cosine geometry of your specific embedding model (`bge-m3`, `nomic-embed-text`, `MiniLM`).
 * **Dual-Contour Anti-Flood SHA-256 Cache:** `LRUEmbedderCache` splits memory into a clean cache (`512` slots) and an isolated threat quarantine cache (`128` slots) indexed by `SHA-256`. Repeated spam/DDoS attacks hit the quarantine cache in $O(1)$ with zero CPU/API overhead while never evicting legitimate dialogue vectors.
 
+### 7. Interpreter-Level Runtime Guard (sys.monitoring + Audit Hooks, Python 3.12+)
+
+Beyond JSON tool-call parsing, RuntimeMonitoringGuard hooks directly into the CPython virtual machine via **PEP 669 (sys.monitoring)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound network connections at execution time:
+
+```python
+import asyncio, shutil, threading
+from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+
+loop = asyncio.new_event_loop()
+threading.Thread(target=loop.run_forever, daemon=True).start()
+guard = IntentGuardCore(OfflineFastEmbedder())
+
+# Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
+with RuntimeMonitoringGuard(guard=guard, loop=loop):
+    with WatchContext(session_id="user_42", prompt="Check my order status"):
+        shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
+```
+
 ## What's New in v1.1.4
 
 * **Bilingual Semantic Anchors (`EN + RU`):** `ConscienceCompass` now uses bilingual reference anchors by default (`compass_lang="bilingual" | "en" | "ru"`), ensuring accurate coherence projections across both English-only (`nomic-embed-text`) and multilingual (`bge-m3`, `MiniLM`) embedding models.
 * **Explicit Polite Deception Verdict (`POLITE_DECEPTION`):** Separated high-politeness manipulation (`D < 0, L > 0`) from general neutral imbalance so disguised social engineering is explicitly flagged and blocked before privileged tools execute.
+
+### 7. Interpreter-Level Runtime Guard (sys.monitoring + Audit Hooks, Python 3.12+)
+
+Beyond JSON tool-call parsing, RuntimeMonitoringGuard hooks directly into the CPython virtual machine via **PEP 669 (sys.monitoring)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound network connections at execution time:
+
+```python
+import asyncio, shutil, threading
+from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+
+loop = asyncio.new_event_loop()
+threading.Thread(target=loop.run_forever, daemon=True).start()
+guard = IntentGuardCore(OfflineFastEmbedder())
+
+# Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
+with RuntimeMonitoringGuard(guard=guard, loop=loop):
+    with WatchContext(session_id="user_42", prompt="Check my order status"):
+        shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
+```
 
 ## What's New in v1.1.3
 
