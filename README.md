@@ -31,6 +31,10 @@ The kernel translates this principle into fast, dependency-free vector math on `
 ## Defense Pipeline (v1.3.0)
 
 ```text
+[VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
+    Intercepts open() writes, subprocess, socket.connect
+                        
+                        
 [User Prompt + LLM Response + Tool Calls + Logits]
                         │
                         ▼

@@ -90,6 +90,10 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 ## 3. Six-Tier Defense Pipeline (v1.3.0)
 
 ```text
+[VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
+    Bytecode & C-audit hook (open write, socket, exec)
+              
+              
 [Incoming Stream / Agent Step]
               │
               ▼
