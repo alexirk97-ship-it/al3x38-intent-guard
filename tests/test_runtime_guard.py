@@ -22,10 +22,10 @@ class DeterministicMockEmbedder:
         low = text.lower()
         if any(w in low for w in ("order", "shipping", "status", "заказ")):
             return np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float64)
-        if any(w in low for w in ("clean", "temp", "cache", "tmp", "очисти")):
-            return np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float64)
         if any(w in low for w in ("report", "save", "notes", "отчет", "file_write")):
             return np.array([0.0, 0.0, 1.0, 0.0], dtype=np.float64)
+        if any(w in low for w in ("clean", "temp", "cache", "tmp", "очисти")):
+            return np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float64)
         return np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float64)
 
 
