@@ -7,8 +7,7 @@ on:
     branches: [ "main" ]
 
 jobs:
-  coverage run --branch --source=al3x38_intent_guard -m pytest:
-  coverage report -m
+  pytest:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
