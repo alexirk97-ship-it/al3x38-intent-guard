@@ -130,10 +130,14 @@ class RuntimeMonitoringGuard:
             return
 
         self._mon.use_tool_id(self.tool_id, "al3x38-intent-guard")
-        self._mon.set_events(self.tool_id, self._mon.events.PY_CALL)
-        self._mon.register_callback(
-            self.tool_id, self._mon.events.PY_CALL, self._on_py_call
-        )
+        try:
+            self._mon.set_events(self.tool_id, self._mon.events.CALL)
+            self._mon.register_callback(
+                self.tool_id, self._mon.events.CALL, self._on_py_call
+            )
+        except Exception:
+            self._mon.free_tool_id(self.tool_id)
+            raise
         if self.enable_audit_hook and not self._audit_registered:
             sys.addaudithook(self._on_audit_event)
             self._audit_registered = True
@@ -146,7 +150,7 @@ class RuntimeMonitoringGuard:
             return
 
         self._mon.set_events(self.tool_id, self._mon.events.NO_EVENTS)
-        self._mon.register_callback(self.tool_id, self._mon.events.PY_CALL, None)
+        self._mon.register_callback(self.tool_id, self._mon.events.CALL, None)
         self._mon.free_tool_id(self.tool_id)
         self._installed = False
 
