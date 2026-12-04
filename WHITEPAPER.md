@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
 **Author:** AL3X38-CORE (Alex / MoRoZ)  
-**Core Version:** 1.2.1  
+**Core Version:** 1.3.0  
 **Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  
@@ -15,7 +15,7 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 1. **Static Rule Filters (Regex / YAML):** They lack semantic awareness, block legitimate users over unconventional phrasing, and are easily bypassed via character substitution (leetspeak) or adversarial framing.
 2. **Heavy ML Classifiers ("Black Boxes"):** They require expensive GPU clusters, introduce high latency, and fail to provide transparent reasoning for bans or deterministic rehabilitation paths for users.
 
-**AL3X38 Core (v1.2.1)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
+**AL3X38 Core (v1.3.0)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
 
 ---
 
@@ -87,7 +87,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ---
 
-## 3. Six-Tier Defense Pipeline (v1.2.1)
+## 3. Six-Tier Defense Pipeline (v1.3.0)
 
 ```text
 [Incoming Stream / Agent Step]
@@ -165,3 +165,7 @@ The reference Python implementation (`al3x38-intent-guard`) is optimized for low
 - **Persistent Vector Compass Goals:** Session reference goals (`set_session_goal`) are serialized into `StateStore` and lazily re-embedded on demand after process restarts or RAM eviction.
 - **Two-Contour Cache Reclamation (`LRUEmbedderCache.clear`):** Clears clean embedding slots under RAM pressure while preserving isolated SHA-256 threat quarantine vectors by default.
 - **Path Traversal Guard (`blocked_arg_patterns`):** Privileged tool invocations are screened against configurable path traversal patterns (e.g., `..`, `/etc/`, `/var/`, `system32`) prior to execution.
+
+## 6. Interpreter-Level Runtime Guard (1.3.0)
+
+For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment below the Python application layer by combining **PEP 669 (sys.monitoring)** bytecode callbacks (	ool_id=2) with **PEP 578 (sys.addaudithook)** C-level hooks, blocking unauthorized file mutations, subprocess execution, and network exfiltration even when invoked outside JSON tool wrappers.
