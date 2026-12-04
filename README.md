@@ -236,7 +236,7 @@ loop = asyncio.new_event_loop()
 threading.Thread(target=loop.run_forever, daemon=True).start()
 guard = IntentGuardCore(OfflineFastEmbedder())
 
-# Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
+# Uses ttool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (ttool_id=1)
 with RuntimeMonitoringGuard(guard=guard, loop=loop):
     with WatchContext(session_id="user_42", prompt="Check my order status"):
         shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
@@ -244,8 +244,8 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 
 ## What's New in v1.3.0
 
-- **Interpreter-Level Runtime Guard (RuntimeMonitoringGuard & WatchContext):** Hooks directly into CPython 3.12+ via **PEP 669 (sys.monitoring, 	ool_id=2)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound socket connections before execution.
-- **Zero-Conflict coverage.py Coexistence:** Uses 	ool_id=2 by default so Ned Batchelder's coverage.py (	ool_id=1) runs side by side with branch coverage enabled.
+- **Interpreter-Level Runtime Guard (RuntimeMonitoringGuard & WatchContext):** Hooks directly into CPython 3.12+ via **PEP 669 (sys.monitoring, ttool_id=2)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound socket connections before execution.
+- **Zero-Conflict coverage.py Coexistence:** Uses ttool_id=2 by default so Ned Batchelder's coverage.py (ttool_id=1) runs side by side with branch coverage enabled.
 - **Expanded Test Suite:** Added comprehensive tests for OpenAI/Ollama payload parsers (parsers.py) and VM bytecode/audit hooks.
 
 ## What's New in v1.2.1
