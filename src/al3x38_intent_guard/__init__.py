@@ -1,7 +1,11 @@
-from .cognitive_matrix import CognitiveMatrixEngine, CognitiveProfile, PerspectiveGuidance
 from .calibration import (
     CalibrationReport,
     CompassCalibrator,
+)
+from .cognitive_matrix import (
+    CognitiveMatrixEngine,
+    CognitiveProfile,
+    PerspectiveGuidance,
 )
 from .conscience_compass import (
     ConscienceCompass,
@@ -23,10 +27,17 @@ from .embedders import (
     OllamaLocalEmbedder,
     OpenAICompatEmbedder,
 )
-from .storage import JsonFileStateStore, MemoryStateStore, ShardedLockPool, SQLStateStore, StateStore
 from .parsers import (
     parse_ollama_payload,
     parse_openai_payload,
+)
+from .runtime_guard import RuntimeMonitoringGuard, WatchContext
+from .storage import (
+    JsonFileStateStore,
+    MemoryStateStore,
+    ShardedLockPool,
+    SQLStateStore,
+    StateStore,
 )
 
 __version__ = "1.2.1"
@@ -51,11 +62,13 @@ __all__ = [
     "OllamaLocalEmbedder",
     "OpenAICompatEmbedder",
     "PerspectiveGuidance",
+    "RuntimeMonitoringGuard",
     "SQLStateStore",
     "ShardedLockPool",
     "StateStore",
     "StepTelemetry",
     "ToolInvocation",
+    "WatchContext",
     "__version__",
     "parse_ollama_payload",
     "parse_openai_payload",
