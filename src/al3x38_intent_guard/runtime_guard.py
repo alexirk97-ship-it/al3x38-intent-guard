@@ -54,7 +54,7 @@ _SAFE_BUILTINS: frozenset[int] = frozenset(
 )
 
 
-@dataclass(frozen=True)
+@dataclass
 class WatchContext:
     """Binds a synchronous execution block to an active IntentGuard session."""
 
