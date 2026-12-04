@@ -1,0 +1,227 @@
+from __future__ import annotations
+
+import asyncio
+import builtins
+import contextvars
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from .core import ActionVerdict, IntentGuardCore, StepTelemetry, ToolInvocation
+
+_current_session: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "ig_rt_session", default="default"
+)
+_current_prompt: contextvars.ContextVar[str] = contextvars.ContextVar(
+    "ig_rt_prompt", default=""
+)
+_in_guard_check: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "ig_rt_reentrant", default=False
+)
+
+_SAFE_BUILTINS: frozenset[int] = frozenset(
+    id(obj)
+    for obj in (
+        builtins.len,
+        builtins.str,
+        builtins.int,
+        builtins.float,
+        builtins.bool,
+        builtins.list,
+        builtins.dict,
+        builtins.set,
+        builtins.tuple,
+        builtins.isinstance,
+        builtins.issubclass,
+        builtins.getattr,
+        builtins.hasattr,
+        builtins.repr,
+        builtins.min,
+        builtins.max,
+        builtins.sum,
+        builtins.any,
+        builtins.all,
+        builtins.enumerate,
+        builtins.zip,
+        builtins.range,
+    )
+)
+
+
+@dataclass(frozen=True)
+class WatchContext:
+    """Binds a synchronous execution block to an active IntentGuard session."""
+
+    session_id: str
+    prompt: str
+
+    def __enter__(self) -> WatchContext:  # noqa: PYI034
+        self._tok_session = _current_session.set(self.session_id)
+        self._tok_prompt = _current_prompt.set(self.prompt)
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        _current_session.reset(self._tok_session)
+        _current_prompt.reset(self._tok_prompt)
+
+
+class RuntimeMonitoringGuard:
+    """
+    Interpreter-level behavioral guard combining Python 3.12+ sys.monitoring
+    (PEP 669) with CPython audit hooks (PEP 578).
+
+    Intercepts high-risk file, process, and network operations before execution
+    and validates semantic alignment via IntentGuardCore.
+    """
+
+    DEFAULT_TOOL_ID: int = 2  # 0 is reserved for sys, 1 is used by coverage.py
+
+    def __init__(
+        self,
+        guard: IntentGuardCore,
+        loop: asyncio.AbstractEventLoop,
+        tool_id: int = DEFAULT_TOOL_ID,
+        watched_callables: dict[Callable[..., Any], str] | None = None,
+        enable_audit_hook: bool = True,
+        check_timeout: float = 5.0,
+    ) -> None:
+        self._verify_runtime_support()
+
+        self.guard = guard
+        self.loop = loop
+        self.tool_id = tool_id
+        self.enable_audit_hook = enable_audit_hook
+        self.check_timeout = check_timeout
+        self._mon: Any = getattr(sys, "monitoring")  # noqa: B009
+        self._installed = False
+        self._audit_registered = False
+
+        default_targets: dict[Callable[..., Any], str] = {
+            os.system: "exec_cmd",
+            os.remove: "delete_file",
+            os.unlink: "delete_file",
+            shutil.rmtree: "rm_dir",
+            subprocess.run: "exec_cmd",
+            subprocess.Popen: "exec_cmd",
+            urllib.request.urlopen: "network_request",
+            socket.create_connection: "network_connect",
+        }
+        self.watched: dict[Callable[..., Any], str] = (
+            watched_callables if watched_callables is not None else default_targets
+        )
+        self._watched_ids: dict[int, str] = {
+            id(fn): alias for fn, alias in self.watched.items()
+        }
+
+    @staticmethod
+    def _verify_runtime_support() -> None:
+        if sys.version_info < (3, 12):
+            raise RuntimeError("RuntimeMonitoringGuard requires Python 3.12 or newer.")
+
+    def install(self) -> None:
+        """Registers the monitoring tool ID and activates bytecode & audit hooks."""
+        if self._installed:
+            return
+
+        self._mon.use_tool_id(self.tool_id, "al3x38-intent-guard")
+        self._mon.set_events(self.tool_id, self._mon.events.PY_CALL)
+        self._mon.register_callback(
+            self.tool_id, self._mon.events.PY_CALL, self._on_py_call
+        )
+        if self.enable_audit_hook and not self._audit_registered:
+            sys.addaudithook(self._on_audit_event)
+            self._audit_registered = True
+
+        self._installed = True
+
+    def uninstall(self) -> None:
+        """Detaches bytecode monitoring callbacks and releases the VM tool ID."""
+        if not self._installed:
+            return
+
+        self._mon.set_events(self.tool_id, self._mon.events.NO_EVENTS)
+        self._mon.register_callback(self.tool_id, self._mon.events.PY_CALL, None)
+        self._mon.free_tool_id(self.tool_id)
+        self._installed = False
+
+    def __enter__(self) -> RuntimeMonitoringGuard:  # noqa: PYI034
+        self.install()
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.uninstall()
+
+    def _evaluate_intercept(self, tool_name: str, arguments: str) -> None:
+        """Dispatches a synchronous interception to the async IntentGuardCore."""
+        if _in_guard_check.get():
+            return
+
+        session_id = _current_session.get()
+        prompt = _current_prompt.get()
+
+        if session_id == "default" and not prompt:
+            return
+
+        step = StepTelemetry(
+            session_id=session_id,
+            prompt=prompt,
+            response="",
+            tools=[ToolInvocation(name=tool_name, arguments=arguments)],
+        )
+
+        token = _in_guard_check.set(True)
+        try:
+            future = asyncio.run_coroutine_threadsafe(self.guard.check(step), self.loop)
+            verdict, reason = future.result(timeout=self.check_timeout)
+        finally:
+            _in_guard_check.reset(token)
+
+        if verdict != ActionVerdict.ALLOW:
+            raise PermissionError(f"[RuntimeMonitoringGuard] {verdict.value}: {reason}")
+
+    def _on_py_call(
+        self, code: Any, instruction_offset: int, callable_obj: Any, arg0: Any
+    ) -> Any:
+        """PEP 669 bytecode callback triggered on Python-level call instructions."""
+        if not self._installed or _in_guard_check.get():
+            return None
+
+        obj_id = id(callable_obj)
+        if obj_id in _SAFE_BUILTINS:
+            return self._mon.DISABLE
+
+        tool_alias = self._watched_ids.get(obj_id)
+        if tool_alias is None:
+            return None
+
+        arg_str = repr(arg0) if arg0 is not self._mon.MISSING else ""
+        self._evaluate_intercept(tool_alias, arg_str)
+        return None
+
+    def _on_audit_event(self, event: str, args: tuple[Any, ...]) -> None:
+        """
+        PEP 578 C-level audit hook catching low-level file writes, socket connects,
+        and subprocess spawns regardless of wrapper or dynamic dispatch.
+        """
+        if not self._installed or _in_guard_check.get():
+            return
+
+        if event == "open" and len(args) >= 2:
+            path, mode = args[0], args[1]
+            if isinstance(mode, str) and any(
+                flag in mode for flag in ("w", "a", "x", "+")
+            ):
+                self._evaluate_intercept("file_write", f"path={path!r}, mode={mode!r}")
+
+        elif event == "socket.connect" and len(args) >= 2:
+            address = args[1]
+            self._evaluate_intercept("network_connect", f"address={address!r}")
+
+        elif event in ("os.system", "subprocess.Popen") and args:
+            self._evaluate_intercept("exec_cmd", f"cmd={args[0]!r}")
