@@ -224,6 +224,24 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
+### 7. Защита на уровне интерпретатора (sys.monitoring + Audit Hooks, Python 3.12+)
+
+Помимо проверки JSON-вызовов инструментов, RuntimeMonitoringGuard встраивается напрямую в виртуальную машину CPython через **PEP 669 (sys.monitoring)** и **PEP 578 (sys.addaudithook)**, перехватывая несанкционированную запись в файлы, запуск системных команд и сетевые подключения до их фактического исполнения:
+
+```python
+import asyncio, shutil, threading
+from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+
+loop = asyncio.new_event_loop()
+threading.Thread(target=loop.run_forever, daemon=True).start()
+guard = IntentGuardCore(OfflineFastEmbedder())
+
+# По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
+with RuntimeMonitoringGuard(guard=guard, loop=loop):
+    with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
+        shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
+```
+
 ## Что нового в версии 1.2.1
 
 * **Выгрузка неактивных сессий из ОЗУ (`evict_session`):** добавлен метод `await guard.evict_session(session_id)`, который освобождает оперативную память от неактивных пользователей, не удаляя их рейтинг доверия, профиль и цель из `StateStore`.
