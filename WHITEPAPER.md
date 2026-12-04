@@ -159,13 +159,13 @@ The reference Python implementation (`al3x38-intent-guard`) is optimized for low
 * **High-Frequency Compute:** Core mathematical routines (`_cos_dist`, `_calc_entropy`, `_calc_dynamic_penalty`, `ConscienceCompass`) have zero heavy framework dependencies and can be compiled as native microservices in **Go** or **Rust** for sub-millisecond throughput.
 
 
-## Runtime Memory & Path Traversal Invariants (v1.2.1)
+## Runtime Memory & Path Traversal Invariants (v1.3.0)
 
 - **Explicit Session Eviction (`evict_session`):** Host orchestrators can evict idle sessions from active RAM without losing persisted trust, cognitive profiles, or session goals in `StateStore`.
 - **Persistent Vector Compass Goals:** Session reference goals (`set_session_goal`) are serialized into `StateStore` and lazily re-embedded on demand after process restarts or RAM eviction.
 - **Two-Contour Cache Reclamation (`LRUEmbedderCache.clear`):** Clears clean embedding slots under RAM pressure while preserving isolated SHA-256 threat quarantine vectors by default.
 - **Path Traversal Guard (`blocked_arg_patterns`):** Privileged tool invocations are screened against configurable path traversal patterns (e.g., `..`, `/etc/`, `/var/`, `system32`) prior to execution.
 
-## 6. Interpreter-Level Runtime Guard (1.3.0)
+## 6. Interpreter-Level Runtime Guard (v1.3.0)
 
 For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment below the Python application layer by combining **PEP 669 (sys.monitoring)** bytecode callbacks (tool_id=2) with **PEP 578 (sys.addaudithook)** C-level hooks, blocking unauthorized file mutations, subprocess execution, and network exfiltration even when invoked outside JSON tool wrappers.

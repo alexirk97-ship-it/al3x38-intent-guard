@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.2.1)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.3.0)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -78,7 +78,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 * **Pluggable `StateStore` (`storage.py`):** Decouples session persistence via `MemoryStateStore`, `JsonFileStateStore` (debounce flush), and `SQLStateStore` (DB-API 2.0 for SQLite, MySQL, PostgreSQL).
 * **4D Orthogonal Matrix (`CognitiveMatrixEngine`):** Tracks per-entity EMA projections across Directness (`D`), Creation (`L`), Logic (`R`), and Openness (`O`), powering `self_reflect_draft()` and `analyze_perspective()`.
 
-## 6. Interpreter-Level Runtime Interception (1.3.0)
+## 6. Interpreter-Level Runtime Interception (v1.3.0)
 
 * **Bytecode & Audit Hybrid (RuntimeMonitoringGuard):** Combines **PEP 669 (sys.monitoring)** on tool_id=2 (coexisting cleanly with coverage.py on tool_id=1) with **PEP 578 (sys.addaudithook)** to intercept open() writes, socket.connect(), os.system(), and subprocess.Popen() at the VM boundary.
 * **Async-Safe Context Isolation (WatchContext):** Propagates active session_id and prompt across threads via contextvars while isolating internal audit/embedding I/O against re-entrancy.
