@@ -1,5 +1,6 @@
 from __future__ import annotations
 import os
+import sys
 
 import asyncio
 import json
@@ -228,6 +229,7 @@ def test_core_branches_stream_logits_grayzone() -> None:
     asyncio.run(_run())
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 669 requires Python 3.12+")
 def test_runtime_guard_live_interception() -> None:
     loop = asyncio.new_event_loop()
     t = threading.Thread(target=loop.run_forever, daemon=True)
@@ -260,6 +262,7 @@ def test_runtime_guard_live_interception() -> None:
         loop.call_soon_threadsafe(loop.stop)
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="PEP 669 requires Python 3.12+")
 def test_runtime_callbacks_and_offline_embedder_mock(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
