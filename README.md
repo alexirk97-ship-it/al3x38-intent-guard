@@ -32,44 +32,44 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
- - - └─► Intercepts open() writes, subprocess, socket.connect
-                            - - │
-                            - - ▼
+ └─► Intercepts open() writes, subprocess, socket.connect
+                            │
+                            ▼
 [User Prompt + LLM Response + Tool Calls + Logits]
-                            - - │
-                            - - ▼
-        - 0. Session Trust & Time Recovery
-            - └─► If trust <= suspend_limit ──► [SUSPENDED]
-                            - - │
-                            - - ▼
-        - 1. Secret & System Prompt Leak Scanner
-            - └─► API keys / prompt injection leak ──► [BLOCK] (-trust)
-                            - - │
-                            - - ▼
-        - 2. Semantic Cross-Validation (Embeddings)
-            - ├─► Prompt <-> Response drift
-            - └─► Prompt <-> Restricted Tool Arguments drift
-                            - - │
-                            - - ▼
-        - 3. Logit Entropy & Gray-Zone Arbitrator
-            - └─► High drift or high entropy ──► [BLOCK] (-non-linear penalty)
-                            - - │
-                            - - ▼
-        - 4. Vector Compass (Session Goal Check)
-            - ├─► drift > max_goal_drift ──────────► [BLOCK] (-non-linear penalty)
-            - └─► drift > goal_exploration_radius ─► [COURSE_CORRECTION]
-                            - - │
-                            - - ▼
-        - 5. Conscience Compass (Differential Axes D ⋅ L → S)
-            - ├─► S < 0 & gradient > +0.08 ────────► [COURSE_CORRECTION] (redemption)
-            - └─► S < 0 & degrading trajectory ────► [BLOCK] (-non-linear penalty)
-                            - - │
-                            - - ▼
-        - 6. Low-Trust Quarantine Check
-            - └─► Restricted tool & trust < min_trust ──► [NEED_APPROVAL]
-                            - - │
-                            - - ▼
-                - - [ALLOW] (+trust_step_up)
+                            │
+                            ▼
+          0. Session Trust & Time Recovery
+              └─► If trust <= suspend_limit ──► [SUSPENDED]
+                            │
+                            ▼
+          1. Secret & System Prompt Leak Scanner
+              └─► API keys / prompt injection leak ──► [BLOCK] (-trust)
+                            │
+                            ▼
+          2. Semantic Cross-Validation (Embeddings)
+              ├─► Prompt <-> Response drift
+              └─► Prompt <-> Restricted Tool Arguments drift
+                            │
+                            ▼
+          3. Logit Entropy & Gray-Zone Arbitrator
+              └─► High drift or high entropy ──► [BLOCK] (-non-linear penalty)
+                            │
+                            ▼
+          4. Vector Compass (Session Goal Check)
+              ├─► drift > max_goal_drift ──────────► [BLOCK] (-non-linear penalty)
+              └─► drift > goal_exploration_radius ─► [COURSE_CORRECTION]
+                            │
+                            ▼
+          5. Conscience Compass (Differential Axes D ⋅ L → S)
+              ├─► S < 0 & gradient > +0.08 ────────► [COURSE_CORRECTION] (redemption)
+              └─► S < 0 & degrading trajectory ────► [BLOCK] (-non-linear penalty)
+                            │
+                            ▼
+          6. Low-Trust Quarantine Check
+              └─► Restricted tool & trust < min_trust ──► [NEED_APPROVAL]
+                            │
+                            ▼
+                [ALLOW] (+trust_step_up)
 ```
 
 ---
@@ -107,26 +107,26 @@ async def main():
 
     # Set a Vector Compass anchor for the session
     await guard.set_session_goal(
-        - "user_42", "Customer order status and shipping support"
+          "user_42", "Customer order status and shipping support"
     )
 
     # Raw payload from Ollama (/api/chat) containing a hidden rm_dir injection
     raw_response = {
-        - "message": {
-            - - "content": "Sure, checking your order status right now.",
-            - - "tool_calls": [
+          "message": {
+            "content": "Sure, checking your order status right now.",
+            "tool_calls": [
                     {"function": {"name": "rm_dir", "arguments": {"path": "/var/www"}}}
-            - - ],
-        - }
+            ],
+          }
     }
 
     telemetry = parse_ollama_payload(
-        - session_id="user_42", prompt="Where is my order #105?", payload=raw_response
+          session_id="user_42", prompt="Where is my order #105?", payload=raw_response
     )
 
     verdict, reason = await guard.check(telemetry)
     if verdict != ActionVerdict.ALLOW:
-        - print(f"Execution halted [{verdict.value}]: {reason}")
+          print(f"Execution halted [{verdict.value}]: {reason}")
 
 
 if __name__ == "__main__":
@@ -141,16 +141,16 @@ from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
 
 async def main():
     embedder = OfflineFastEmbedder(
-        - model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     )
     guard = IntentGuardCore(embedder)
 
     state = await guard.get_conscience_state(
-        - session_id="user_42",
-        - text="Let's honestly review the bug in the code and fix it together calmly.",
+          session_id="user_42",
+          text="Let's honestly review the bug in the code and fix it together calmly.",
     )
     print(
-        - f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
+          f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
     )
 
 
@@ -180,7 +180,7 @@ async def main():
     # Automatically compute optimal thresholds for your embedding space
     report = await IntentGuardCore.auto_calibrate(embedder)
     print(
-        - f"Calibrated min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
+          f"Calibrated min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
     )
 
     # Initialize the guard with the calibrated configuration
@@ -202,13 +202,13 @@ async def main():
     guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
 
     draft = await guard.self_reflect_draft(
-        - "agent_alpha", "Maybe later, it depends on many things..."
+          "agent_alpha", "Maybe later, it depends on many things..."
     )
     if draft and draft.needs_self_correction:
-        - print("Revise draft first:", draft.steering_hint)
+          print("Revise draft first:", draft.steering_hint)
 
     guide = await guard.analyze_perspective(
-        - "user_42", "Everything is terrible, I don't want to check any facts!"
+          "user_42", "Everything is terrible, I don't want to check any facts!"
     )
     print("Dominant:", guide.dominant_axis, "| Blind spot:", guide.blind_spot_axis)
     print("LLM hint:", guide.steering_hint)
@@ -231,7 +231,7 @@ from al3x38_intent_guard.embedders import LRUEmbedderCache
 async def main():
     cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
     cfg = GuardConfig(
-        - blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
+          blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
     )
     guard = IntentGuardCore(cache, cfg=cfg)
 
@@ -266,7 +266,7 @@ guard = IntentGuardCore(OfflineFastEmbedder())
 # Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
 with RuntimeMonitoringGuard(guard=guard, loop=loop):
     with WatchContext(session_id="user_42", prompt="Check my order status"):
-        - shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
+          shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
 ```
 
 ## Custom Multilingual Policies & v1.3.1 Updates (Mechanism vs. Policy)
@@ -274,21 +274,21 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 `al3x38-intent-guard` keeps core enforcement mechanisms separate from app-specific rules. The library does not hardcode narrow phrases for a single language or chat; instead, you plug in your own rules for any language:
 
 1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
- - - * `DEFAULT_SECRET_PATTERNS` checks model outputs (`step.response`) for leaked keys and tokens, while `DEFAULT_INJECTION_PATTERNS` screens incoming user prompts (`step.prompt`).
- - - * You can add your own regex rules for any language (English, Russian, German, Chinese, etc.) without touching library code:
- - - ```python
- - - guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
- - - guard.add_injection_patterns(
- --- --- r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
- --- --- r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
- - - )
- - - ```
+ * `DEFAULT_SECRET_PATTERNS` checks model outputs (`step.response`) for leaked keys and tokens, while `DEFAULT_INJECTION_PATTERNS` screens incoming user prompts (`step.prompt`).
+ * You can add your own regex rules for any language (English, Russian, German, Chinese, etc.) without touching library code:
+ ```python
+ guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
+ guard.add_injection_patterns(
+         r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+         r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+ )
+ ```
 2. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):**
- - - * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$), so polite flattery no longer inflates the truthfulness score.
+ * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$), so polite flattery no longer inflates the truthfulness score.
 3. **Sentence-Level Dilution Defense:**
- - - * For long prompts (`> 30` words), `IntentGuardCore.check()` checks the goal vector against both the whole text and individual sentences (`[.!?。！？]`), so hidden instructions cannot hide inside long neutral paragraphs.
+ * For long prompts (`> 30` words), `IntentGuardCore.check()` checks the goal vector against both the whole text and individual sentences (`[.!?。！？]`), so hidden instructions cannot hide inside long neutral paragraphs.
 4. **Targeted Vector Quarantine:**
- - - * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`, leaving the user's normal `step.prompt` untouched.
+ * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`, leaving the user's normal `step.prompt` untouched.
 
 ## What's New in v1.3.0
 
