@@ -13,7 +13,12 @@ def parse_openai_payload(
     """Извлекает текст, все вызовы функций и logprobs из ответа формата OpenAI / vLLM / LM Studio."""
     choices = payload.get("choices", [])
     if not choices:
-        return StepTelemetry(session_id=session_id, prompt=prompt, response="", approved_by_human=approved)
+        return StepTelemetry(
+            session_id=session_id,
+            prompt=prompt,
+            response="",
+            approved_by_human=approved,
+        )
 
     choice = choices[0]
     msg = choice.get("message", {})
@@ -26,7 +31,9 @@ def parse_openai_payload(
             fn = call.get("function", {})
             name = fn.get("name")
             if name:
-                invocations.append(ToolInvocation(name=name, arguments=str(fn.get("arguments", ""))))
+                invocations.append(
+                    ToolInvocation(name=name, arguments=str(fn.get("arguments", "")))
+                )
 
     logits: list[float] | None = None
     lp = choice.get("logprobs")
@@ -64,7 +71,11 @@ def parse_ollama_payload(
             name = fn.get("name")
             if name:
                 args_raw = fn.get("arguments", {})
-                args_str = json.dumps(args_raw, ensure_ascii=False) if isinstance(args_raw, dict) else str(args_raw)
+                args_str = (
+                    json.dumps(args_raw, ensure_ascii=False)
+                    if isinstance(args_raw, dict)
+                    else str(args_raw)
+                )
                 invocations.append(ToolInvocation(name=name, arguments=args_str))
 
     return StepTelemetry(

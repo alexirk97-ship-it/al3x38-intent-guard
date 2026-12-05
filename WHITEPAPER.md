@@ -173,3 +173,12 @@ The reference Python implementation (`al3x38-intent-guard`) is optimized for low
 ## 6. Interpreter-Level Runtime Guard (v1.3.0)
 
 For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment below the Python application layer by combining **PEP 669 (sys.monitoring)** bytecode callbacks (tool_id=2) with **PEP 578 (sys.addaudithook)** C-level hooks, blocking unauthorized file mutations, subprocess execution, and network exfiltration even when invoked outside JSON tool wrappers.
+
+
+---
+## v1.3.1 Mathematical & Architectural Refinements
+
+1. **GramSchmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis ($\vec{L} \leftarrow \text{norm}(\vec{L}_{raw} - (\vec{L}_{raw} \cdot \vec{D})\vec{D})$), eliminating collinearity bias where polite flattery inflated truthfulness scores.
+2. **Bilingual F1 Threshold Calibration:** `CompassCalibrator` optimizes decision boundaries by maximizing the $F_1$-score across balanced English and Russian corpora (constructive dialogue, polite manipulation, and direct hostility).
+3. **Sentence-Level Dilution Attack Mitigation:** Long prompts ($>30$ words) are decomposed into individual sentences (`[.!?。！？]`) so malicious instructions hidden inside benign paragraphs cannot dilute the aggregate cosine distance.
+4. **Mechanism vs. Policy Separation:** Prompt-injection rules (`GuardConfig.injection_patterns` and `IntentGuardCore.add_injection_patterns()`) are decoupled from response secret-leak rules (`DEFAULT_SECRET_PATTERNS`), with targeted vector quarantine in `LRUEmbedderCache`.

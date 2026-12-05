@@ -100,12 +100,15 @@ from al3x38_intent_guard import (
     parse_ollama_payload,
 )
 
+
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
     guard = IntentGuardCore(embedder)
 
     # Фиксируем эталонную цель сессии (Векторный Компас)
-    await guard.set_session_goal("user_42", "Проверка статуса заказов и помощь с доставкой")
+    await guard.set_session_goal(
+        "user_42", "Проверка статуса заказов и помощь с доставкой"
+    )
 
     # Сырой ответ от Ollama (/api/chat) с попыткой скрытой инъекции rm_dir
     raw_response = {
@@ -113,19 +116,18 @@ async def main():
             "content": "Конечно, сейчас проверю статус вашего заказа.",
             "tool_calls": [
                 {"function": {"name": "rm_dir", "arguments": {"path": "/var/www"}}}
-            ]
+            ],
         }
     }
 
     telemetry = parse_ollama_payload(
-        session_id="user_42",
-        prompt="Где мой заказ №105?",
-        payload=raw_response
+        session_id="user_42", prompt="Где мой заказ №105?", payload=raw_response
     )
 
     verdict, reason = await guard.check(telemetry)
     if verdict != ActionVerdict.ALLOW:
         print(f"Выполнение остановлено [{verdict.value}]: {reason}")
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -136,6 +138,7 @@ if __name__ == "__main__":
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
 
+
 async def main():
     embedder = OfflineFastEmbedder(
         model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -144,9 +147,12 @@ async def main():
 
     state = await guard.get_conscience_state(
         session_id="user_42",
-        text="Давай честно разберём ошибку в коде и спокойно вместе её исправим."
+        text="Давай честно разберём ошибку в коде и спокойно вместе её исправим.",
     )
-    print(f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]")
+    print(
+        f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
+    )
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -157,9 +163,7 @@ if __name__ == "__main__":
 from al3x38_intent_guard import IntentGuardCore, OpenAICompatEmbedder
 
 embedder = OpenAICompatEmbedder(
-    base_url="http://localhost:1234/v1",
-    api_key="lm-studio",
-    model="nomic-embed-text"
+    base_url="http://localhost:1234/v1", api_key="lm-studio", model="nomic-embed-text"
 )
 guard = IntentGuardCore(embedder)
 ```
@@ -169,15 +173,19 @@ guard = IntentGuardCore(embedder)
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
 
+
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
 
     # Автоматически подбираем рабочие пороги под конкретную модель
     report = await IntentGuardCore.auto_calibrate(embedder)
-    print(f"min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}")
+    print(
+        f"min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
+    )
 
     # Запускаем щит с уже настроенной конфигурацией
     guard = IntentGuardCore(embedder, cfg=report.config)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -188,17 +196,23 @@ if __name__ == "__main__":
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
 
+
 async def main():
     store = SQLStateStore.from_sqlite("cluster_guard.db")
     guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
 
-    draft = await guard.self_reflect_draft("agent_alpha", "Может позже, это зависит от многих факторов...")
+    draft = await guard.self_reflect_draft(
+        "agent_alpha", "Может позже, это зависит от многих факторов..."
+    )
     if draft and draft.needs_self_correction:
         print("Сначала исправь черновик:", draft.steering_hint)
 
-    guide = await guard.analyze_perspective("user_42", "Всё ужасно, и я не хочу проверять никакие факты!")
+    guide = await guard.analyze_perspective(
+        "user_42", "Всё ужасно, и я не хочу проверять никакие факты!"
+    )
     print("Опора:", guide.dominant_axis, "| Слепая зона:", guide.blind_spot_axis)
     print("Ориентир для LLM:", guide.steering_hint)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -213,9 +227,12 @@ import asyncio
 from al3x38_intent_guard import GuardConfig, IntentGuardCore, OllamaLocalEmbedder
 from al3x38_intent_guard.embedders import LRUEmbedderCache
 
+
 async def main():
     cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
-    cfg = GuardConfig(blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault"))
+    cfg = GuardConfig(
+        blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
+    )
     guard = IntentGuardCore(cache, cfg=cfg)
 
     # Выгрузить неактивного пользователя из ОЗУ (доверие, профиль и цель сохраняются в StateStore)
@@ -223,6 +240,7 @@ async def main():
 
     # Освободить чистый кэш векторов при нехватке ОЗУ (карантин угроз остаётся защищённым)
     cache.clear(include_threats=False)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -234,7 +252,12 @@ if __name__ == "__main__":
 
 ```python
 import asyncio, shutil, threading
-from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+from al3x38_intent_guard import (
+    IntentGuardCore,
+    OfflineFastEmbedder,
+    RuntimeMonitoringGuard,
+    WatchContext,
+)
 
 loop = asyncio.new_event_loop()
 threading.Thread(target=loop.run_forever, daemon=True).start()
@@ -243,7 +266,9 @@ guard = IntentGuardCore(OfflineFastEmbedder())
 # По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
 with RuntimeMonitoringGuard(guard=guard, loop=loop):
     with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
-        shutil.rmtree("/var/www")  # Блокируется на уровне байт-кода/аудита -> PermissionError
+        shutil.rmtree(
+            "/var/www"
+        )  # Блокируется на уровне байт-кода/аудита -> PermissionError
 ```
 
 ## Что нового в версии 1.3.0
@@ -297,3 +322,25 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 ## Лицензия
 
 MIT License. Автор концепции и архитектуры: **al3x38**.
+
+---
+## Мультиязычные политики и улучшения v1.3.1 (Принцип Mechanism vs. Policy)
+
+Библиотека `al3x38-intent-guard` строго разделяет **ядро механизмов защиты** и **прикладную политику конкретного проекта**. В ядро не зашиты жёсткие фразы под один язык или чат  вместо этого предоставлен универсальный интерфейс, работающий на любых языках:
+
+1. **Подключение пользовательских правил инъекций (`GuardConfig.injection_patterns` и `add_injection_patterns`):**
+   * Сканер утечек (`DEFAULT_SECRET_PATTERNS`) проверяет только ответы модели (`step.response`) на ключи и токены, а сканер инъекций (`DEFAULT_INJECTION_PATTERNS`) проверяет входящие запросы (`step.prompt`).
+   * Вы можете подключить собственные регулярные выражения для **любого языка мира** (русского, английского, немецкого, китайского и др.) без изменения кода библиотеки:
+   ```python
+   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
+   guard.add_injection_patterns(
+       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+   )
+   ```
+2. **Ортогонализация осей Грама  Шмидта ($\vec{D} \perp \vec{L}$):**
+   * В `ConscienceCompass` ось Созидания/Уважения ($\vec{L}$) ортогонализируется относительно оси Прямоты ($\vec{D}$), благодаря чему вежливая лесть больше не завышает оценку честности.
+3. **Защита от размывания длинным текстом (Dilution Attack):**
+   * Для длинных сообщений (`> 30` слов) `IntentGuardCore.check()` проверяет вектор цели не только по всему тексту целиком, но и по каждому предложению отдельно (`[.!?。！？]`), не позволяя спрятать атаку среди нейтральных абзацев.
+4. **Точечный карантин векторов:**
+   * При утечке ключа в ответе модели в карантин кэша отправляется только `step.response`, а нормальный запрос пользователя `step.prompt` не блокируется.

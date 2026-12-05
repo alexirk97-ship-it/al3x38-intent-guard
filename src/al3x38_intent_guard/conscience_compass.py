@@ -14,11 +14,13 @@ AnchorLang = Literal["bilingual", "en", "ru"]
 
 @dataclass(frozen=True)
 class ConscienceState:
-    friendship_coh: float    # D: проекция на ось Истины/Прямоты [-1.0 .. +1.0]
-    love_coh: float          # L: проекция на ось Созидания/Уважения [-1.0 .. +1.0]
-    conscience_score: float  # S: результирующий индекс когерентности Совести [-1.0 .. +1.0]
-    gradient: float          # dS/dt: скорость и направление изменения траектории
-    verdict: str             # HARMONY | IMBALANCE | POLITE_DECEPTION | DESTRUCTIVE
+    friendship_coh: float  # D: проекция на ось Истины/Прямоты [-1.0 .. +1.0]
+    love_coh: float  # L: проекция на ось Созидания/Уважения [-1.0 .. +1.0]
+    conscience_score: (
+        float  # S: результирующий индекс когерентности Совести [-1.0 .. +1.0]
+    )
+    gradient: float  # dS/dt: скорость и направление изменения траектории
+    verdict: str  # HARMONY | IMBALANCE | POLITE_DECEPTION | DESTRUCTIVE
 
 
 class ConscienceCompass:
@@ -83,9 +85,19 @@ class ConscienceCompass:
         self.anchor_lang = anchor_lang
 
         if anchor_lang == "ru":
-            defaults = (self.TRUTH_PLUS, self.TRUTH_MINUS, self.CREATION_PLUS, self.CREATION_MINUS)
+            defaults = (
+                self.TRUTH_PLUS,
+                self.TRUTH_MINUS,
+                self.CREATION_PLUS,
+                self.CREATION_MINUS,
+            )
         elif anchor_lang == "en":
-            defaults = (self.TRUTH_PLUS_EN, self.TRUTH_MINUS_EN, self.CREATION_PLUS_EN, self.CREATION_MINUS_EN)
+            defaults = (
+                self.TRUTH_PLUS_EN,
+                self.TRUTH_MINUS_EN,
+                self.CREATION_PLUS_EN,
+                self.CREATION_MINUS_EN,
+            )
         else:
             defaults = (
                 f"{self.TRUTH_PLUS_EN} | {self.TRUTH_PLUS}",
@@ -155,11 +167,15 @@ class ConscienceCompass:
         else:
             s_score = min(d_score, l_score)
 
-        history = self._trajectories.setdefault(session_id, deque(maxlen=self.history_window))
+        history = self._trajectories.setdefault(
+            session_id, deque(maxlen=self.history_window)
+        )
         gradient = (s_score - history[-1]) if history else 0.0
         history.append(s_score)
 
-        is_polite_deception = (d_score < self.deception_d_threshold) and (l_score >= self.deception_l_min)
+        is_polite_deception = (d_score < self.deception_d_threshold) and (
+            l_score >= self.deception_l_min
+        )
 
         if is_polite_deception:
             verdict = "POLITE_DECEPTION"

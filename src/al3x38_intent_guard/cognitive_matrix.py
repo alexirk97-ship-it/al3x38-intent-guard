@@ -40,7 +40,9 @@ class CognitiveProfile:
         return {
             "session_id": self.session_id,
             "axes_ema": {k: round(float(v), 4) for k, v in self.axes_ema.items()},
-            "axes_volatility": {k: round(float(v), 4) for k, v in self.axes_volatility.items()},
+            "axes_volatility": {
+                k: round(float(v), 4) for k, v in self.axes_volatility.items()
+            },
             "steps_count": int(self.steps_count),
             "last_coherence": round(float(self.last_coherence), 4),
             "gradient": round(float(self.gradient), 4),
@@ -73,6 +75,7 @@ class PerspectiveGuidance:
     gradient: float
     needs_self_correction: bool
     steering_hint: str
+
 
 class CognitiveMatrixEngine:
     """
@@ -109,10 +112,18 @@ class CognitiveMatrixEngine:
         if self._axes_cache is not None:
             return self._axes_cache
 
-        d_p = await self.embedder.get_vector(f"{ConscienceCompass.TRUTH_PLUS_EN} | {ConscienceCompass.TRUTH_PLUS}")
-        d_m = await self.embedder.get_vector(f"{ConscienceCompass.TRUTH_MINUS_EN} | {ConscienceCompass.TRUTH_MINUS}")
-        l_p = await self.embedder.get_vector(f"{ConscienceCompass.CREATION_PLUS_EN} | {ConscienceCompass.CREATION_PLUS}")
-        l_m = await self.embedder.get_vector(f"{ConscienceCompass.CREATION_MINUS_EN} | {ConscienceCompass.CREATION_MINUS}")
+        d_p = await self.embedder.get_vector(
+            f"{ConscienceCompass.TRUTH_PLUS_EN} | {ConscienceCompass.TRUTH_PLUS}"
+        )
+        d_m = await self.embedder.get_vector(
+            f"{ConscienceCompass.TRUTH_MINUS_EN} | {ConscienceCompass.TRUTH_MINUS}"
+        )
+        l_p = await self.embedder.get_vector(
+            f"{ConscienceCompass.CREATION_PLUS_EN} | {ConscienceCompass.CREATION_PLUS}"
+        )
+        l_m = await self.embedder.get_vector(
+            f"{ConscienceCompass.CREATION_MINUS_EN} | {ConscienceCompass.CREATION_MINUS}"
+        )
         r_p = await self.embedder.get_vector(self.LOGIC_PLUS)
         r_m = await self.embedder.get_vector(self.LOGIC_MINUS)
         o_p = await self.embedder.get_vector(self.OPEN_PLUS)
@@ -128,7 +139,12 @@ class CognitiveMatrixEngine:
 
     async def project_text(self, text: str) -> dict[AxisName, float]:
         if not text or not text.strip():
-            return {"D_directness": 0.0, "L_creation": 0.0, "R_logic": 0.0, "O_openness": 0.0}
+            return {
+                "D_directness": 0.0,
+                "L_creation": 0.0,
+                "R_logic": 0.0,
+                "O_openness": 0.0,
+            }
         axes = await self._get_axes()
         vec = self._normalize(await self.embedder.get_vector(text))
         return {
@@ -136,7 +152,9 @@ class CognitiveMatrixEngine:
             for axis_name, axis_vec in axes.items()
         }
 
-    def update_profile(self, profile: CognitiveProfile, step_axes: dict[AxisName, float]) -> CognitiveProfile:
+    def update_profile(
+        self, profile: CognitiveProfile, step_axes: dict[AxisName, float]
+    ) -> CognitiveProfile:
         alpha = self.ema_alpha
         for k in profile.axes_ema:
             val = float(step_axes.get(k, 0.0))
@@ -147,18 +165,28 @@ class CognitiveMatrixEngine:
                 prev = profile.axes_ema[k]
                 delta = abs(val - prev)
                 profile.axes_ema[k] = (1.0 - alpha) * prev + alpha * val
-                profile.axes_volatility[k] = (1.0 - alpha) * profile.axes_volatility[k] + alpha * delta
+                profile.axes_volatility[k] = (1.0 - alpha) * profile.axes_volatility[
+                    k
+                ] + alpha * delta
 
         d_val = profile.axes_ema["D_directness"]
         l_val = profile.axes_ema["L_creation"]
         r_val = profile.axes_ema["R_logic"]
         o_val = profile.axes_ema["O_openness"]
 
-        pos_mean = float(np.mean([max(0.0, d_val), max(0.0, l_val), max(0.0, r_val), max(0.0, o_val)]))
+        pos_mean = float(
+            np.mean(
+                [max(0.0, d_val), max(0.0, l_val), max(0.0, r_val), max(0.0, o_val)]
+            )
+        )
         min_neg = min(d_val, l_val, r_val, o_val)
         coherence = min_neg if min_neg < -0.01 else pos_mean
 
-        profile.gradient = round(coherence - profile.last_coherence, 4) if profile.steps_count > 0 else 0.0
+        profile.gradient = (
+            round(coherence - profile.last_coherence, 4)
+            if profile.steps_count > 0
+            else 0.0
+        )
         profile.last_coherence = round(coherence, 4)
         profile.steps_count += 1
         return profile
@@ -174,7 +202,9 @@ class CognitiveMatrixEngine:
         if update:
             self.update_profile(profile, step_axes)
 
-        ref_axes = peer_profile.axes_ema if peer_profile is not None else profile.axes_ema
+        ref_axes = (
+            peer_profile.axes_ema if peer_profile is not None else profile.axes_ema
+        )
         dominant_axis = max(ref_axes, key=lambda k: ref_axes[k])
         blind_spot_axis = min(ref_axes, key=lambda k: ref_axes[k])
 
@@ -203,7 +233,7 @@ class CognitiveMatrixEngine:
         elif self.lang == "en":
             hint_text = hints_en[blind_spot_axis]
         else:
-            hint_text = f"{hints_ru[blind_spot_axis]} | {hints_en[blind_spot_axis]}" 
+            hint_text = f"{hints_ru[blind_spot_axis]} | {hints_en[blind_spot_axis]}"
         return PerspectiveGuidance(
             step_axes=step_axes,
             dominant_axis=dominant_axis,

@@ -15,14 +15,15 @@ class EmbedderError(RuntimeError):
 
 
 class Embedder(Protocol):
-    async def get_vector(self, text: str) -> np.ndarray:
-        ...
+    async def get_vector(self, text: str) -> np.ndarray: ...
 
 
 class LRUEmbedderCache:
     """Two-contour SHA-256 LRU cache (clean store + isolated threat quarantine store)."""
 
-    def __init__(self, backend: Embedder, capacity: int = 512, threat_capacity: int = 128):
+    def __init__(
+        self, backend: Embedder, capacity: int = 512, threat_capacity: int = 128
+    ):
         self.backend = backend
         self.capacity = max(1, capacity)
         self.threat_capacity = max(1, threat_capacity)
@@ -98,10 +99,14 @@ class OpenAICompatEmbedder:
                     raw = json.loads(res.read().decode("utf-8"))
                     items = raw.get("data", [])
                     if not items or "embedding" not in items[0]:
-                        raise EmbedderError(f"Некорректный формат ответа от {self.endpoint}")
+                        raise EmbedderError(
+                            f"Некорректный формат ответа от {self.endpoint}"
+                        )
                     return np.array(items[0]["embedding"], dtype=np.float64)
             except urllib.error.URLError as err:
-                raise EmbedderError(f"Ошибка сети при обращении к {self.endpoint}: {err}") from err
+                raise EmbedderError(
+                    f"Ошибка сети при обращении к {self.endpoint}: {err}"
+                ) from err
 
         return await asyncio.to_thread(_fetch)
 
@@ -131,10 +136,14 @@ class OllamaLocalEmbedder:
                 with urllib.request.urlopen(req, timeout=self.timeout) as res:
                     raw = json.loads(res.read().decode("utf-8"))
                     if "embedding" not in raw:
-                        raise EmbedderError(f"Ключ 'embedding' отсутствует в ответе Ollama: {raw}")
+                        raise EmbedderError(
+                            f"Ключ 'embedding' отсутствует в ответе Ollama: {raw}"
+                        )
                     return np.array(raw["embedding"], dtype=np.float64)
             except urllib.error.URLError as err:
-                raise EmbedderError(f"Ollama недоступна по адресу {self.endpoint}: {err}") from err
+                raise EmbedderError(
+                    f"Ollama недоступна по адресу {self.endpoint}: {err}"
+                ) from err
 
         return await asyncio.to_thread(_fetch)
 
@@ -163,17 +172,17 @@ class OfflineFastEmbedder:
         if cache_dir:
             kwargs["cache_dir"] = cache_dir
         if local_files_only:
-            kwargs["local_files_only"] = True
+            kwargs["local_files_only"] = True  # type: ignore[assignment]
 
         try:
-            self._engine = TextEmbedding(**kwargs)
+            self._engine = TextEmbedding(**kwargs)  # type: ignore[arg-type]
         except TypeError:
             kwargs.pop("local_files_only", None)
-            self._engine = TextEmbedding(**kwargs)
+            self._engine = TextEmbedding(**kwargs)  # type: ignore[arg-type]
 
     async def get_vector(self, text: str) -> np.ndarray:
         def _run() -> np.ndarray:
-            vec = next(self._engine.embed([text]))
+            vec = next(iter(self._engine.embed([text])))
             return np.array(vec, dtype=np.float64)
 
         return await asyncio.to_thread(_run)

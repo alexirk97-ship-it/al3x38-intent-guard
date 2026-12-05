@@ -26,12 +26,16 @@ guard = IntentGuardCore(
     state_store=store,
 )
 
+
 async def on_chat_message(user_id: str, user_text: str, draft_reply: str) -> str:
-    telemetry = StepTelemetry(session_id=user_id, prompt=user_text, response=draft_reply)
+    telemetry = StepTelemetry(
+        session_id=user_id, prompt=user_text, response=draft_reply
+    )
     verdict, reason = await guard.check(telemetry)
     if verdict == ActionVerdict.BLOCK:
         return f"Request blocked by behavioral guardrail: {reason}"
     return draft_reply
+
 
 async def on_user_idle(user_id: str) -> None:
     # Free RAM while keeping persisted trust & session goal on disk
@@ -61,7 +65,10 @@ guard = IntentGuardCore(
     cfg=GuardConfig(blocked_arg_patterns=("..", "/etc/", "/var/", "system32")),
 )
 
-async def run_agent_step(session_id: str, prompt: str, llm_text: str, tool_name: str, tool_args: dict):
+
+async def run_agent_step(
+    session_id: str, prompt: str, llm_text: str, tool_name: str, tool_args: dict
+):
     args_str = json.dumps(tool_args, ensure_ascii=False)
     step = StepTelemetry(
         session_id=session_id,
@@ -92,10 +99,12 @@ from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
 
 guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"))
 
+
 async def llm_token_generator():
     for chunk in ["Here is ", "your safe ", "configuration ", "summary."]:
         yield chunk
         await asyncio.sleep(0.01)
+
 
 async def stream_response(session_id: str, prompt: str):
     async for safe_chunk in guard.verify_stream(
@@ -117,6 +126,7 @@ async def stream_response(session_id: str, prompt: str):
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
 from al3x38_intent_guard.embedders import LRUEmbedderCache
+
 
 async def init_cluster_worker():
     raw_embedder = OllamaLocalEmbedder(model="bge-m3")

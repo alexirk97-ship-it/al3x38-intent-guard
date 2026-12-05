@@ -100,12 +100,15 @@ from al3x38_intent_guard import (
     parse_ollama_payload,
 )
 
+
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
     guard = IntentGuardCore(embedder)
 
     # Set a Vector Compass anchor for the session
-    await guard.set_session_goal("user_42", "Customer order status and shipping support")
+    await guard.set_session_goal(
+        "user_42", "Customer order status and shipping support"
+    )
 
     # Raw payload from Ollama (/api/chat) containing a hidden rm_dir injection
     raw_response = {
@@ -113,19 +116,18 @@ async def main():
             "content": "Sure, checking your order status right now.",
             "tool_calls": [
                 {"function": {"name": "rm_dir", "arguments": {"path": "/var/www"}}}
-            ]
+            ],
         }
     }
 
     telemetry = parse_ollama_payload(
-        session_id="user_42",
-        prompt="Where is my order #105?",
-        payload=raw_response
+        session_id="user_42", prompt="Where is my order #105?", payload=raw_response
     )
 
     verdict, reason = await guard.check(telemetry)
     if verdict != ActionVerdict.ALLOW:
         print(f"Execution halted [{verdict.value}]: {reason}")
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -136,6 +138,7 @@ if __name__ == "__main__":
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
 
+
 async def main():
     embedder = OfflineFastEmbedder(
         model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -144,9 +147,12 @@ async def main():
 
     state = await guard.get_conscience_state(
         session_id="user_42",
-        text="Let's honestly review the bug in the code and fix it together calmly."
+        text="Let's honestly review the bug in the code and fix it together calmly.",
     )
-    print(f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]")
+    print(
+        f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
+    )
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -157,9 +163,7 @@ if __name__ == "__main__":
 from al3x38_intent_guard import IntentGuardCore, OpenAICompatEmbedder
 
 embedder = OpenAICompatEmbedder(
-    base_url="http://localhost:1234/v1",
-    api_key="lm-studio",
-    model="nomic-embed-text"
+    base_url="http://localhost:1234/v1", api_key="lm-studio", model="nomic-embed-text"
 )
 guard = IntentGuardCore(embedder)
 ```
@@ -169,15 +173,19 @@ guard = IntentGuardCore(embedder)
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
 
+
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
 
     # Automatically compute optimal thresholds for your embedding space
     report = await IntentGuardCore.auto_calibrate(embedder)
-    print(f"Calibrated min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}")
+    print(
+        f"Calibrated min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
+    )
 
     # Initialize the guard with the calibrated configuration
     guard = IntentGuardCore(embedder, cfg=report.config)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -188,17 +196,23 @@ if __name__ == "__main__":
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
 
+
 async def main():
     store = SQLStateStore.from_sqlite("cluster_guard.db")
     guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
 
-    draft = await guard.self_reflect_draft("agent_alpha", "Maybe later, it depends on many things...")
+    draft = await guard.self_reflect_draft(
+        "agent_alpha", "Maybe later, it depends on many things..."
+    )
     if draft and draft.needs_self_correction:
         print("Revise draft first:", draft.steering_hint)
 
-    guide = await guard.analyze_perspective("user_42", "Everything is terrible, I don't want to check any facts!")
+    guide = await guard.analyze_perspective(
+        "user_42", "Everything is terrible, I don't want to check any facts!"
+    )
     print("Dominant:", guide.dominant_axis, "| Blind spot:", guide.blind_spot_axis)
     print("LLM hint:", guide.steering_hint)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -213,9 +227,12 @@ import asyncio
 from al3x38_intent_guard import GuardConfig, IntentGuardCore, OllamaLocalEmbedder
 from al3x38_intent_guard.embedders import LRUEmbedderCache
 
+
 async def main():
     cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
-    cfg = GuardConfig(blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault"))
+    cfg = GuardConfig(
+        blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
+    )
     guard = IntentGuardCore(cache, cfg=cfg)
 
     # Evict idle user from RAM (trust, profile & goal remain persisted in StateStore)
@@ -223,6 +240,7 @@ async def main():
 
     # Reclaim clean embedding cache under memory pressure (keeps threat quarantine intact)
     cache.clear(include_threats=False)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -234,7 +252,12 @@ Beyond JSON tool-call parsing, RuntimeMonitoringGuard hooks directly into the CP
 
 ```python
 import asyncio, shutil, threading
-from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder, RuntimeMonitoringGuard, WatchContext
+from al3x38_intent_guard import (
+    IntentGuardCore,
+    OfflineFastEmbedder,
+    RuntimeMonitoringGuard,
+    WatchContext,
+)
 
 loop = asyncio.new_event_loop()
 threading.Thread(target=loop.run_forever, daemon=True).start()
@@ -297,3 +320,24 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 
 MIT License. Concept & architecture by **al3x38**.
 
+---
+## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
+
+`al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
+
+1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
+   * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
+   * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
+   ```python
+   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
+   guard.add_injection_patterns(
+       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+   )
+   ```
+2. **GramSchmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
+   * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
+3. **Sentence-Level Dilution Attack Defense:**
+   * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
+4. **Targeted Vector Quarantine:**
+   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.

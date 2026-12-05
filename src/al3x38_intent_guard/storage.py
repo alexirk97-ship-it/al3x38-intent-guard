@@ -16,7 +16,7 @@ from typing import Any, Protocol, runtime_checkable
 class ShardedLockPool:
     """Pool of sharded async locks keyed by session_id (Python 3.9+ loop-safe)."""
 
-    def __init__(self, shards: int = 256):
+    def __init__(self, shards: int = 256) -> None:
         self.shards = max(1, shards)
         self._guard = threading.Lock()
         self._loops: dict[int, list[asyncio.Lock]] = {}
@@ -64,10 +64,11 @@ class MemoryStateStore:
     async def count_sessions(self) -> int:
         return len(self._data)
 
+
 class JsonFileStateStore:
     """Atomic JSON file store with configurable debounce flush."""
 
-    def __init__(self, file_path: str | Path, flush_interval_sec: float = 0.0):
+    def __init__(self, file_path: str | Path, flush_interval_sec: float = 0.0) -> None:
         self.path = Path(file_path)
         self.flush_interval_sec = max(0.0, float(flush_interval_sec))
         self._io_lock = threading.Lock()
@@ -83,11 +84,18 @@ class JsonFileStateStore:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
                 if "sessions" in raw and isinstance(raw["sessions"], dict):
-                    self._sessions = {str(k): dict(v) for k, v in raw["sessions"].items() if isinstance(v, dict)}
+                    self._sessions = {
+                        str(k): dict(v)
+                        for k, v in raw["sessions"].items()
+                        if isinstance(v, dict)
+                    }
                 else:
                     for k, v in raw.items():
                         if isinstance(v, (int, float)):
-                            self._sessions[str(k)] = {"trust": float(v), "updated_at": time.time()}
+                            self._sessions[str(k)] = {
+                                "trust": float(v),
+                                "updated_at": time.time(),
+                            }
         except (OSError, json.JSONDecodeError):
             self._sessions = {}
 
@@ -96,7 +104,9 @@ class JsonFileStateStore:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             payload = {"version": "1.2.1", "sessions": self._sessions}
             data = json.dumps(payload, ensure_ascii=False, indent=2)
-            fd, tmp_name = tempfile.mkstemp(prefix=".ig_state_", dir=str(self.path.parent))
+            fd, tmp_name = tempfile.mkstemp(
+                prefix=".ig_state_", dir=str(self.path.parent)
+            )
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as f:
                     f.write(data)
@@ -122,7 +132,10 @@ class JsonFileStateStore:
         self._sessions[session_id] = dict(payload)
         self._dirty = True
         now = time.monotonic()
-        if self.flush_interval_sec <= 0.0 or (now - self._last_flush) >= self.flush_interval_sec:
+        if (
+            self.flush_interval_sec <= 0.0
+            or (now - self._last_flush) >= self.flush_interval_sec
+        ):
             await asyncio.to_thread(self._write_atomic)
 
     async def delete_session(self, session_id: str) -> None:
@@ -138,7 +151,12 @@ class JsonFileStateStore:
 class SQLStateStore:
     """Lightweight DB-API 2.0 store supporting SQLite, MySQL, and PostgreSQL."""
 
-    def __init__(self, connect_fn: Callable[[], Any], table_name: str = "intent_guard_sessions", placeholder: str = "?"):
+    def __init__(
+        self,
+        connect_fn: Callable[[], Any],
+        table_name: str = "intent_guard_sessions",
+        placeholder: str = "?",
+    ) -> None:
         if not table_name.replace("_", "").isalnum():
             raise ValueError("Invalid SQL table name")
         self.connect_fn = connect_fn
@@ -148,12 +166,16 @@ class SQLStateStore:
         self._init_table()
 
     @classmethod
-    def from_sqlite(cls, db_path: str | Path, table_name: str = "intent_guard_sessions") -> SQLStateStore:
+    def from_sqlite(
+        cls, db_path: str | Path, table_name: str = "intent_guard_sessions"
+    ) -> SQLStateStore:
         target = str(db_path)
-        def _conn():
+
+        def _conn() -> sqlite3.Connection:
             c = sqlite3.connect(target, timeout=30.0, check_same_thread=False)
             c.execute("PRAGMA journal_mode=WAL;")
             return c
+
         return cls(connect_fn=_conn, table_name=table_name, placeholder="?")
 
     def _init_table(self) -> None:
@@ -176,7 +198,10 @@ class SQLStateStore:
             conn = self.connect_fn()
             try:
                 cur = conn.cursor()
-                cur.execute(f"SELECT payload_json FROM {self.table_name} WHERE session_id = {p}", (session_id,))
+                cur.execute(
+                    f"SELECT payload_json FROM {self.table_name} WHERE session_id = {p}",
+                    (session_id,),
+                )
                 row = cur.fetchone()
                 if not row or not row[0]:
                     return None
@@ -193,7 +218,10 @@ class SQLStateStore:
             conn = self.connect_fn()
             try:
                 cur = conn.cursor()
-                cur.execute(f"DELETE FROM {self.table_name} WHERE session_id = {p}", (session_id,))
+                cur.execute(
+                    f"DELETE FROM {self.table_name} WHERE session_id = {p}",
+                    (session_id,),
+                )
                 cur.execute(
                     f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) VALUES ({p}, {p}, {p})",
                     (session_id, raw_json, now),
@@ -208,7 +236,10 @@ class SQLStateStore:
             conn = self.connect_fn()
             try:
                 cur = conn.cursor()
-                cur.execute(f"DELETE FROM {self.table_name} WHERE session_id = {p}", (session_id,))
+                cur.execute(
+                    f"DELETE FROM {self.table_name} WHERE session_id = {p}",
+                    (session_id,),
+                )
                 conn.commit()
             finally:
                 conn.close()

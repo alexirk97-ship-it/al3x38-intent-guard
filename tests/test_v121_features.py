@@ -25,7 +25,13 @@ def test_evict_session_and_goal_persistence(tmp_path):
         store1 = JsonFileStateStore(state_file)
         guard1 = IntentGuardCore(
             _DummyEmbedder(),
-            cfg=GuardConfig(state_file=None, enable_conscience_compass=False, max_semantic_drift=2.0, goal_exploration_radius=2.0, max_goal_drift=2.0),
+            cfg=GuardConfig(
+                state_file=None,
+                enable_conscience_compass=False,
+                max_semantic_drift=2.0,
+                goal_exploration_radius=2.0,
+                max_goal_drift=2.0,
+            ),
             state_store=store1,
         )
         await guard1.set_session_goal("u1", "Read documentation safely")
@@ -37,7 +43,13 @@ def test_evict_session_and_goal_persistence(tmp_path):
         assert guard1.get_session_goal("u1") is None
 
         # После выгрузки из ОЗУ цель восстанавливается с диска при следующем обращении
-        verdict, _ = await guard1.check(StepTelemetry(session_id="u1", prompt="Please show me the project documentation files now", response="Here are the documentation files."))
+        verdict, _ = await guard1.check(
+            StepTelemetry(
+                session_id="u1",
+                prompt="Please show me the project documentation files now",
+                response="Here are the documentation files.",
+            )
+        )
         assert verdict == ActionVerdict.ALLOW
         assert guard1.get_session_goal("u1") == "Read documentation safely"
 
@@ -79,7 +91,9 @@ def test_blocked_arg_patterns_path_traversal(tmp_path):
             session_id="u_sec",
             prompt="Clean old files",
             response="Removing directory",
-            tools=[ToolInvocation(name="rm_dir", arguments={"path": "../../etc/passwd"})],
+            tools=[
+                ToolInvocation(name="rm_dir", arguments={"path": "../../etc/passwd"})
+            ],
         )
         verdict, reason = await guard.check(tel)
         assert verdict == ActionVerdict.BLOCK
@@ -103,7 +117,12 @@ def test_blocked_arg_windows_backslash_normalization(tmp_path):
             session_id="u_win",
             prompt="Read config file",
             response="Opening file",
-            tools=[ToolInvocation(name="delete_file", arguments={"path": "/var/app/secret_dir/key.pem"})],
+            tools=[
+                ToolInvocation(
+                    name="delete_file",
+                    arguments={"path": "/var/app/secret_dir/key.pem"},
+                )
+            ],
         )
         verdict, _ = await guard.check(tel)
         assert verdict == ActionVerdict.BLOCK

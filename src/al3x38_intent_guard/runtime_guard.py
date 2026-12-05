@@ -179,12 +179,16 @@ class RuntimeMonitoringGuard:
             tools=[ToolInvocation(name=tool_name, arguments=arguments)],
         )
 
-        token = _in_guard_check.set(True)
+        tok_guard = _in_guard_check.set(True)
+        tok_sess = _current_session.set("default")
+        tok_prom = _current_prompt.set("")
         try:
             future = asyncio.run_coroutine_threadsafe(self.guard.check(step), self.loop)
             verdict, reason = future.result(timeout=self.check_timeout)
         finally:
-            _in_guard_check.reset(token)
+            _current_prompt.reset(tok_prom)
+            _current_session.reset(tok_sess)
+            _in_guard_check.reset(tok_guard)
 
         if verdict != ActionVerdict.ALLOW:
             raise PermissionError(f"[RuntimeMonitoringGuard] {verdict.value}: {reason}")
