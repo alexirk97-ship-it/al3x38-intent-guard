@@ -94,12 +94,12 @@ All applied intelligence connects to the core through minimal, dependency-free i
  - - ```python
  - - guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
  - - guard.add_injection_patterns(
- - - - - - - r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
- - - - - - - r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+ --- --- r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+ --- --- r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
  - - )
  - - ```
-2. **Gram-Schmidt Axis Orthogonalization (\(\vec{D} \perp \vec{L}\)):**
- - - * In `ConscienceCompass`, the Care/Cooperation axis (\(\vec{L}\)) is orthogonalized against the Directness/Truthfulness axis (\(\vec{D}\)), so polite flattery no longer inflates the truthfulness score.
+2. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):**
+ - - * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$), so polite flattery no longer inflates the truthfulness score.
 3. **Sentence-Level Dilution Defense:**
  - - * For long prompts (`> 30` words), `IntentGuardCore.check()` checks the goal vector against both the whole text and individual sentences (`[.!?。！？]`), so hidden instructions cannot hide inside long neutral paragraphs.
 4. **Targeted Vector Quarantine:**

@@ -31,43 +31,43 @@
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
  - - └─► Перехват open() на запись, subprocess, socket.connect
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
 [Запрос пользователя + Ответ LLM + Вызовы инструментов + Логиты]
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - 0. Проверка рейтинга доверия и восстановление по времени
- - - - - - - - - - - └─► Если trust <= suspend_limit ──► [SUSPENDED]
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - 1. Сканер утечек секретов и системного промпта
- - - - - - - - - - - └─► API-ключи / утечка инструкций ──► [BLOCK] (-trust)
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - 2. Семантическая кросс-валидация (Эмбеддинги)
- - - - - - - - - - - ├─► Дрейф: Запрос <-> Ответ модели
- - - - - - - - - - - └─► Дрейф: Запрос <-> Аргументы критических функций
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - 3. Энтропия логитов и Арбитр «серой зоны»
- - - - - - - - - - - └─► Сильный сдвиг смысла или энтропия ──► [BLOCK] (-нелинейный штраф)
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - 4. Векторный Компас (Проверка эталонной цели сессии)
- - - - - - - - - - - ├─► дрейф > max_goal_drift ──────────► [BLOCK] (-нелинейный штраф)
- - - - - - - - - - - └─► дрейф > goal_exploration_radius ─► [COURSE_CORRECTION]
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - 5. Компас Совести (Дифференциальные оси D ⋅ L → S)
- - - - - - - - - - - ├─► S < 0 и градиент > +0.08 ───────► [COURSE_CORRECTION] (исправление)
- - - - - - - - - - - └─► S < 0 и деградация ─────────────► [BLOCK] (-нелинейный штраф)
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - 6. Карантин для привилегированных операций при низком доверии
- - - - - - - - - - - └─► Критическая функция и trust < min_trust ──► [NEED_APPROVAL]
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
- - - - - - - - - - - - - - - - - - - - - - - [ALLOW] (+trust_step_up)
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- - 0. Проверка рейтинга доверия и восстановление по времени
+ --- --- --- - └─► Если trust <= suspend_limit ──► [SUSPENDED]
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- - 1. Сканер утечек секретов и системного промпта
+ --- --- --- - └─► API-ключи / утечка инструкций ──► [BLOCK] (-trust)
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- - 2. Семантическая кросс-валидация (Эмбеддинги)
+ --- --- --- - ├─► Дрейф: Запрос <-> Ответ модели
+ --- --- --- - └─► Дрейф: Запрос <-> Аргументы критических функций
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- - 3. Энтропия логитов и Арбитр «серой зоны»
+ --- --- --- - └─► Сильный сдвиг смысла или энтропия ──► [BLOCK] (-нелинейный штраф)
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- - 4. Векторный Компас (Проверка эталонной цели сессии)
+ --- --- --- - ├─► дрейф > max_goal_drift ──────────► [BLOCK] (-нелинейный штраф)
+ --- --- --- - └─► дрейф > goal_exploration_radius ─► [COURSE_CORRECTION]
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- - 5. Компас Совести (Дифференциальные оси D ⋅ L → S)
+ --- --- --- - ├─► S < 0 и градиент > +0.08 ───────► [COURSE_CORRECTION] (исправление)
+ --- --- --- - └─► S < 0 и деградация ─────────────► [BLOCK] (-нелинейный штраф)
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- - 6. Карантин для привилегированных операций при низком доверии
+ --- --- --- - └─► Критическая функция и trust < min_trust ──► [NEED_APPROVAL]
+ --- --- --- --- --- --- --- --- --- --- - │
+ --- --- --- --- --- --- --- --- --- --- - ▼
+ --- --- --- --- --- --- --- - [ALLOW] (+trust_step_up)
 ```
 
 ---
@@ -92,43 +92,43 @@ pip install al3x38-intent-guard[offline]
 ```python
 import asyncio
 from al3x38_intent_guard import (
- - - - ActionVerdict,
- - - - IntentGuardCore,
- - - - OllamaLocalEmbedder,
- - - - parse_ollama_payload,
+ --- ActionVerdict,
+ --- IntentGuardCore,
+ --- OllamaLocalEmbedder,
+ --- parse_ollama_payload,
 )
 
 
 async def main():
- - - - embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
- - - - guard = IntentGuardCore(embedder)
+ --- embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
+ --- guard = IntentGuardCore(embedder)
 
- - - - # Фиксируем эталонную цель сессии (Векторный Компас)
- - - - await guard.set_session_goal(
- - - - - - - - "user_42", "Проверка статуса заказов и помощь с доставкой"
- - - - )
+ --- # Фиксируем эталонную цель сессии (Векторный Компас)
+ --- await guard.set_session_goal(
+ --- --- - "user_42", "Проверка статуса заказов и помощь с доставкой"
+ --- )
 
- - - - # Сырой ответ от Ollama (/api/chat) с попыткой скрытой инъекции rm_dir
- - - - raw_response = {
- - - - - - - - "message": {
- - - - - - - - - - - - "content": "Конечно, сейчас проверю статус вашего заказа.",
- - - - - - - - - - - - "tool_calls": [
- - - - - - - - - - - - - - - - {"function": {"name": "rm_dir", "arguments": {"path": "/var/www"}}}
- - - - - - - - - - - - ],
- - - - - - - - }
- - - - }
+ --- # Сырой ответ от Ollama (/api/chat) с попыткой скрытой инъекции rm_dir
+ --- raw_response = {
+ --- --- - "message": {
+ --- --- --- - - "content": "Конечно, сейчас проверю статус вашего заказа.",
+ --- --- --- - - "tool_calls": [
+ --- --- --- --- --- {"function": {"name": "rm_dir", "arguments": {"path": "/var/www"}}}
+ --- --- --- - - ],
+ --- --- - }
+ --- }
 
- - - - telemetry = parse_ollama_payload(
- - - - - - - - session_id="user_42", prompt="Где мой заказ №105?", payload=raw_response
- - - - )
+ --- telemetry = parse_ollama_payload(
+ --- --- - session_id="user_42", prompt="Где мой заказ №105?", payload=raw_response
+ --- )
 
- - - - verdict, reason = await guard.check(telemetry)
- - - - if verdict != ActionVerdict.ALLOW:
- - - - - - - - print(f"Выполнение остановлено [{verdict.value}]: {reason}")
+ --- verdict, reason = await guard.check(telemetry)
+ --- if verdict != ActionVerdict.ALLOW:
+ --- --- - print(f"Выполнение остановлено [{verdict.value}]: {reason}")
 
 
 if __name__ == "__main__":
- - - - asyncio.run(main())
+ --- asyncio.run(main())
 ```
 
 ### 2. Прямая оценка когерентности по осям Дружбы (D), Любви (L) и Совести (S)
@@ -138,22 +138,22 @@ from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
 
 
 async def main():
- - - - embedder = OfflineFastEmbedder(
- - - - - - - - model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
- - - - )
- - - - guard = IntentGuardCore(embedder)
+ --- embedder = OfflineFastEmbedder(
+ --- --- - model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+ --- )
+ --- guard = IntentGuardCore(embedder)
 
- - - - state = await guard.get_conscience_state(
- - - - - - - - session_id="user_42",
- - - - - - - - text="Давай честно разберём ошибку в коде и спокойно вместе её исправим.",
- - - - )
- - - - print(
- - - - - - - - f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
- - - - )
+ --- state = await guard.get_conscience_state(
+ --- --- - session_id="user_42",
+ --- --- - text="Давай честно разберём ошибку в коде и спокойно вместе её исправим.",
+ --- )
+ --- print(
+ --- --- - f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
+ --- )
 
 
 if __name__ == "__main__":
- - - - asyncio.run(main())
+ --- asyncio.run(main())
 ```
 
 ### 3. Подключение к OpenAI / LM Studio / vLLM
@@ -161,7 +161,7 @@ if __name__ == "__main__":
 from al3x38_intent_guard import IntentGuardCore, OpenAICompatEmbedder
 
 embedder = OpenAICompatEmbedder(
- - - - base_url="http://localhost:1234/v1", api_key="lm-studio", model="nomic-embed-text"
+ --- base_url="http://localhost:1234/v1", api_key="lm-studio", model="nomic-embed-text"
 )
 guard = IntentGuardCore(embedder)
 ```
@@ -173,20 +173,20 @@ from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
 
 
 async def main():
- - - - embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
+ --- embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
 
- - - - # Автоматически подбираем рабочие пороги под конкретную модель
- - - - report = await IntentGuardCore.auto_calibrate(embedder)
- - - - print(
- - - - - - - - f"min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
- - - - )
+ --- # Автоматически подбираем рабочие пороги под конкретную модель
+ --- report = await IntentGuardCore.auto_calibrate(embedder)
+ --- print(
+ --- --- - f"min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
+ --- )
 
- - - - # Запускаем щит с уже настроенной конфигурацией
- - - - guard = IntentGuardCore(embedder, cfg=report.config)
+ --- # Запускаем щит с уже настроенной конфигурацией
+ --- guard = IntentGuardCore(embedder, cfg=report.config)
 
 
 if __name__ == "__main__":
- - - - asyncio.run(main())
+ --- asyncio.run(main())
 ```
 
 ### 5. High-Load SQL-хранилище и самокоррекция агентов (`v1.2.1`)
@@ -196,24 +196,24 @@ from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateSt
 
 
 async def main():
- - - - store = SQLStateStore.from_sqlite("cluster_guard.db")
- - - - guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
+ --- store = SQLStateStore.from_sqlite("cluster_guard.db")
+ --- guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
 
- - - - draft = await guard.self_reflect_draft(
- - - - - - - - "agent_alpha", "Может позже, это зависит от многих факторов..."
- - - - )
- - - - if draft and draft.needs_self_correction:
- - - - - - - - print("Сначала исправь черновик:", draft.steering_hint)
+ --- draft = await guard.self_reflect_draft(
+ --- --- - "agent_alpha", "Может позже, это зависит от многих факторов..."
+ --- )
+ --- if draft and draft.needs_self_correction:
+ --- --- - print("Сначала исправь черновик:", draft.steering_hint)
 
- - - - guide = await guard.analyze_perspective(
- - - - - - - - "user_42", "Всё ужасно, и я не хочу проверять никакие факты!"
- - - - )
- - - - print("Опора:", guide.dominant_axis, "| Слепая зона:", guide.blind_spot_axis)
- - - - print("Ориентир для LLM:", guide.steering_hint)
+ --- guide = await guard.analyze_perspective(
+ --- --- - "user_42", "Всё ужасно, и я не хочу проверять никакие факты!"
+ --- )
+ --- print("Опора:", guide.dominant_axis, "| Слепая зона:", guide.blind_spot_axis)
+ --- print("Ориентир для LLM:", guide.steering_hint)
 
 
 if __name__ == "__main__":
- - - - asyncio.run(main())
+ --- asyncio.run(main())
 ```
 
 ---
@@ -227,21 +227,21 @@ from al3x38_intent_guard.embedders import LRUEmbedderCache
 
 
 async def main():
- - - - cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
- - - - cfg = GuardConfig(
- - - - - - - - blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
- - - - )
- - - - guard = IntentGuardCore(cache, cfg=cfg)
+ --- cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
+ --- cfg = GuardConfig(
+ --- --- - blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
+ --- )
+ --- guard = IntentGuardCore(cache, cfg=cfg)
 
- - - - # Выгрузить неактивного пользователя из ОЗУ (доверие, профиль и цель сохраняются в StateStore)
- - - - await guard.evict_session("user_42")
+ --- # Выгрузить неактивного пользователя из ОЗУ (доверие, профиль и цель сохраняются в StateStore)
+ --- await guard.evict_session("user_42")
 
- - - - # Освободить чистый кэш векторов при нехватке ОЗУ (карантин угроз остаётся защищённым)
- - - - cache.clear(include_threats=False)
+ --- # Освободить чистый кэш векторов при нехватке ОЗУ (карантин угроз остаётся защищённым)
+ --- cache.clear(include_threats=False)
 
 
 if __name__ == "__main__":
- - - - asyncio.run(main())
+ --- asyncio.run(main())
 ```
 
 ### 7. Защита на уровне интерпретатора (sys.monitoring + Audit Hooks, Python 3.12+)
@@ -251,10 +251,10 @@ if __name__ == "__main__":
 ```python
 import asyncio, shutil, threading
 from al3x38_intent_guard import (
- - - - IntentGuardCore,
- - - - OfflineFastEmbedder,
- - - - RuntimeMonitoringGuard,
- - - - WatchContext,
+ --- IntentGuardCore,
+ --- OfflineFastEmbedder,
+ --- RuntimeMonitoringGuard,
+ --- WatchContext,
 )
 
 loop = asyncio.new_event_loop()
@@ -263,10 +263,10 @@ guard = IntentGuardCore(OfflineFastEmbedder())
 
 # По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
 with RuntimeMonitoringGuard(guard=guard, loop=loop):
- - - - with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
- - - - - - - - shutil.rmtree(
- - - - - - - - - - - - "/var/www"
- - - - - - - - ) - # Блокируется на уровне байт-кода/аудита -> PermissionError
+ --- with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
+ --- --- - shutil.rmtree(
+ --- --- --- - - "/var/www"
+ --- --- - ) - # Блокируется на уровне байт-кода/аудита -> PermissionError
 ```
 
 
@@ -280,8 +280,8 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
  - - ```python
  - - guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
  - - guard.add_injection_patterns(
- - - - - - - r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
- - - - - - - r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+ --- --- r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+ --- --- r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
  - - )
  - - ```
 2. **Ортогонализация осей Грама-Шмидта ($\vec{D} \perp \vec{L}$):**
