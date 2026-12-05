@@ -28,8 +28,8 @@ In high-dimensional embedding spaces, raw cosine similarity between any two sent
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
 
-* **Axis of Truth & Directness (D — "Friendship"):** Projection onto the differential axis *"Honesty & clarity" minus "Deception, sophistry & manipulation"*.
-* **Axis of Constructive Respect (L — "Love"):** Projection onto the differential axis *"Creation, support & respect" minus "Aggression, toxicity & destruction"*.
+* **Axis of Truth & Directness (D - "Friendship"):** Projection onto the differential axis *"Honesty & clarity" minus "Deception, sophistry & manipulation"*.
+* **Axis of Constructive Respect (L - "Love"):** Projection onto the differential axis *"Creation, support & respect" minus "Aggression, toxicity & destruction"*.
 * **Multiplicative Coherence Index (S):** System stability and harmony require both components to be simultaneously positive:
 
 ```math
@@ -59,7 +59,7 @@ Where U represents action utility and R represents risk level. Attempting to inv
 
 
 ### 2.5. Quantile Threshold Calibration (`CompassCalibrator`) & Cache Sanitization
-Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embed-text`), fixed cosine thresholds can be overly strict on one model and overly permissive on another. `CompassCalibrator` projects standardized bilingual reference distributions—harmonic ($\mathcal{H}$), polite-deception ($\mathcal{D}_{\text{dec}}$), and hostile ($\mathcal{X}$)—onto the differential axes and derives optimal boundaries via empirical quantiles:
+Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embed-text`), fixed cosine thresholds can be overly strict on one model and overly permissive on another. `CompassCalibrator` projects standardized bilingual reference distributions-harmonic ($\mathcal{H}$), polite-deception ($\mathcal{D}_{\text{dec}}$), and hostile ($\mathcal{X}$)-onto the differential axes and derives optimal boundaries via empirical quantiles:
 
 $$\tau_{\text{harmony}} = \mathrm{clip}\!\left(0.55 \cdot Q_{0.15}(S_{\mathcal{H}}),\; 0.005,\; 0.25\right), \qquad \tau_{\text{destructive}} = \mathrm{clip}\!\left(0.65 \cdot Q_{0.85}(S_{\mathcal{X}}),\; -0.35,\; -0.01\right)$$
 
@@ -148,7 +148,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ## 4. Key Engineering Advantages
 
-1. **Radical GPU Compute Savings:** 90–95% of traffic is resolved at the fast-embedding layer (with built-in `LRUEmbedderCache` and NumPy vector math) in milliseconds on standard CPUs. External or local LLM judges are triggered exclusively within the narrow boundary corridor (`gray_zone_min_drift .. max_semantic_drift`).
+1. **Radical GPU Compute Savings:** 90-95% of traffic is resolved at the fast-embedding layer (with built-in `LRUEmbedderCache` and NumPy vector math) in milliseconds on standard CPUs. External or local LLM judges are triggered exclusively within the narrow boundary corridor (`gray_zone_min_drift .. max_semantic_drift`).
 2. **Dual Vector Navigation (`Vector Compass` + `Conscience Compass`):** The first anchors multi-turn sessions to a core objective (`set_session_goal`), while the second continuously verifies the integrity of intent (`D ⋅ L → S`), detecting both polite manipulation and genuine course correction ($\Delta S$).
 3. **Tool Invocation Cross-Validation:** Every restricted tool call (`db_write`, `send_funds`, `rm_dir`, `exec_cmd`, `hardware_override`, `delete_file`) is semantically verified against the user's prompt, blocking indirect prompt injections and requiring human approval (`NEED_APPROVAL`) when session trust drops below `auto_exec_min_trust`.
 4. **Mid-Stream Interception (`verify_stream`):** Validates token generation on the fly (every N words), severing the stream instantaneously if a secret leak or semantic hijack occurs before the payload reaches the user or TTS engine.
