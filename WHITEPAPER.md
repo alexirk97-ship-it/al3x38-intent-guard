@@ -181,7 +181,8 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 1. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis so polite flattery cannot inflate truthfulness scores:
 
 ```math
-\(\vec{L} = \mathrm{norm}\!\left(\vec{L}_{\text{raw}} - (\vec{L}_{\text{raw}} \cdot \vec{D})\,\vec{D}\right) \%\%\)MAGIT_PARSER_PROTECT%%```
+\vec{L} = \mathrm{norm}\!\left(\vec{L}_{\text{raw}} - (\vec{L}_{\text{raw}} \cdot \vec{D})\,\vec{D}\right)
+```
 
 2. **Bilingual F1 Threshold Calibration:** `CompassCalibrator` optimizes decision boundaries by maximizing the $F_1$-score across balanced English and Russian corpora (constructive dialogue, polite manipulation, and direct hostility).
 3. **Sentence-Level Dilution Attack Mitigation:** Long prompts ($>30$ words) are decomposed into individual sentences (`[.!?。！？]`) so malicious instructions hidden inside benign paragraphs cannot dilute the aggregate cosine distance.
