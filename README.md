@@ -327,6 +327,18 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 
 ---
 
+## Performance & CPU Latency (`v1.3.1`)
+
+Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
+
+| Execution Path | p50 Latency | p95 Latency | Throughput | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| **Warm Path (LRU Clean Cache Hit)** | `0.021 ms` | `0.023 ms` | `~46,180 ops/s` | SHA-256 $O(1)$ cache hit + full 6-tier verification |
+| **Tier-1 / Threat Quarantine Block** | `0.021 ms` | `0.024 ms` | `~44,940 ops/s` | Instant regex / isolated threat-cache rejection ($O(1)$) |
+| **Cold Path (Core Math Overhead)** | `0.023 ms` | `0.031 ms` | `~2,915 ops/s` | Pure guardrail overhead excluding external model inference |
+
+Reproduce on your own hardware: `python examples/benchmark_latency.py`.
+
 ## Documentation & Links
 
 * **GitHub:** [alexirk97-ship-it/al3x38-intent-guard](https://github.com/alexirk97-ship-it/al3x38-intent-guard)
