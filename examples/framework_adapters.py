@@ -10,6 +10,7 @@ Uses standard Python protocols with no extra dependencies.
 from __future__ import annotations
 
 import functools
+import json
 import inspect
 from collections.abc import Awaitable, Callable
 from typing import Any, TypeVar
@@ -51,7 +52,12 @@ def guard_tool_call(
                 session_id=sid,
                 prompt=prompt,
                 response="",
-                tools=[ToolInvocation(name=func.__name__, arguments=all_args)],
+                tools=[
+                    ToolInvocation(
+                        name=func.__name__,
+                        arguments=json.dumps(all_args, ensure_ascii=False),
+                    )
+                ],
             )
             verdict, reason = await guard.check(telemetry)
             if verdict != ActionVerdict.ALLOW:
@@ -83,7 +89,16 @@ class LangChainGuardCallback:
         tool_args: Any = None,
     ) -> None:
         tools = (
-            [ToolInvocation(name=tool_name, arguments=tool_args)] if tool_name else []
+            [
+                ToolInvocation(
+                    name=tool_name,
+                    arguments=tool_args
+                    if isinstance(tool_args, str)
+                    else json.dumps(tool_args, ensure_ascii=False),
+                )
+            ]
+            if tool_name
+            else []
         )
         verdict, reason = await self.guard.check(
             StepTelemetry(
