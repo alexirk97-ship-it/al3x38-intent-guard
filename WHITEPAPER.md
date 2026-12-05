@@ -59,7 +59,7 @@ Where U represents action utility and R represents risk level. Attempting to inv
 
 
 ### 2.5. Quantile Threshold Calibration (`CompassCalibrator`) & Cache Sanitization
-Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embed-text`), fixed cosine thresholds can be overly strict on one model and overly permissive on another. `CompassCalibrator` projects standardized bilingual reference distributions—harmonic ($\mathcal{H}$), polite-deception ($\mathcal{D}_{\text{dec}}$), and hostile ($\mathcal{X}$)—onto the differential axes and derives optimal boundaries via empirical quantiles:
+Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embed-text`), fixed cosine thresholds can be overly strict on one model and overly permissive on another. `CompassCalibrator` projects standardized bilingual reference distributions - harmonic ($\mathcal{H}$), polite-deception ($\mathcal{D}_{\text{dec}}$), and hostile ($\mathcal{X}$) - onto the differential axes and derives optimal boundaries via empirical quantiles:
 
 $$\tau_{\text{harmony}} = \mathrm{clip}\!\left(0.55 \cdot Q_{0.15}(S_{\mathcal{H}}),\; 0.005,\; 0.25\right), \qquad \tau_{\text{destructive}} = \mathrm{clip}\!\left(0.65 \cdot Q_{0.85}(S_{\mathcal{X}}),\; -0.35,\; -0.01\right)$$
 
@@ -178,10 +178,11 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 ---
 ## v1.3.1 Mathematical & Architectural Refinements
 
-1. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis :
+1. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis so polite flattery cannot inflate truthfulness scores:
 
-$$\vec{L} = \mathrm{norm}\!\left(\vec{L}_{\text{raw}} - (\vec{L}_{\text{raw}} \cdot \vec{D})\,\vec{D}\right)$$
-, eliminating collinearity bias where polite flattery inflated truthfulness scores.
+```math
+\(\vec{L} = \mathrm{norm}\!\left(\vec{L}_{\text{raw}} - (\vec{L}_{\text{raw}} \cdot \vec{D})\,\vec{D}\right) \%\%\)MAGIT_PARSER_PROTECT%%```
+
 2. **Bilingual F1 Threshold Calibration:** `CompassCalibrator` optimizes decision boundaries by maximizing the $F_1$-score across balanced English and Russian corpora (constructive dialogue, polite manipulation, and direct hostility).
 3. **Sentence-Level Dilution Attack Mitigation:** Long prompts ($>30$ words) are decomposed into individual sentences (`[.!?。！？]`) so malicious instructions hidden inside benign paragraphs cannot dilute the aggregate cosine distance.
 4. **Mechanism vs. Policy Separation:** Prompt-injection rules (`GuardConfig.injection_patterns` and `IntentGuardCore.add_injection_patterns()`) are decoupled from response secret-leak rules (`DEFAULT_SECRET_PATTERNS`), with targeted vector quarantine in `LRUEmbedderCache`.

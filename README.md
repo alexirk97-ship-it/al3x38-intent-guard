@@ -17,7 +17,7 @@
 
 ## Philosophy & Design Principle
 
-Most AI safety tools are built like endless walls of prohibitions: static regex filters, word blacklists, and heavy external classifier models. In living systems, however, stability does not come from memorizing millions of prohibitions—it comes from holding a **reference invariant** (an internal compass) and sensing deviation from harmony in real time.
+Most AI safety tools are built like endless walls of prohibitions: static regex filters, word blacklists, and heavy external classifier models. In living systems, however, stability does not come from memorizing millions of prohibitions - it comes from holding a **reference invariant** (an internal compass) and sensing deviation from harmony in real time.
 
 At the core of `al3x38-intent-guard` lies a strict, geometric model of behavioral coherence:
 * **Truth without respect (D > 0, L < 0)** turns into cold, destructive hostility.
