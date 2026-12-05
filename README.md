@@ -28,7 +28,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.3.0)
+## Defense Pipeline (v1.3.1)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -269,6 +269,27 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
         shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
 ```
 
+## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
+
+`al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
+
+1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
+   * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
+   * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
+   ```python
+   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
+   guard.add_injection_patterns(
+       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+   )
+   ```
+2. **GramSchmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
+   * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
+3. **Sentence-Level Dilution Attack Defense:**
+   * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
+4. **Targeted Vector Quarantine:**
+   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
+
 ## What's New in v1.3.0
 
 - **Interpreter-Level Runtime Guard (RuntimeMonitoringGuard & WatchContext):** Hooks directly into CPython 3.12+ via **PEP 669 (sys.monitoring, tool_id=2)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound socket connections before execution.
@@ -319,25 +340,3 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 ## License
 
 MIT License. Concept & architecture by **al3x38**.
-
----
-## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
-
-`al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
-
-1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
-   * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
-   * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
-   ```python
-   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
-   guard.add_injection_patterns(
-       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
-       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
-   )
-   ```
-2. **GramSchmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
-   * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
-3. **Sentence-Level Dilution Attack Defense:**
-   * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
-4. **Targeted Vector Quarantine:**
-   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
