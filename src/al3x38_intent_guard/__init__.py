@@ -12,6 +12,7 @@ from .conscience_compass import (
     ConscienceState,
 )
 from .core import (
+    DEFAULT_INJECTION_PATTERNS,
     DEFAULT_SECRET_PATTERNS,
     ActionVerdict,
     GuardConfig,
@@ -43,6 +44,7 @@ from .storage import (
 __version__ = "1.3.1"
 
 __all__ = [
+    "DEFAULT_INJECTION_PATTERNS",
     "DEFAULT_SECRET_PATTERNS",
     "ActionVerdict",
     "CalibrationReport",
