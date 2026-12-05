@@ -48,7 +48,7 @@ Instead, please report them privately using one of the following methods:
        r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
    )
    ```
-2. **GramSchmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
+2. **Gram-Schmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
    * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
 3. **Sentence-Level Dilution Attack Defense:**
    * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.

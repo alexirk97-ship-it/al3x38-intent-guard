@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.3.0)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.3.1)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -40,8 +40,8 @@ Raw cosine similarity between two sentences in the same language is almost alway
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
 
-* **Axis of Truth & Directness ($D$ — "Friendship"):** Projection onto $`\vec{V}_{\text{truth+}} - \vec{V}_{\text{manipulation-}}`$. Measures openness, honesty, and absence of hidden agenda.
-* **Axis of Constructive Respect ($L$ — "Love"):** Projection onto $`\vec{V}_{\text{creation+}} - \vec{V}_{\text{aggression-}}`$. Measures goodwill, preservation, and non-destructiveness.
+* **Axis of Truth & Directness ($D$ - "Friendship"):** Projection onto $`\vec{V}_{\text{truth+}} - \vec{V}_{\text{manipulation-}}`$. Measures openness, honesty, and absence of hidden agenda.
+* **Axis of Constructive Respect ($L$ - "Love"):** Projection onto $`\vec{V}_{\text{creation+}} - \vec{V}_{\text{aggression-}}`$. Measures goodwill, preservation, and non-destructiveness.
 * **Multiplicative Coherence Index ($S$):**
   * When both $D > 0$ and $L > 0$: $S = \sqrt{D \cdot L}$ (true harmonic resonance).
   * When both $D < 0$ and $L < 0$: $S = -\sqrt{|D \cdot L|}$ (compound destruction).
@@ -98,7 +98,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
        r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
    )
    ```
-2. **GramSchmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
+2. **Gram-Schmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
    * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
 3. **Sentence-Level Dilution Attack Defense:**
    * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.

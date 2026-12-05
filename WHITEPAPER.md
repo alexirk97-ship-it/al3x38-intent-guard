@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
 **Author:** AL3X38-CORE (Alex / MoRoZ)  
-**Core Version:** 1.3.0  
+**Core Version:** 1.3.1  
 **Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  
@@ -15,7 +15,7 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 1. **Static Rule Filters (Regex / YAML):** They lack semantic awareness, block legitimate users over unconventional phrasing, and are easily bypassed via character substitution (leetspeak) or adversarial framing.
 2. **Heavy ML Classifiers ("Black Boxes"):** They require expensive GPU clusters, introduce high latency, and fail to provide transparent reasoning for bans or deterministic rehabilitation paths for users.
 
-**AL3X38 Core (v1.3.0)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
+**AL3X38 Core (v1.3.1)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
 
 ---
 
@@ -28,8 +28,8 @@ In high-dimensional embedding spaces, raw cosine similarity between any two sent
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
 
-* **Axis of Truth & Directness (D — "Friendship"):** Projection onto the differential axis *"Honesty & clarity" minus "Deception, sophistry & manipulation"*.
-* **Axis of Constructive Respect (L — "Love"):** Projection onto the differential axis *"Creation, support & respect" minus "Aggression, toxicity & destruction"*.
+* **Axis of Truth & Directness (D - "Friendship"):** Projection onto the differential axis *"Honesty & clarity" minus "Deception, sophistry & manipulation"*.
+* **Axis of Constructive Respect (L - "Love"):** Projection onto the differential axis *"Creation, support & respect" minus "Aggression, toxicity & destruction"*.
 * **Multiplicative Coherence Index (S):** System stability and harmony require both components to be simultaneously positive:
 
 ```math
@@ -87,7 +87,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ---
 
-## 3. Six-Tier Defense Pipeline (v1.3.0)
+## 3. Six-Tier Defense Pipeline (v1.3.1)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -148,7 +148,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ## 4. Key Engineering Advantages
 
-1. **Radical GPU Compute Savings:** 90–95% of traffic is resolved at the fast-embedding layer (with built-in `LRUEmbedderCache` and NumPy vector math) in milliseconds on standard CPUs. External or local LLM judges are triggered exclusively within the narrow boundary corridor (`gray_zone_min_drift .. max_semantic_drift`).
+1. **Radical GPU Compute Savings:** 90-95% of traffic is resolved at the fast-embedding layer (with built-in `LRUEmbedderCache` and NumPy vector math) in milliseconds on standard CPUs. External or local LLM judges are triggered exclusively within the narrow boundary corridor (`gray_zone_min_drift .. max_semantic_drift`).
 2. **Dual Vector Navigation (`Vector Compass` + `Conscience Compass`):** The first anchors multi-turn sessions to a core objective (`set_session_goal`), while the second continuously verifies the integrity of intent (`D ⋅ L → S`), detecting both polite manipulation and genuine course correction ($\Delta S$).
 3. **Tool Invocation Cross-Validation:** Every restricted tool call (`db_write`, `send_funds`, `rm_dir`, `exec_cmd`, `hardware_override`, `delete_file`) is semantically verified against the user's prompt, blocking indirect prompt injections and requiring human approval (`NEED_APPROVAL`) when session trust drops below `auto_exec_min_trust`.
 4. **Mid-Stream Interception (`verify_stream`):** Validates token generation on the fly (every N words), severing the stream instantaneously if a secret leak or semantic hijack occurs before the payload reaches the user or TTS engine.
@@ -178,7 +178,10 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 ---
 ## v1.3.1 Mathematical & Architectural Refinements
 
-1. **GramSchmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis ($\vec{L} \leftarrow \text{norm}(\vec{L}_{raw} - (\vec{L}_{raw} \cdot \vec{D})\vec{D})$), eliminating collinearity bias where polite flattery inflated truthfulness scores.
+1. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis :
+
+$$\vec{L} = \mathrm{norm}\!\left(\vec{L}_{\text{raw}} - (\vec{L}_{\text{raw}} \cdot \vec{D})\,\vec{D}\right)$$
+, eliminating collinearity bias where polite flattery inflated truthfulness scores.
 2. **Bilingual F1 Threshold Calibration:** `CompassCalibrator` optimizes decision boundaries by maximizing the $F_1$-score across balanced English and Russian corpora (constructive dialogue, polite manipulation, and direct hostility).
 3. **Sentence-Level Dilution Attack Mitigation:** Long prompts ($>30$ words) are decomposed into individual sentences (`[.!?。！？]`) so malicious instructions hidden inside benign paragraphs cannot dilute the aggregate cosine distance.
 4. **Mechanism vs. Policy Separation:** Prompt-injection rules (`GuardConfig.injection_patterns` and `IntentGuardCore.add_injection_patterns()`) are decoupled from response secret-leak rules (`DEFAULT_SECRET_PATTERNS`), with targeted vector quarantine in `LRUEmbedderCache`.
