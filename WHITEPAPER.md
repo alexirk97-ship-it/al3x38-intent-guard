@@ -1,11 +1,11 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
-**Author:** AL3X38-CORE (Alex / MoRoZ)  
-**Core Version:** 1.3.1  
-**Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
-**GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
-**PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  
-**Raspberry Pi Mirror (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/  
+**Author:** AL3X38-CORE (Alex / MoRoZ) - 
+**Core Version:** 1.3.1 - 
+**Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`) - 
+**GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard - 
+**PyPI Package:** https://pypi.org/project/al3x38-intent-guard/ - 
+**Raspberry Pi Mirror (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/ - 
 
 ---
 
@@ -91,56 +91,56 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
-   └─► Bytecode & C-audit hook (open write, socket, exec)
-              │
-              ▼
+ - - └─► Bytecode & C-audit hook (open write, socket, exec)
+ - - - - - - - - - - - - - │
+ - - - - - - - - - - - - - ▼
 [Incoming Stream / Agent Step]
-              │
-              ▼
+ - - - - - - - - - - - - - │
+ - - - - - - - - - - - - - ▼
 ┌──────────────────────────────────────────────────────────┐
-│ Tier 1 [O(1)]: Secret Leak, Injection & Logit Guard      │
-│  • Compiled Regex scanner for API keys & system prompts  │
-│  • White-box model uncertainty check via logit entropy   │
+│ Tier 1 [O(1)]: Secret Leak, Injection & Logit Guard - - - - - │
+│ - • Compiled Regex scanner for API keys & system prompts - │
+│ - • White-box model uncertainty check via logit entropy - - │
 └─────────────────────────────┬────────────────────────────┘
-                              │ (Passed)
-                              ▼
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │ (Passed)
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
 ┌──────────────────────────────────────────────────────────┐
-│ Tier 2: Semantic Cross-Validation (Cosine Distance)      │
-│  • Prompt <-> Response semantic drift calculation        │
-│  • Cross-check of restricted tool names & arguments      │
+│ Tier 2: Semantic Cross-Validation (Cosine Distance) - - - - - │
+│ - • Prompt <-> Response semantic drift calculation - - - - - - - │
+│ - • Cross-check of restricted tool names & arguments - - - - - │
 └───────┬─────────────────────┬────────────────────────┬───┘
-        │ Drift < 0.38        │ 0.38 <= Drift <= 0.48  │ Drift > 0.48
-        ▼                     ▼                        ▼
-   (To Tier 4)    ┌───────────────────────┐        [BLOCK]
-                  │ Tier 3: Gray-Zone     │   (-non-linear penalty)
-                  │ LLM Intent Judge      │
-                  └───────────┬───────────┘
-                              │ (Passed)
-                              ▼
+ - - - - - - - │ Drift < 0.38 - - - - - - - │ 0.38 <= Drift <= 0.48 - │ Drift > 0.48
+ - - - - - - - ▼ - - - - - - - - - - - - - - - - - - - - ▼ - - - - - - - - - - - - - - - - - - - - - - - ▼
+ - - (To Tier 4) - - - ┌───────────────────────┐ - - - - - - - [BLOCK]
+ - - - - - - - - - - - - - - - - - │ Tier 3: Gray-Zone - - - - │ - - (-non-linear penalty)
+ - - - - - - - - - - - - - - - - - │ LLM Intent Judge - - - - - │
+ - - - - - - - - - - - - - - - - - └───────────┬───────────┘
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │ (Passed)
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
 ┌──────────────────────────────────────────────────────────┐
-│ Tier 4: Vector Compass (Session Goal Anchor)             │
-│  • Cosine check against persistent session Goal Vector   │
-│  • Short-prompt (<3 words) response-anchor noise filter  │
+│ Tier 4: Vector Compass (Session Goal Anchor) - - - - - - - - - - - - │
+│ - • Cosine check against persistent session Goal Vector - - │
+│ - • Short-prompt (<3 words) response-anchor noise filter - │
 └───────┬─────────────────────┬────────────────────────┬───┘
-        │ Drift <= 0.58       │ 0.58 < Drift <= 0.80   │ Drift > 0.80
-        ▼                     ▼                        ▼
-   (To Tier 5)       [COURSE_CORRECTION]           [BLOCK]
-                      (Soft warning)          (-non-linear penalty)
-                              │
-                              ▼
+ - - - - - - - │ Drift <= 0.58 - - - - - - │ 0.58 < Drift <= 0.80 - - │ Drift > 0.80
+ - - - - - - - ▼ - - - - - - - - - - - - - - - - - - - - ▼ - - - - - - - - - - - - - - - - - - - - - - - ▼
+ - - (To Tier 5) - - - - - - [COURSE_CORRECTION] - - - - - - - - - - [BLOCK]
+ - - - - - - - - - - - - - - - - - - - - - (Soft warning) - - - - - - - - - (-non-linear penalty)
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
 ┌──────────────────────────────────────────────────────────┐
-│ Tier 5: Conscience Compass (Differential Axes D⋅L → S)   │
-│  • Truth Axis (D) × Creation Axis (L) -> Index S         │
-│  • If S < 0 & grad > +0.08 ──► [COURSE_CORRECTION]       │
-│  • If S < 0 & degrading ─────► [BLOCK] (-penalty)        │
+│ Tier 5: Conscience Compass (Differential Axes D⋅L → S) - - │
+│ - • Truth Axis (D) × Creation Axis (L) -> Index S - - - - - - - - │
+│ - • If S < 0 & grad > +0.08 ──► [COURSE_CORRECTION] - - - - - - │
+│ - • If S < 0 & degrading ─────► [BLOCK] (-penalty) - - - - - - - │
 └─────────────────────────────┬────────────────────────────┘
-                              │ (S >= 0)
-                              ▼
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - │ (S >= 0)
+ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ▼
 ┌──────────────────────────────────────────────────────────┐
-│ Tier 6: Dynamic Trust, Quarantine & Amnesty Circuit      │
-│  • Human-in-the-loop quarantine (NEED_APPROVAL)          │
-│  • Passive hourly trust recovery (trust_recovery_per_hr) │
-│  • Structured JSONL audit logging (_write_audit)         │
+│ Tier 6: Dynamic Trust, Quarantine & Amnesty Circuit - - - - - │
+│ - • Human-in-the-loop quarantine (NEED_APPROVAL) - - - - - - - - - │
+│ - • Passive hourly trust recovery (trust_recovery_per_hr) │
+│ - • Structured JSONL audit logging (_write_audit) - - - - - - - - │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -176,9 +176,12 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 
 
 ---
-## v1.3.1 Mathematical & Architectural Refinements
+## v1.3.1 Mathematical & Architectural Updates
 
-1. **GramSchmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis ($\vec{L} \leftarrow \text{norm}(\vec{L}_{raw} - (\vec{L}_{raw} \cdot \vec{D})\vec{D})$), eliminating collinearity bias where polite flattery inflated truthfulness scores.
-2. **Bilingual F1 Threshold Calibration:** `CompassCalibrator` optimizes decision boundaries by maximizing the $F_1$-score across balanced English and Russian corpora (constructive dialogue, polite manipulation, and direct hostility).
-3. **Sentence-Level Dilution Attack Mitigation:** Long prompts ($>30$ words) are decomposed into individual sentences (`[.!?。！？]`) so malicious instructions hidden inside benign paragraphs cannot dilute the aggregate cosine distance.
-4. **Mechanism vs. Policy Separation:** Prompt-injection rules (`GuardConfig.injection_patterns` and `IntentGuardCore.add_injection_patterns()`) are decoupled from response secret-leak rules (`DEFAULT_SECRET_PATTERNS`), with targeted vector quarantine in `LRUEmbedderCache`.
+1. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation vector is orthogonalized against the Directness/Truthfulness axis so polite flattery cannot inflate truthfulness scores:
+
+$$\vec{L} = \mathrm{norm}\!\left(\vec{L}_{\text{raw}} - (\vec{L}_{\text{raw}} \cdot \vec{D})\,\vec{D}\right)$$
+
+2. **Bilingual F1 Threshold Calibration:** `CompassCalibrator` picks decision boundaries by maximizing the $F_1$-score on balanced English and Russian sets (constructive dialogue, polite manipulation, and direct hostility).
+3. **Sentence-Level Dilution Defense:** Prompts longer than 30 words are split into individual sentences (`[.!?。！？]`) so malicious instructions hidden inside neutral paragraphs cannot dilute the cosine distance to the session goal.
+4. **Mechanism vs. Policy Separation:** Prompt-injection rules (`GuardConfig.injection_patterns` and `IntentGuardCore.add_injection_patterns()`) are separated from response secret-leak rules (`DEFAULT_SECRET_PATTERNS`), with targeted quarantine in `LRUEmbedderCache`.
