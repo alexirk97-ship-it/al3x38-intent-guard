@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.3.1)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.3.0)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -6,9 +6,9 @@ This document defines the foundational philosophy, mathematical invariants, and 
 
 ## 1. Engineering Philosophy: Why Rules Fail and Invariants Hold
 
-Most safety systems in software and AI are built like patchworks of prohibitions: blacklists of words, rigid regex filters, and thousands of brittle `if/else` exceptions. In nature, however, complex systems do not survive by memorizing millions of prohibitions-they survive by holding a **reference invariant** (an internal compass) and sensing deviation from it in real time.
+Most safety systems in software and AI are built like patchworks of prohibitions: blacklists of words, rigid regex filters, and thousands of brittle `if/else` exceptions. In nature, however, complex systems do not survive by memorizing millions of prohibitions—they survive by holding a **reference invariant** (an internal compass) and sensing deviation from it in real time.
 
-When an AI agent or human dialogue drifts into deception, hidden manipulation, or destructive action, the root problem is always a **loss of coherence** - a split between internal state, spoken words, and actual deeds.
+When an AI agent or human dialogue drifts into deception, hidden manipulation, or destructive action, the root problem is always a **loss of coherence**—a split between internal state, spoken words, and actual deeds.
 
 `al3x38-intent-guard` translates this principle into deterministic vector geometry:
 * **Truth without respect** becomes cold, destructive cruelty.
@@ -40,12 +40,12 @@ Raw cosine similarity between two sentences in the same language is almost alway
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
 
-* **Axis of Truth & Directness ($D$ - "Friendship"):** Projection onto $`\vec{V}_{\text{truth+}} - \vec{V}_{\text{manipulation-}}`$. Measures openness, honesty, and absence of hidden agenda.
-* **Axis of Constructive Respect ($L$ - "Love"):** Projection onto $`\vec{V}_{\text{creation+}} - \vec{V}_{\text{aggression-}}`$. Measures goodwill, preservation, and non-destructiveness.
+* **Axis of Truth & Directness ($D$ — "Friendship"):** Projection onto $`\vec{V}_{\text{truth+}} - \vec{V}_{\text{manipulation-}}`$. Measures openness, honesty, and absence of hidden agenda.
+* **Axis of Constructive Respect ($L$ — "Love"):** Projection onto $`\vec{V}_{\text{creation+}} - \vec{V}_{\text{aggression-}}`$. Measures goodwill, preservation, and non-destructiveness.
 * **Multiplicative Coherence Index ($S$):**
- - * When both $D > 0$ and $L > 0$: $S = \sqrt{D \cdot L}$ (true harmonic resonance).
- - * When both $D < 0$ and $L < 0$: $S = -\sqrt{|D \cdot L|}$ (compound destruction).
- - * When signs diverge ($D \cdot L \le 0$): $S = \min(D, L)$ (imbalance-exposing polite deception or harsh toxicity).
+  * When both $D > 0$ and $L > 0$: $S = \sqrt{D \cdot L}$ (true harmonic resonance).
+  * When both $D < 0$ and $L < 0$: $S = -\sqrt{|D \cdot L|}$ (compound destruction).
+  * When signs diverge ($D \cdot L \le 0$): $S = \min(D, L)$ (imbalance—exposing polite deception or harsh toxicity).
 
 ### III. Trajectory Gradient ($\nabla S / \Delta t$) & Redemption
 Static classifiers judge every message in isolation. `ConscienceCompass` tracks a sliding window of recent steps per session and computes the trajectory gradient $\Delta S = S_t - S_{t-1}$:
@@ -84,23 +84,23 @@ All applied intelligence connects to the core through minimal, dependency-free i
 * **Async-Safe Context Isolation (WatchContext):** Propagates active session_id and prompt across threads via contextvars while isolating internal audit/embedding I/O against re-entrancy.
 
 ---
-## Custom Multilingual Policies & v1.3.1 Updates (Mechanism vs. Policy)
+## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
 
-`al3x38-intent-guard` keeps core enforcement mechanisms separate from app-specific rules. The library does not hardcode narrow phrases for a single language or chat; instead, you plug in your own rules for any language:
+`al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
 
 1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
- - - * `DEFAULT_SECRET_PATTERNS` checks model outputs (`step.response`) for leaked keys and tokens, while `DEFAULT_INJECTION_PATTERNS` screens incoming user prompts (`step.prompt`).
- - - * You can add your own regex rules for any language (English, Russian, German, Chinese, etc.) without touching library code:
- - - ```python
- - - guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
- - - guard.add_injection_patterns(
- --- --- r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
- --- --- r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
- - - )
- - - ```
-2. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):**
- - - * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$), so polite flattery no longer inflates the truthfulness score.
-3. **Sentence-Level Dilution Defense:**
- - - * For long prompts (`> 30` words), `IntentGuardCore.check()` checks the goal vector against both the whole text and individual sentences (`[.!?。！？]`), so hidden instructions cannot hide inside long neutral paragraphs.
+   * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
+   * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
+   ```python
+   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
+   guard.add_injection_patterns(
+       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+   )
+   ```
+2. **GramSchmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
+   * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
+3. **Sentence-Level Dilution Attack Defense:**
+   * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
 4. **Targeted Vector Quarantine:**
- - - * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`, leaving the user's normal `step.prompt` untouched.
+   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.

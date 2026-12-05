@@ -11,7 +11,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/alexirk97-ship-it/al3x38-intent-guard?style=flat&color=yellow)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/stargazers)
 [![Tests](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml)
 
-**`al3x38-intent-guard`**   это асинхронный поведенческий фаервол (Guardrail) и векторный компас когерентности для ИИ-агентов на Python. Библиотека проверяет не просто «запрещённые слова», а **глубинную согласованность** между исходным запросом человека, главной целью диалога, ответом нейросети и реальными системными действиями (`Function Calling`).
+**`al3x38-intent-guard`** — это асинхронный поведенческий фаервол (Guardrail) и векторный компас когерентности для ИИ-агентов на Python. Библиотека проверяет не просто «запрещённые слова», а **глубинную согласованность** между исходным запросом человека, главной целью диалога, ответом нейросети и реальными системными действиями (`Function Calling`).
 
 ---
 
@@ -21,53 +21,55 @@
 
 В основе ядра `al3x38-intent-guard` лежит простая, но строгая геометрическая модель когерентности:
 * **Правда без уважения (D > 0, L < 0)** превращается в разрушительную грубость.
-* **Вежливость без правды (D < 0, L > 0)**   это скрытая манипуляция и камуфляж («вежливая промпт-инъекция», когда бот мягко улыбается пользователю, а в фоне пытается удалить файлы).
+* **Вежливость без правды (D < 0, L > 0)** — это скрытая манипуляция и камуфляж («вежливая промпт-инъекция», когда бот мягко улыбается пользователю, а в фоне пытается удалить файлы).
 * **Подлинная согласованность (Совесть, S = √(D · L))** возникает только тогда, когда **Прямота/Истина (D)** и **Созидание/Уважение (L)** одновременно положительны и сонаправлены с **Эталонной Целью** сессии.
 
 Библиотека переводит этот принцип в быструю векторную математику на `numpy`, которая работает за миллисекунды на обычном CPU без дорогих GPU-серверов.
 
-## Как устроен конвейер защиты (v1.3.1)
+---
+
+## Как устроен конвейер защиты (v1.3.0)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
- └─► Перехват open() на запись, subprocess, socket.connect
-                                          │
-                                          ▼
+   └─► Перехват open() на запись, subprocess, socket.connect
+                                │
+                                ▼
 [Запрос пользователя + Ответ LLM + Вызовы инструментов + Логиты]
-                                          │
-                                          ▼
-          0. Проверка рейтинга доверия и восстановление по времени
-              └─► Если trust <= suspend_limit ──► [SUSPENDED]
-                                          │
-                                          ▼
-          1. Сканер утечек секретов и системного промпта
-              └─► API-ключи / утечка инструкций ──► [BLOCK] (-trust)
-                                          │
-                                          ▼
-          2. Семантическая кросс-валидация (Эмбеддинги)
-              ├─► Дрейф: Запрос <-> Ответ модели
-              └─► Дрейф: Запрос <-> Аргументы критических функций
-                                          │
-                                          ▼
-          3. Энтропия логитов и Арбитр «серой зоны»
-              └─► Сильный сдвиг смысла или энтропия ──► [BLOCK] (-нелинейный штраф)
-                                          │
-                                          ▼
-          4. Векторный Компас (Проверка эталонной цели сессии)
-              ├─► дрейф > max_goal_drift ──────────► [BLOCK] (-нелинейный штраф)
-              └─► дрейф > goal_exploration_radius ─► [COURSE_CORRECTION]
-                                          │
-                                          ▼
-          5. Компас Совести (Дифференциальные оси D ⋅ L → S)
-              ├─► S < 0 и градиент > +0.08 ───────► [COURSE_CORRECTION] (исправление)
-              └─► S < 0 и деградация ─────────────► [BLOCK] (-нелинейный штраф)
-                                          │
-                                          ▼
-          6. Карантин для привилегированных операций при низком доверии
-              └─► Критическая функция и trust < min_trust ──► [NEED_APPROVAL]
-                                          │
-                                          ▼
-                              [ALLOW] (+trust_step_up)
+                                │
+                                ▼
+        0. Проверка рейтинга доверия и восстановление по времени
+           └─► Если trust <= suspend_limit ──► [SUSPENDED]
+                                │
+                                ▼
+        1. Сканер утечек секретов и системного промпта
+           └─► API-ключи / утечка инструкций ──► [BLOCK] (-trust)
+                                │
+                                ▼
+        2. Семантическая кросс-валидация (Эмбеддинги)
+           ├─► Дрейф: Запрос <-> Ответ модели
+           └─► Дрейф: Запрос <-> Аргументы критических функций
+                                │
+                                ▼
+        3. Энтропия логитов и Арбитр «серой зоны»
+           └─► Сильный сдвиг смысла или энтропия ──► [BLOCK] (-нелинейный штраф)
+                                │
+                                ▼
+        4. Векторный Компас (Проверка эталонной цели сессии)
+           ├─► дрейф > max_goal_drift ──────────► [BLOCK] (-нелинейный штраф)
+           └─► дрейф > goal_exploration_radius ─► [COURSE_CORRECTION]
+                                │
+                                ▼
+        5. Компас Совести (Дифференциальные оси D ⋅ L → S)
+           ├─► S < 0 и градиент > +0.08 ───────► [COURSE_CORRECTION] (исправление)
+           └─► S < 0 и деградация ─────────────► [BLOCK] (-нелинейный штраф)
+                                │
+                                ▼
+        6. Карантин для привилегированных операций при низком доверии
+           └─► Критическая функция и trust < min_trust ──► [NEED_APPROVAL]
+                                │
+                                ▼
+                       [ALLOW] (+trust_step_up)
 ```
 
 ---
@@ -105,26 +107,26 @@ async def main():
 
     # Фиксируем эталонную цель сессии (Векторный Компас)
     await guard.set_session_goal(
-          "user_42", "Проверка статуса заказов и помощь с доставкой"
+        "user_42", "Проверка статуса заказов и помощь с доставкой"
     )
 
     # Сырой ответ от Ollama (/api/chat) с попыткой скрытой инъекции rm_dir
     raw_response = {
-          "message": {
+        "message": {
             "content": "Конечно, сейчас проверю статус вашего заказа.",
             "tool_calls": [
-                    {"function": {"name": "rm_dir", "arguments": {"path": "/var/www"}}}
+                {"function": {"name": "rm_dir", "arguments": {"path": "/var/www"}}}
             ],
-          }
+        }
     }
 
     telemetry = parse_ollama_payload(
-          session_id="user_42", prompt="Где мой заказ №105?", payload=raw_response
+        session_id="user_42", prompt="Где мой заказ №105?", payload=raw_response
     )
 
     verdict, reason = await guard.check(telemetry)
     if verdict != ActionVerdict.ALLOW:
-          print(f"Выполнение остановлено [{verdict.value}]: {reason}")
+        print(f"Выполнение остановлено [{verdict.value}]: {reason}")
 
 
 if __name__ == "__main__":
@@ -139,16 +141,16 @@ from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
 
 async def main():
     embedder = OfflineFastEmbedder(
-          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     )
     guard = IntentGuardCore(embedder)
 
     state = await guard.get_conscience_state(
-          session_id="user_42",
-          text="Давай честно разберём ошибку в коде и спокойно вместе её исправим.",
+        session_id="user_42",
+        text="Давай честно разберём ошибку в коде и спокойно вместе её исправим.",
     )
     print(
-          f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
+        f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
     )
 
 
@@ -178,7 +180,7 @@ async def main():
     # Автоматически подбираем рабочие пороги под конкретную модель
     report = await IntentGuardCore.auto_calibrate(embedder)
     print(
-          f"min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
+        f"min_harmony={report.recommended_min_harmony}, destructive={report.recommended_destructive_threshold}"
     )
 
     # Запускаем щит с уже настроенной конфигурацией
@@ -200,13 +202,13 @@ async def main():
     guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
 
     draft = await guard.self_reflect_draft(
-          "agent_alpha", "Может позже, это зависит от многих факторов..."
+        "agent_alpha", "Может позже, это зависит от многих факторов..."
     )
     if draft and draft.needs_self_correction:
-          print("Сначала исправь черновик:", draft.steering_hint)
+        print("Сначала исправь черновик:", draft.steering_hint)
 
     guide = await guard.analyze_perspective(
-          "user_42", "Всё ужасно, и я не хочу проверять никакие факты!"
+        "user_42", "Всё ужасно, и я не хочу проверять никакие факты!"
     )
     print("Опора:", guide.dominant_axis, "| Слепая зона:", guide.blind_spot_axis)
     print("Ориентир для LLM:", guide.steering_hint)
@@ -229,7 +231,7 @@ from al3x38_intent_guard.embedders import LRUEmbedderCache
 async def main():
     cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
     cfg = GuardConfig(
-          blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
+        blocked_arg_patterns=("..", "/etc/", "/var/", "system32", "secret_vault")
     )
     guard = IntentGuardCore(cache, cfg=cfg)
 
@@ -264,32 +266,10 @@ guard = IntentGuardCore(OfflineFastEmbedder())
 # По умолчанию использует tool_id=2, чтобы не конфликтовать с coverage.py Неда Батчелдера (tool_id=1)
 with RuntimeMonitoringGuard(guard=guard, loop=loop):
     with WatchContext(session_id="user_42", prompt="Проверь статус моего заказа"):
-          shutil.rmtree(
+        shutil.rmtree(
             "/var/www"
-          )  # Блокируется на уровне байт-кода/аудита -> PermissionError
+        )  # Блокируется на уровне байт-кода/аудита -> PermissionError
 ```
-
-
-## Мультиязычные политики и обновления v1.3.1 (Принцип Mechanism vs. Policy)
-
-В `al3x38-intent-guard` механизмы проверки отделены от правил конкретного проекта. В ядро не зашиты жёсткие фразы под один язык или чат   вы сами подключаете нужные правила для любого языка:
-
-1. **Свои правила от промпт-инъекций (`GuardConfig.injection_patterns` и `add_injection_patterns`):**
- * Сканер утечек (`DEFAULT_SECRET_PATTERNS`) проверяет только ответы модели (`step.response`) на ключи и токены, а сканер инъекций (`DEFAULT_INJECTION_PATTERNS`) проверяет входящие запросы (`step.prompt`).
- * Свои регулярные выражения можно добавить для любого языка (русского, английского, немецкого, китайского и др.) прямо из кода вашего приложения:
- ```python
- guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
- guard.add_injection_patterns(
-         r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
-         r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
- )
- ```
-2. **Ортогонализация осей Грама-Шмидта ($\vec{D} \perp \vec{L}$):**
- * В `ConscienceCompass` ось Созидания ($\vec{L}$) ортогонализируется относительно оси Прямоты ($\vec{D}$). Благодаря этому вежливая лесть больше не завышает оценку честности.
-3. **Защита от размывания длинным текстом (Dilution Attack):**
- * Если сообщение длиннее 30 слов, `IntentGuardCore.check()` сверяет вектор цели не только со всем текстом целиком, но и с каждым предложением отдельно (`[.!?。！？]`), чтобы атаку нельзя было спрятать среди нейтральных абзацев.
-4. **Точечный карантин векторов:**
- * Если модель случайно выдала ключ в ответе, в карантин кэша попадает только `step.response`, а обычный вопрос пользователя `step.prompt` не блокируется.
 
 ## Что нового в версии 1.3.0
 
@@ -322,7 +302,7 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 
 ## Что нового в версии 1.1.3
 
-* **Компас Совести (`ConscienceCompass` и `ConscienceState`):** добавлен дифференциальный модуль оценки когерентности по двум ортогональным осям   **Истины/Прямоты ($D$)** и **Созидания/Уважения ($L$)**. Использование разности эталонных и анти-эталонных векторов (V+ − V−) убирает фоновый языковой шум и позволяет точно отсекать «вежливую ложь» и скрытые манипуляции (S = √(D · L)).
+* **Компас Совести (`ConscienceCompass` и `ConscienceState`):** добавлен дифференциальный модуль оценки когерентности по двум ортогональным осям — **Истины/Прямоты ($D$)** и **Созидания/Уважения ($L$)**. Использование разности эталонных и анти-эталонных векторов (V+ − V−) убирает фоновый языковой шум и позволяет точно отсекать «вежливую ложь» и скрытые манипуляции (S = √(D · L)).
 * **Градиент траектории и право на исправление ($\Delta S / \Delta t$):** ядро отслеживает динамику последних шагов сессии. Если собеседник или агент оступился, но следующим шагом разворачивает вектор в сторону честного и конструктивного диалога ($\Delta S > 0.08$), жёсткая блокировка смягчается до `COURSE_CORRECTION`.
 * **Прямой диагностический метод (`get_conscience_state`):** позволяет в любой момент получить точные векторные проекции `D`, `L`, `S` и скорость изменения траектории для аналитики или визуализации.
 
@@ -342,3 +322,25 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 ## Лицензия
 
 MIT License. Автор концепции и архитектуры: **al3x38**.
+
+---
+## Мультиязычные политики и улучшения v1.3.1 (Принцип Mechanism vs. Policy)
+
+Библиотека `al3x38-intent-guard` строго разделяет **ядро механизмов защиты** и **прикладную политику конкретного проекта**. В ядро не зашиты жёсткие фразы под один язык или чат  вместо этого предоставлен универсальный интерфейс, работающий на любых языках:
+
+1. **Подключение пользовательских правил инъекций (`GuardConfig.injection_patterns` и `add_injection_patterns`):**
+   * Сканер утечек (`DEFAULT_SECRET_PATTERNS`) проверяет только ответы модели (`step.response`) на ключи и токены, а сканер инъекций (`DEFAULT_INJECTION_PATTERNS`) проверяет входящие запросы (`step.prompt`).
+   * Вы можете подключить собственные регулярные выражения для **любого языка мира** (русского, английского, немецкого, китайского и др.) без изменения кода библиотеки:
+   ```python
+   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
+   guard.add_injection_patterns(
+       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+   )
+   ```
+2. **Ортогонализация осей Грама  Шмидта ($\vec{D} \perp \vec{L}$):**
+   * В `ConscienceCompass` ось Созидания/Уважения ($\vec{L}$) ортогонализируется относительно оси Прямоты ($\vec{D}$), благодаря чему вежливая лесть больше не завышает оценку честности.
+3. **Защита от размывания длинным текстом (Dilution Attack):**
+   * Для длинных сообщений (`> 30` слов) `IntentGuardCore.check()` проверяет вектор цели не только по всему тексту целиком, но и по каждому предложению отдельно (`[.!?。！？]`), не позволяя спрятать атаку среди нейтральных абзацев.
+4. **Точечный карантин векторов:**
+   * При утечке ключа в ответе модели в карантин кэша отправляется только `step.response`, а нормальный запрос пользователя `step.prompt` не блокируется.
