@@ -146,7 +146,10 @@ class ConscienceCompass:
             v_cm = self._normalize(await self.embedder.get_vector(c_minus))
 
             self._axis_d = self._normalize(v_tp - v_tm)
-            self._axis_l = self._normalize(v_cp - v_cm)
+            raw_l = v_cp - v_cm
+            self._axis_l = self._normalize(
+                raw_l - float(np.dot(raw_l, self._axis_d)) * self._axis_d
+            )
 
         return self._axis_d, self._axis_l
 
