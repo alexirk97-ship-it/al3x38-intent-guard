@@ -1,4 +1,4 @@
-name: Build Linux Native C++20 Core
+﻿name: Build Linux Native C++20 Core
 
 on:
   workflow_dispatch:
@@ -18,13 +18,13 @@ jobs:
 
       - name: Compile C++20 intent_core.so (x86_64)
         run: |
-          g++ -O3 -std=c++20 -fPIC -shared native/intent_core.cpp -o src/al3x38_intent_guard/intent_core.so
+          g++ -O3 -std=c++20 -march=x86-64 -fPIC -shared native/intent_core.cpp -o src/al3x38_intent_guard/intent_core.so
           ls -lh src/al3x38_intent_guard/intent_core.so
 
       - name: Install dependencies & verify Linux native core
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,fastembed]"
+          pip install -e ".[dev]" fastembed
           python -c "import al3x38_intent_guard as ig; assert ig.is_native_accelerated(), ig.get_native_load_error(); print('Linux C++20 Accelerated:', ig.is_native_accelerated())"
           pytest -q
 
