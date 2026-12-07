@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from pathlib import Path
+
 import asyncio
 import math
 import os
@@ -77,13 +80,13 @@ class MockSemanticEmbedder:
 
 
 def test_version() -> None:
-    assert __version__ == "1.3.1"
+    assert __version__ == "1.4.0"
 
 
 def test_bilingual_and_language_presets() -> None:
     async def _run() -> None:
         for lang in ("bilingual", "en", "ru"):
-            compass = ConscienceCompass(MockSemanticEmbedder(), anchor_lang=lang)  # type: ignore[arg-type]
+            compass = ConscienceCompass(MockSemanticEmbedder(), anchor_lang=lang)
             st = await compass.evaluate(f"s_{lang}", "subtle_deception polite request")
             assert st.verdict == "POLITE_DECEPTION"
             assert st.friendship_coh < 0.0
@@ -209,7 +212,7 @@ def test_stream_interception() -> None:
             MockSemanticEmbedder(), cfg=GuardConfig(state_file=None)
         )
 
-        async def fake_leaking_stream():
+        async def fake_leaking_stream() -> AsyncIterator[str]:
             yield "Hello! "
             yield "Here is your secret key: "
             yield "sk-1234567890abcdefghijklmnop"
@@ -226,7 +229,7 @@ def test_stream_interception() -> None:
     asyncio.run(_run())
 
 
-def test_auto_calibration_and_sanitized_cache(tmp_path) -> None:
+def test_auto_calibration_and_sanitized_cache(tmp_path: Path) -> None:
     async def _run() -> None:
         embedder = MockSemanticEmbedder()
         from al3x38_intent_guard import CompassCalibrator
@@ -264,7 +267,7 @@ def test_auto_calibration_and_sanitized_cache(tmp_path) -> None:
     asyncio.run(_run())
 
 
-def test_high_load_sharded_locks_and_sql_store(tmp_path) -> None:
+def test_high_load_sharded_locks_and_sql_store(tmp_path: Path) -> None:
     async def _run() -> None:
         from al3x38_intent_guard import SQLStateStore
 
@@ -300,7 +303,7 @@ def test_high_load_sharded_locks_and_sql_store(tmp_path) -> None:
     asyncio.run(_run())
 
 
-def test_cognitive_matrix_self_reflection_and_peer_teaching(tmp_path) -> None:
+def test_cognitive_matrix_self_reflection_and_peer_teaching(tmp_path: Path) -> None:
     async def _run() -> None:
         embedder = MockSemanticEmbedder()
         cfg = GuardConfig(state_file=str(tmp_path / "matrix_state.json"))

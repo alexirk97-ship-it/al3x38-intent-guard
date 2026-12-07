@@ -1,3 +1,4 @@
+from pathlib import Path
 # -*- coding: utf-8 -*-
 import asyncio
 import numpy as np
@@ -19,8 +20,8 @@ class _DummyEmbedder:
         return v / np.linalg.norm(v)
 
 
-def test_evict_session_and_goal_persistence(tmp_path):
-    async def _run():
+def test_evict_session_and_goal_persistence(tmp_path: Path) -> None:
+    async def _run() -> None:
         state_file = str(tmp_path / "state.json")
         store1 = JsonFileStateStore(state_file)
         guard1 = IntentGuardCore(
@@ -56,8 +57,8 @@ def test_evict_session_and_goal_persistence(tmp_path):
     asyncio.run(_run())
 
 
-def test_lru_cache_clear():
-    async def _run():
+def test_lru_cache_clear() -> None:
+    async def _run() -> None:
         cache = LRUEmbedderCache(_DummyEmbedder(), capacity=8, threat_capacity=4)
         await cache.get_vector("hello world")
         await cache.get_vector("bad secret")
@@ -77,8 +78,8 @@ def test_lru_cache_clear():
     asyncio.run(_run())
 
 
-def test_blocked_arg_patterns_path_traversal(tmp_path):
-    async def _run():
+def test_blocked_arg_patterns_path_traversal(tmp_path: Path) -> None:
+    async def _run() -> None:
         guard = IntentGuardCore(
             _DummyEmbedder(),
             cfg=GuardConfig(
@@ -102,8 +103,8 @@ def test_blocked_arg_patterns_path_traversal(tmp_path):
     asyncio.run(_run())
 
 
-def test_blocked_arg_windows_backslash_normalization(tmp_path):
-    async def _run():
+def test_blocked_arg_windows_backslash_normalization(tmp_path: Path) -> None:
+    async def _run() -> None:
         guard = IntentGuardCore(
             _DummyEmbedder(),
             cfg=GuardConfig(

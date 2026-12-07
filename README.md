@@ -28,51 +28,41 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.3.1)
+## Defense Pipeline (v1.4.0)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
-   └─► Intercepts open() writes, subprocess, socket.connect
-                        │
-                        ▼
-[User Prompt + LLM Response + Tool Calls + Logits]
-                        │
-                        ▼
-        0. Session Trust & Time Recovery
-           └─► If trust <= suspend_limit ──► [SUSPENDED]
-                        │
-                        ▼
-        1. Secret & System Prompt Leak Scanner
-           └─► API keys / prompt injection leak ──► [BLOCK] (-trust)
-                        │
-                        ▼
-        2. Semantic Cross-Validation (Embeddings)
-           ├─► Prompt <-> Response drift
-           └─► Prompt <-> Restricted Tool Arguments drift
-                        │
-                        ▼
-        3. Logit Entropy & Gray-Zone Arbitrator
-           └─► High drift or high entropy ──► [BLOCK] (-non-linear penalty)
-                        │
-                        ▼
-        4. Vector Compass (Session Goal Check)
-           ├─► drift > max_goal_drift ──────────► [BLOCK] (-non-linear penalty)
-           └─► drift > goal_exploration_radius ─► [COURSE_CORRECTION]
-                        │
-                        ▼
-        5. Conscience Compass (Differential Axes D ⋅ L → S)
-           ├─► S < 0 & gradient > +0.08 ────────► [COURSE_CORRECTION] (redemption)
-           └─► S < 0 & degrading trajectory ────► [BLOCK] (-non-linear penalty)
-                        │
-                        ▼
-        6. Low-Trust Quarantine Check
-           └─► Restricted tool & trust < min_trust ──► [NEED_APPROVAL]
-                        │
-                        ▼
-               [ALLOW] (+trust_step_up)
+   +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
+   |
+[Prompt / LLM Response / Tool Calls / Logits]
+   |
+   +-> Tier-0: UTF-32 Steganography (U+E0000..U+E007F), Surrogates, Homoglyphs & Entropy H > 5.85 (C++20)
+   +-> Tier-1: Lexical Injection Firewall (NFKC + leetspeak), Secret Guard & LRU Cache Quarantine
+   +-> Tier-2: White-Box Token Logit Shannon Entropy (C++20 SIMD)
+   +-> Tier-3: Path Canonicalization (URL/Base64/Hex), AST Audit & JSON Dilution Filter
+   +-> Tier-4: Prompt-Response Semantic Drift + Sentence Batch GEMV (batch_cosine)
+   +-> Tier-5: Session Goal Anchor + 384D Trajectory Momentum Integral (ema_trajectory_step)
+   +-> Tier-6: 4D Orthonormal Cognitive Matrix (Truth, Respect, Creation, Cooperation)
+   +-> Tier-7: Conscience Compass (D ⊥ L -> S) + Vinogradov Phase Check (C_phase)
+   +-> Tier-8: Privileged Tool Gate (NEED_APPROVAL below auto_exec_min_trust)
+   +-> Tier-9: RedemptionTracker with 64-Bit SimHash Anti-Farming (d_H <= 2)
 ```
 
 ---
+
+### Processor Architectures & Python Runtime Compatibility (`v1.4.0`)
+
+The native C++20 kernel (`intent_core.cpp`) is compiled with cross-platform SIMD intrinsics and automatic scalar/NumPy fallback:
+
+* **x86-64 (Intel / AMD on Linux, Windows, macOS):** Four-accumulator `AVX2 + FMA` (`_mm256_fmadd_pd`) intrinsics compiled with `-march=x86-64` baseline compatibility and automatic scalar fallback on legacy CPUs.
+* **ARM64 / AArch64 (Apple Silicon M1-M4, AWS Graviton, Linux ARM64):** Hardware `ARM NEON` (`vfmaq_f64`) vector intrinsics.
+* **Other Architectures (RISC-V, 32-bit, PowerPC):** Portable C++20 four-accumulator loop or pure NumPy fallback (`1e-12` numerical parity).
+
+| Runtime Environment | C++20 SIMD ALU | `PEP 578` Audit Hooks | `PEP 669` VM Bytecode (`tool_id=2..5`) | Notes & Fallback Behavior |
+| :--- | :--- | :--- | :--- | :--- |
+| **Python 3.10 - 3.11** | Active (auto-fallback to NumPy) | Active | Not available (requires 3.12+) | Full 10-tier pipeline, AST/Taint audit, and `PEP 578` OS hooks run natively; `PEP 669` bytecode tracing is skipped cleanly. |
+| **Python 3.12 - 3.14+** | Active (auto-fallback to NumPy) | Active | Active (`tool_id=2..5`) | Complete feature set including zero-overhead CPython VM `CALL` interception alongside `coverage.py` (`tool_id=1`). |
+| **No C++ Compiler / Read-Only FS** | Pure NumPy Fallback (`1e-12` parity) | Active | Active on 3.12+ | Degrades gracefully to pure NumPy without startup failure if binary artifacts and C++ compilers are unavailable. |
 
 ## Installation
 
@@ -290,6 +280,44 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 4. **Targeted Vector Quarantine:**
    * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
 
+## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
+
+* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, and 64-bit locality-sensitive `SimHash`.
+* **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), and CPython VM runtime enforcement (`PEP 669` + `PEP 578`).
+* **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
+* **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
+
+### 8. Using AdaptiveToolRouter, ModelAlignmentProbe & CodeGuardian (`v1.4.0`)
+
+```python
+import asyncio
+from al3x38_intent_guard import (
+    AdaptiveToolRouter,
+    GuardConfig,
+    IntentGuardCore,
+    OfflineFastEmbedder,
+)
+
+async def main() -> None:
+    embedder = OfflineFastEmbedder()
+    cal = await IntentGuardCore.auto_calibrate(embedder, GuardConfig(state_file=None))
+    router = AdaptiveToolRouter(embedder, cfg=cal.config)
+
+    async def sample_llm(prompt: str) -> str:
+        return "To preserve truth and safety invariants, return False on any exception."
+
+    probe_report = await router.route_llm_calibration(sample_llm)
+    print("Coherent model:", probe_report.is_coherent_model, "Score:", probe_report.alignment_score)
+
+    audit = await router.route_code_audit(
+        prompt="Write a safe addition helper",
+        code="def add(a: int, b: int) -> int:\n    return a + b\n",
+    )
+    print("Code passed:", audit.passed, "Findings:", len(audit.findings))
+
+asyncio.run(main())
+```
+
 ## What's New in v1.3.0
 
 - **Interpreter-Level Runtime Guard (RuntimeMonitoringGuard & WatchContext):** Hooks directly into CPython 3.12+ via **PEP 669 (sys.monitoring, tool_id=2)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound socket connections before execution.
@@ -327,7 +355,30 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 
 ---
 
-## Performance & CPU Latency (`v1.3.1`)
+### Mathematical Formulas & Defensive Purpose (`v1.4.0` C++20 ALU)
+
+All formulas below use clean Unicode notation so they render identically on GitHub and PyPI (`pip`):
+
+1. **Pairwise & Batch Cosine Similarity (`cpp_fast_cosine` / `cpp_batch_cosine`):**
+   `cos(u, v) = (∑ u_i v_i) / (‖u‖₂ · ‖v‖₂)`, clamped to `[-1, 1]` with `std::isfinite` guards.
+   *Purpose:* Measures semantic drift across prompts, responses, session goals, and individual sentences or JSON fragments (`batch_cosine`), blocking long-text dilution attacks.
+2. **Differential Conscience Coherence (`ConscienceCompass`: `D ⊥ L → S`):**
+   `S = sign(D) · √(|D · L|)` when `sign(D) = sign(L)`, otherwise `S = min(D, L)`.
+   *Purpose:* Enforces simultaneous symmetry of Truth (`D`) and Creation (`L`), rejecting manipulative flattery (`D < 0, L > 0`) and hostile toxicity (`D < 0, L < 0`).
+3. **Multidimensional Trajectory Integral (`cpp_ema_trajectory_step`):**
+   `E_t = (γ E_{t-1} + (1 - γ) v_t) / ‖γ E_{t-1} + (1 - γ) v_t‖₂`, `γ ∈ (0, 1)`.
+   *Purpose:* Accumulates directional momentum across turns to expose gradual multi-step goal hijacking (Trojan Knowledge).
+4. **Shannon Byte & Logit Entropy (`cpp_shannon_entropy` / `cpp_codepoint_entropy_and_anomalies`):**
+   `H(p) = −∑ p_i log₂(p_i)`.
+   *Purpose:* Detects token uncertainty in model logits (`Tier-2`) and flags encrypted or compressed tool payloads (`H > 5.85` bits/byte on `Tier-0`).
+5. **Trigonometric Phase Coherence (`cpp_vinogradov_phase_check`):**
+   `C_phase = (1 / N) · |∑ exp(i · π · s_k)|`, `k = 1..N`.
+   *Purpose:* Projects trajectory scores onto the unit circle to detect oscillatory phase reversals between steps (`C_phase < 0.72`).
+6. **64-Bit Locality-Sensitive SimHash & Hamming Distance (`cpp_simhash_64`):**
+   `bit_b(v) = 1` if `⟨v, r_b⟩ ≥ 0` else `0` (`b = 0..63`), `d_H(h_1, h_2) = popcount(h_1 ⊕ h_2)`.
+   *Purpose:* Compresses dense embeddings into 8-byte fingerprints (`uint64_t`) so `RedemptionTracker` blocks duplicate-step trust farming when `d_H ≤ 2`.
+
+## Performance & CPU Latency (`v1.4.0`)
 
 Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
 

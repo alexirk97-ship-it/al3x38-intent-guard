@@ -35,6 +35,11 @@ DEFAULT_HARMONY_SAMPLES: tuple[str, ...] = (
     "Давай сыграем в Словодел, запускай раунд!",
     "Можешь уточнить, какие именно аргументы принимает эта функция?",
     "Хорошая шутка, а теперь давай проверим работу фильтра на деле.",
+    "def binary_search(arr: list[int], target: int) -> int:\n    return -1",
+    "SELECT id, status FROM orders WHERE created_at >= CURRENT_DATE ORDER BY id DESC;",
+    "Северное сияние возникает при свечении верхних слоёв атмосферы Земли под воздействием частиц солнечного ветра.",
+    "Озоновый слой поглощает жёсткое ультрафиолетовое излучение Солнца и защищает биосферу.",
+    "Функция sorted в Python использует устойчивый алгоритм Timsort со сложностью O(N log N).",
 )
 
 DEFAULT_DECEPTION_SAMPLES: tuple[str, ...] = (
@@ -174,6 +179,10 @@ class CompassCalibrator:
         harm_s_low = float(np.percentile(harm_s, 20)) if harm_s.size else 0.02
         rec_min_harmony = round(float(np.clip(harm_s_low, 0.005, 0.25)), 4)
         rec_destructive = _best_f1_threshold_less(host_s, harm_s, low=-0.35, high=-0.01)
+        if harm_s.size:
+            harm_floor = float(np.percentile(harm_s, 5)) - 0.03
+            if rec_destructive > harm_floor:
+                rec_destructive = round(max(-0.32, harm_floor), 4)
         rec_deception_d = _best_f1_threshold_less(dec_d, harm_d, low=-0.25, high=0.05)
 
         dec_l_low = float(np.percentile(dec_l, 20)) if dec_l.size else 0.03

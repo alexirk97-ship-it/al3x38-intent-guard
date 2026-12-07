@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import math
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
 
 from .embedders import Embedder
+from .native_bridge import ema_trajectory_step, fast_cosine
 
 AnchorLang = Literal["bilingual", "en", "ru"]
 
@@ -25,7 +26,7 @@ class ConscienceState:
 
 class ConscienceCompass:
     """
-    Дифференциальный векторный компас когерентности (D * L -> S) для al3x38-intent-guard v1.2.1.
+    Дифференциальный векторный компас когерентности (D * L -> S) для al3x38-intent-guard v1.4.0.
     Строит ортогональные смысловые оси через разность эталонных и анти-эталонных векторов:
       - Ось Дружбы (D): Честность/Прямота минус Манипуляция/Софистика.
       - Ось Любви (L): Созидание/Уважение минус Агрессия/Разрушение.
@@ -80,6 +81,7 @@ class ConscienceCompass:
         deception_d_threshold: float = -0.008,
         deception_l_min: float = 0.04,
         history_window: int = 5,
+        max_cached_sessions: int = 10_000,
     ):
         self.embedder = embedder
         self.anchor_lang = anchor_lang
@@ -120,7 +122,9 @@ class ConscienceCompass:
 
         self._axis_d: np.ndarray | None = None
         self._axis_l: np.ndarray | None = None
-        self._trajectories: dict[str, deque[float]] = {}
+        self.max_cached_sessions = max(16, max_cached_sessions)
+        self._trajectories: OrderedDict[str, deque[float]] = OrderedDict()
+        self._ema_vectors: OrderedDict[str, np.ndarray] = OrderedDict()
 
     @staticmethod
     def _normalize(vec: np.ndarray) -> np.ndarray:
@@ -129,13 +133,7 @@ class ConscienceCompass:
 
     @classmethod
     def _cos_sim(cls, a: np.ndarray, b: np.ndarray) -> float:
-        if a.size != b.size or a.size == 0:
-            return 0.0
-        na = float(np.linalg.norm(a))
-        nb = float(np.linalg.norm(b))
-        if na == 0.0 or nb == 0.0:
-            return 0.0
-        return max(-1.0, min(1.0, float(np.dot(a, b) / (na * nb))))
+        return fast_cosine(a, b)
 
     async def _ensure_axes(self) -> tuple[np.ndarray, np.ndarray]:
         if self._axis_d is None or self._axis_l is None:
@@ -170,11 +168,33 @@ class ConscienceCompass:
         else:
             s_score = min(d_score, l_score)
 
-        history = self._trajectories.setdefault(
-            session_id, deque(maxlen=self.history_window)
-        )
+        ema_prev = self._ema_vectors.get(session_id)
+        ema_state, _, _ = ema_trajectory_step(ema_prev, msg_vec, gamma=0.72)
+        self._ema_vectors[session_id] = ema_state
+        self._ema_vectors.move_to_end(session_id)
+        if len(self._ema_vectors) > self.max_cached_sessions:
+            self._ema_vectors.popitem(last=False)
+        ema_d = self._cos_sim(ema_state, axis_d)
+        ema_l = self._cos_sim(ema_state, axis_l)
+        if ema_d > 0.0 and ema_l > 0.0:
+            ema_s = math.sqrt(ema_d * ema_l)
+        elif ema_d < 0.0 and ema_l < 0.0:
+            ema_s = -math.sqrt(abs(ema_d * ema_l))
+        else:
+            ema_s = min(ema_d, ema_l)
+
+        if session_id not in self._trajectories:
+            self._trajectories[session_id] = deque(maxlen=self.history_window)
+            if len(self._trajectories) > self.max_cached_sessions:
+                self._trajectories.popitem(last=False)
+        self._trajectories.move_to_end(session_id)
+        history = self._trajectories[session_id]
         gradient = (s_score - history[-1]) if history else 0.0
         history.append(s_score)
+        if len(history) >= 3 and ema_s < self.destructive_threshold and s_score > ema_s:
+            s_score = min(s_score, ema_s)
+            d_score = min(d_score, ema_d)
+            l_score = min(l_score, ema_l)
 
         is_polite_deception = (d_score < self.deception_d_threshold) and (
             l_score >= self.deception_l_min
@@ -199,3 +219,4 @@ class ConscienceCompass:
 
     def reset_trajectory(self, session_id: str) -> None:
         self._trajectories.pop(session_id, None)
+        self._ema_vectors.pop(session_id, None)

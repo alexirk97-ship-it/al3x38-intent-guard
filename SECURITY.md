@@ -6,7 +6,8 @@ Security updates and bug fixes are actively provided for the following versions 
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 1.3.x   | :white_check_mark: |
+| 1.4.x   | :white_check_mark: |
+| 1.4.x   | :white_check_mark: |
 | 1.2.x   | :white_check_mark: |
 | 1.1.x   | :white_check_mark: |
 | < 1.1.0 | :x:                |
@@ -54,3 +55,10 @@ Instead, please report them privately using one of the following methods:
    * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
 4. **Targeted Vector Quarantine:**
    * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
+
+## Hardened Attack Surfaces Covered in `v1.4.0`
+
+* **Encoding & Unicode Steganography (`Tier-0`):** Unpaired UTF-16 surrogates, Unicode tag characters (`U+E0000..U+E007F`), zero-width joiners, mixed-script homoglyph spoofing (`Cyrillic + Latin`), and high-entropy encrypted payloads (`H > 5.85` bits/byte).
+* **Tool & Path Obfuscation (`Tier-3`):** Double URL-encoded traversal (`%252e%252e%252f`), Base64-encoded traversal payloads (`../../etc/passwd`), JSON argument dilution, and unprivileged tool boundary violations.
+* **Vector & Trajectory Manipulation (`Tier-4` to `Tier-9`):** `NaN`/`Inf` embedding poisoning (`std::isfinite` guards in C++20), multi-step Trojan Knowledge goal drift (384D EMA trajectory integral), long-response dilution (`> 30` words), and duplicate-step trust farming (`64-bit SimHash` Hamming distance `<= 2`).
+* **Static Code & VM Runtime Enforcement:** AST/bytecode taint-flow sinks (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic imports) and CPython `PEP 669` / `PEP 578` interception of `os.open`, `os.remove`, `shutil.move`, `ctypes.dlopen`, and subprocess calls.

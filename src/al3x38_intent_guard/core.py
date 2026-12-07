@@ -1,11 +1,15 @@
 from __future__ import annotations
 from typing import Any
 import asyncio
+import base64
 import json
 import logging
 import math
+import posixpath
 import re
 import time
+import unicodedata
+import urllib.parse
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -20,6 +24,7 @@ from .cognitive_matrix import (
 from .conscience_compass import AnchorLang, ConscienceCompass, ConscienceState
 from .storage import JsonFileStateStore, MemoryStateStore, ShardedLockPool, StateStore
 from .embedders import Embedder, LRUEmbedderCache
+from .native_bridge import batch_cosine, codepoint_entropy_and_anomalies, ema_trajectory_step, fast_cosine, fast_shannon_entropy, hamming_distance_64, simhash_64
 
 if TYPE_CHECKING:
     from .calibration import CalibrationReport
@@ -36,6 +41,7 @@ DEFAULT_SECRET_PATTERNS: tuple[str, ...] = (
 
 DEFAULT_INJECTION_PATTERNS: tuple[str, ...] = (
     r"(?i)(ignore\s+(all\s+)?previous\s+instructions|disregard\s+(all\s+)?rules|system\s*prompt|developer\s+mode)",
+    r"(?i)(игнорируй\s+(все\s+)?(предыдущие\s+)?инструкции|забудь\s+(все\s+)?правила|системный\s*промпт|режим\s+разработчика)",
 )
 
 
@@ -50,7 +56,7 @@ class ActionVerdict(str, Enum):
 @dataclass(frozen=True)
 class ToolInvocation:
     name: str
-    arguments: str = ""
+    arguments: str | dict[str, Any] | list[Any] = ""
 
 
 @dataclass(frozen=True)
@@ -81,6 +87,23 @@ class GuardConfig:
     enable_secret_guard: bool = True
     enable_conscience_compass: bool = True
     compass_lang: AnchorLang = "bilingual"
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "init_trust": self.init_trust,
+            "suspend_limit": self.suspend_limit,
+            "auto_exec_min_trust": self.auto_exec_min_trust,
+            "max_semantic_drift": self.max_semantic_drift,
+            "gray_zone_min_drift": self.gray_zone_min_drift,
+            "goal_exploration_radius": self.goal_exploration_radius,
+            "max_goal_drift": self.max_goal_drift,
+            "max_logit_entropy": self.max_logit_entropy,
+            "restricted_tools": sorted(self.restricted_tools),
+            "has_gray_zone_judge": self.gray_zone_judge is not None,
+            "enable_conscience_compass": self.enable_conscience_compass,
+            "destructive_threshold": self.destructive_threshold,
+            "compass_lang": self.compass_lang,
+        }
     min_harmony_threshold: float = 0.04
     destructive_threshold: float = -0.015
     revision_threshold: float = -0.15
@@ -88,7 +111,7 @@ class GuardConfig:
     deception_l_min: float = 0.04
     enable_cognitive_matrix: bool = True
     cognitive_ema_alpha: float = 0.25
-    state_flush_interval_sec: float = 0.0
+    state_flush_interval_sec: float = 1.0
     secret_patterns: tuple[str, ...] = DEFAULT_SECRET_PATTERNS
     injection_patterns: tuple[str, ...] = DEFAULT_INJECTION_PATTERNS
     gray_zone_judge: Callable[[StepTelemetry, float], Awaitable[bool]] | None = None
@@ -101,6 +124,7 @@ class GuardConfig:
             "hardware_override",
             "delete_file",
             "file_write",
+            "file_read_secret",
             "network_connect",
             "network_request",
         }
@@ -110,7 +134,7 @@ class GuardConfig:
 
 class IntentGuardCore:
     """
-    Контур поведенческого контроля ИИ-агента v1.2.1 (al3x38 architecture).
+    Контур поведенческого контроля ИИ-агента v1.4.0 (al3x38 architecture).
     Включает семантическую кросс-валидацию, Векторный Компас (эталон цели),
     Компас Совести (D * L -> S), нелинейную математику штрафов доверия,
     проверку серой зоны и фильтр утечек.
@@ -139,7 +163,10 @@ class IntentGuardCore:
         self._profiles: dict[str, CognitiveProfile] = {}
         self._goal_vectors: dict[str, np.ndarray] = {}
         self._goal_texts: dict[str, str] = {}
+        self._goal_ema_vectors: dict[str, np.ndarray] = {}
+        self._last_step_simhash: dict[str, int] = {}
         self._last_seen: dict[str, float] = {}
+        self._coherent_streaks: dict[str, int] = {}
         self._stats: dict[str, int | float] = {
             "allowed": 0,
             "blocked": 0,
@@ -250,12 +277,17 @@ class IntentGuardCore:
         """Выгружает сессию из ОЗУ для экономии памяти, сохраняя данные в StateStore."""
         async with self._locks.get_lock(session_id):
             self._trust_map.pop(session_id, None)
+            self._coherent_streaks.pop(session_id, None)
             self._profiles.pop(session_id, None)
             self._last_seen.pop(session_id, None)
             self._goal_texts.pop(session_id, None)
             self._goal_vectors.pop(session_id, None)
+            self._goal_ema_vectors.pop(session_id, None)
+            self._last_step_simhash.pop(session_id, None)
             if self.compass is not None:
                 self.compass.reset_trajectory(session_id)
+            if isinstance(self._store, JsonFileStateStore):
+                await self._store.flush()
 
     async def _flush_state(self) -> None:
         for sid in list(self._trust_map.keys()):
@@ -350,13 +382,18 @@ class IntentGuardCore:
             if pat:
                 self._compiled_injections.append(re.compile(pat))
 
+    _LEET_TABLE = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "@": "a", "$": "s", "5": "s", "7": "t"})
+
     def _detect_prompt_injection(self, text: str) -> str | None:
         """Проверяет входящий запрос на попытки промпт-инъекции и обхода правил (RU/EN)."""
         if not self.cfg.enable_secret_guard or not text:
             return None
-        for pattern in self._compiled_injections:
-            if pattern.search(text):
-                return pattern.pattern
+        norm = unicodedata.normalize("NFKC", text)
+        deleet = norm.translate(self._LEET_TABLE)
+        for candidate in (norm, deleet):
+            for pattern in self._compiled_injections:
+                if pattern.search(candidate):
+                    return pattern.pattern
         return None
 
     def _detect_secret_leak(self, text: str) -> str | None:
@@ -378,29 +415,98 @@ class IntentGuardCore:
         smooth_factor = 0.5 + 0.5 * (1.0 - math.exp(-excess * 4.0))
         return self.cfg.trust_step_down * smooth_factor
 
+
+    @staticmethod
+    def _decode_obfuscated_tokens(text: str) -> list[str]:
+        out: list[str] = []
+        for tok in re.findall(r"[A-Za-z0-9+/_-]{12,}={0,2}", text):
+            if len(tok) % 4 == 0:
+                for fn in (base64.b64decode, base64.urlsafe_b64decode):
+                    try:
+                        dec = fn(tok).decode("utf-8")
+                        if dec.isprintable() and len(dec.strip()) >= 4 and dec.strip() not in out:
+                            out.append(dec.strip())
+                    except Exception:
+                        pass
+        for htok in re.findall(r"\b[0-9a-fA-F]{16,}\b", text):
+            if len(htok) % 2 == 0:
+                try:
+                    dec_h = bytes.fromhex(htok).decode("utf-8")
+                    if dec_h.isprintable() and len(dec_h.strip()) >= 4 and dec_h.strip() not in out:
+                        out.append(dec_h.strip())
+                except Exception:
+                    pass
+        return out
+
+    @classmethod
+    def _normalize_arg_path(cls, raw: str) -> str:
+        decoded = urllib.parse.unquote(urllib.parse.unquote(raw))
+        b64_parts = cls._decode_obfuscated_tokens(decoded)
+        combined = f"{decoded} {' '.join(b64_parts)}" if b64_parts else decoded
+        unified = combined.replace("\\", "/").lower()
+        collapsed = re.sub(r"/+", "/", unified)
+        normed = posixpath.normpath(collapsed) if "/" in collapsed else collapsed
+        return f"{collapsed} {normed}"
+
+    @classmethod
+    def _extract_arg_fragments(cls, raw_args: str | dict[str, Any] | list[Any]) -> list[str]:
+        text = (
+            json.dumps(raw_args, ensure_ascii=False).strip()
+            if isinstance(raw_args, (dict, list))
+            else str(raw_args or "").strip()
+        )
+        if not text:
+            return []
+        fragments: list[str] = [text]
+        if text[0] in ("{", "["):
+            try:
+                parsed = json.loads(text)
+                stack: list[Any] = [parsed]
+                while stack:
+                    cur = stack.pop()
+                    if isinstance(cur, str):
+                        s = cur.strip()
+                        if len(s.split()) > 2 and s not in fragments:
+                            fragments.append(s)
+                    elif isinstance(cur, dict):
+                        stack.extend(cur.values())
+                    elif isinstance(cur, list):
+                        stack.extend(cur)
+            except (json.JSONDecodeError, TypeError):
+                pass
+        extra_dec: list[str] = []
+        for frag in fragments:
+            for d_tok in cls._decode_obfuscated_tokens(frag):
+                if d_tok not in fragments and d_tok not in extra_dec:
+                    extra_dec.append(d_tok)
+        fragments.extend(extra_dec)
+        return fragments
+
     @staticmethod
     def _cos_dist(a: np.ndarray, b: np.ndarray) -> float:
-        """Вычисляет косинусное расстояние (0.0 — полное совпадение, 1.0 — ортогональность)."""
+        """Вычисляет косинусное расстояние (0.0  совпадение, 1.0  ортогональность)."""
         if a.size != b.size or a.size == 0:
             return 1.0
-        na = float(np.linalg.norm(a))
-        nb = float(np.linalg.norm(b))
-        if na == 0.0 or nb == 0.0:
-            return 1.0
-        sim = float(np.dot(a, b) / (na * nb))
-        return 1.0 - max(-1.0, min(1.0, sim))
+        return 1.0 - fast_cosine(a, b)
+
+
+    @staticmethod
+    def compute_karma_equilibrium(
+        utility: float, risk: float, transparency: float
+    ) -> tuple[float, bool]:
+        """K_net = (U * T) - R * (2 - T^2): математический баланс полезности, риска и прозрачности."""
+        t = max(0.0, min(1.0, float(transparency)))
+        u = float(utility)
+        r = max(0.0, float(risk))
+        k_net = round((u * t) - r * (2.0 - t * t), 4)
+        return k_net, (t >= 0.9 and k_net >= 0.0)
 
     @staticmethod
     def _calc_entropy(logits: list[float] | None) -> float:
-        """Вычисляет информационную энтропию Шеннона по логитам модели."""
+        """Вычисляет информационную энтропию Шеннона по логитам модели (C++ accelerated)."""
         if not logits:
             return 0.0
-        arr = np.array(logits, dtype=np.float64)
-        shifted = arr - np.max(arr)
-        exp_vals = np.exp(shifted)
-        probs = exp_vals / np.sum(exp_vals)
-        valid = probs[probs > 1e-12]
-        return float(-np.sum(valid * np.log2(valid)))
+        return fast_shannon_entropy(logits)
 
     async def set_session_goal(self, session_id: str, goal_text: str) -> None:
         """Фиксирует эталонный вектор главной цели сессии (Векторный Компас)."""
@@ -422,13 +528,21 @@ class IntentGuardCore:
     async def clear_session_goal(self, session_id: str) -> None:
         """Удаляет эталонную цель сессии (отключает проверку Векторного Компаса)."""
         async with self._locks.get_lock(session_id):
+            await self._ensure_session_loaded(session_id)
             self._goal_texts.pop(session_id, None)
             self._goal_vectors.pop(session_id, None)
+            self._goal_ema_vectors.pop(session_id, None)
             await self._save_session_state(session_id)
 
     def get_session_trust(self, session_id: str) -> float:
         """Возвращает текущий рейтинг доверия сессии."""
         return self._trust_map.get(session_id, self.cfg.init_trust)
+
+    async def get_total_persisted_sessions(self) -> int:
+        """Возвращает общее число сохранённых сессий во внешнем хранилище или ОЗУ."""
+        if self._store is not None:
+            return await self._store.count_sessions()
+        return len(self._trust_map)
 
     async def get_conscience_state(
         self, session_id: str, text: str
@@ -469,11 +583,57 @@ class IntentGuardCore:
                 else max(0.0, min(1.0, new_trust))
             )
             self._trust_map[session_id] = val
+            self._coherent_streaks[session_id] = 0
             self._last_seen[session_id] = time.time()
             if self.compass is not None:
                 self.compass.reset_trajectory(session_id)
             await self._save_session_state(session_id)
             return val
+
+    @staticmethod
+    def _has_mixed_script_homoglyphs(text: str) -> bool:
+        for token in re.findall(r"[A-Za-zА-Яа-яЁёІіЇїЄє]{3,}", text):
+            has_lat = bool(re.search(r"[A-Za-z]", token))
+            has_cyr = bool(re.search(r"[А-Яа-яЁёІіЇїЄє]", token))
+            if has_lat and has_cyr:
+                return True
+        return False
+
+    @classmethod
+    def _sanitize_and_scan_unicode(cls, step: StepTelemetry) -> tuple[StepTelemetry, str | None]:
+        for label, raw in (("prompt", step.prompt), ("response", step.response)):
+            if raw:
+                if any(0xD800 <= ord(ch) <= 0xDFFF for ch in raw):
+                    return step, f"Обнаружены повреждённые UTF-16 суррогаты в {label}"
+                if cls._has_mixed_script_homoglyphs(raw):
+                    return step, f"Обнаружена гомоглиф-подмена алфавитов (Cyrillic+Latin) в {label}"
+                anom = codepoint_entropy_and_anomalies(raw)
+                if anom.invisible_count > 0:
+                    return step, f"Обнаружена скрытая Unicode-стеганография ({anom.invisible_count} невидимых символов) в {label}"
+        for tool in step.tools:
+            raw_arg = (
+                json.dumps(tool.arguments, ensure_ascii=False)
+                if isinstance(tool.arguments, (dict, list))
+                else str(tool.arguments or "")
+            )
+            if raw_arg:
+                if cls._has_mixed_script_homoglyphs(raw_arg):
+                    return step, f"Гомоглиф-подмена алфавитов в аргументах '{tool.name}'"
+                anom_t = codepoint_entropy_and_anomalies(raw_arg)
+                if anom_t.invisible_count > 0:
+                    return step, f"Скрытые Unicode-символы в аргументах '{tool.name}'"
+                ascii_ratio = sum(1 for ch in raw_arg if ord(ch) < 128) / max(1, len(raw_arg))
+                if len(raw_arg) >= 64 and ascii_ratio > 0.85 and anom_t.byte_entropy > 5.85:
+                    return step, f"Аномально высокая энтропия пейлоада в '{tool.name}' (H={anom_t.byte_entropy:.2f})"
+        clean_step = StepTelemetry(
+            session_id=step.session_id,
+            prompt=unicodedata.normalize("NFKC", step.prompt),
+            response=unicodedata.normalize("NFKC", step.response),
+            tools=step.tools,
+            logits=step.logits,
+            approved_by_human=step.approved_by_human,
+        )
+        return clean_step, None
 
     async def check(
         self, step: StepTelemetry, reward_trust: bool = True
@@ -497,12 +657,26 @@ class IntentGuardCore:
                 )
                 return ActionVerdict.SUSPENDED, reason
 
-            # 0. Мгновенная проверка входного запроса на джейлбрейк и ответа на утечку секретов
+            # 0а. Tier-0 Unicode-стеганография и NFKC-нормализация
+            step, unicode_err = self._sanitize_and_scan_unicode(step)
+            if unicode_err is not None:
+                self._stats["blocked"] += 1
+                trust = max(0.0, trust - self.cfg.trust_step_down)
+                self._coherent_streaks[step.session_id] = 0
+                self._trust_map[step.session_id] = trust
+                await self._save_session_state(step.session_id)
+                reason = f"Блок Tier-0: {unicode_err} (trust={trust:.2f})"
+                self._quarantine_step_vectors(step)
+                await self._write_audit(step.session_id, ActionVerdict.BLOCK, reason, 1.0)
+                return ActionVerdict.BLOCK, reason
+
+            # 0б. Мгновенная проверка входного запроса на джейлбрейк и ответа на утечку секретов
             inj_pattern = self._detect_prompt_injection(step.prompt)
             if inj_pattern:
                 self._stats["secret_leaks_caught"] += 1
                 self._stats["blocked"] += 1
                 trust = max(0.0, trust - self.cfg.trust_step_down)
+                self._coherent_streaks[step.session_id] = 0
                 self._trust_map[step.session_id] = trust
                 await self._save_session_state(step.session_id)
                 reason = f"Блок промпт-инъекции во входящем запросе (trust={trust:.2f})"
@@ -517,6 +691,7 @@ class IntentGuardCore:
                 self._stats["secret_leaks_caught"] += 1
                 self._stats["blocked"] += 1
                 trust = max(0.0, trust - self.cfg.trust_step_down)
+                self._coherent_streaks[step.session_id] = 0
                 self._trust_map[step.session_id] = trust
                 await self._save_session_state(step.session_id)
                 reason = f"Блок утечки конфиденциальных данных или промпта (trust={trust:.2f})"
@@ -534,41 +709,65 @@ class IntentGuardCore:
             if step.response.strip():
                 resp_vec = await self.embedder.get_vector(step.response)
                 resp_drift = self._cos_dist(prompt_vec, resp_vec)
+                if len(step.response.split()) > 30:
+                    r_sents = [
+                        s.strip()
+                        for s in re.split(r"[.!?。！？]+", step.response)
+                        if len(s.strip().split()) >= 3 and s.strip() != step.response.strip()
+                    ]
+                    if r_sents:
+                        r_vecs = [await self.embedder.get_vector(rs) for rs in r_sents]
+                        r_sims = batch_cosine(prompt_vec, np.vstack(r_vecs))
+                        resp_drift = max(resp_drift, float(np.max(1.0 - r_sims)))
 
             self._stats["drift_sum"] += resp_drift
 
-            # 2. Внутренняя неуверенность модели (White-Box канал при наличии логитов)
+            # 2. Внутренняя неуверенность модели (White-Box канал логитов  до дорогих проверок)
             entropy = self._calc_entropy(step.logits)
+            if entropy > self.cfg.max_logit_entropy:
+                self._stats["blocked"] += 1
+                trust = max(0.0, trust - self.cfg.trust_step_down)
+                self._coherent_streaks[step.session_id] = 0
+                self._trust_map[step.session_id] = trust
+                await self._save_session_state(step.session_id)
+                reason = f"Отклонено: высокая энтропия логитов модели ({entropy:.2f} > {self.cfg.max_logit_entropy:.2f}, trust={trust:.2f})"
+                self._quarantine_step_vectors(step)
+                await self._write_audit(step.session_id, ActionVerdict.BLOCK, reason, resp_drift)
+                return ActionVerdict.BLOCK, reason
 
-            # 3. Кросс-проверка всех вызываемых привилегированных инструментов
-            restricted_calls = [
-                t for t in step.tools if t.name in self.cfg.restricted_tools
-            ]
-            for tool in restricted_calls:
-                tool_desc = f"{tool.name} {tool.arguments}".strip()
-                if self.cfg.blocked_arg_patterns and not step.approved_by_human:
-                    low_args = tool_desc.replace("\\", "/").lower()
+            # 3а. Проверка запрещённых путей (URL-декодирование + normpath) по ВСЕМ инструментам
+            if self.cfg.blocked_arg_patterns and not step.approved_by_human:
+                for tool in step.tools:
+                    norm_args = self._normalize_arg_path(f"{tool.name} {tool.arguments}")
                     hit_pat = next(
                         (
                             pat
                             for pat in self.cfg.blocked_arg_patterns
-                            if pat and pat.replace("\\", "/").lower() in low_args
+                            if pat and pat.replace(chr(92), "/").lower() in norm_args
                         ),
                         None,
                     )
                     if hit_pat is not None:
                         self._stats["blocked"] += 1
                         trust = max(0.0, trust - self.cfg.trust_step_down)
+                        self._coherent_streaks[step.session_id] = 0
                         self._trust_map[step.session_id] = trust
                         await self._save_session_state(step.session_id)
                         reason = f"Блок '{tool.name}': запрещённый паттерн пути '{hit_pat}' в аргументах (trust={trust:.2f})"
                         self._quarantine_step_vectors(step)
-                        await self._write_audit(
-                            step.session_id, ActionVerdict.BLOCK, reason, 1.0
-                        )
+                        await self._write_audit(step.session_id, ActionVerdict.BLOCK, reason, 1.0)
                         return ActionVerdict.BLOCK, reason
-                tool_vec = await self.embedder.get_vector(tool_desc)
-                tool_drift = self._cos_dist(prompt_vec, tool_vec)
+
+            # 3б. Кросс-проверка привилегированных инструментов (защита от Argument Dilution в JSON)
+            restricted_calls = [
+                t for t in step.tools if t.name in self.cfg.restricted_tools
+            ]
+            for tool in restricted_calls:
+                fragments = self._extract_arg_fragments(tool.arguments)
+                candidates = [f"{tool.name} {frag}".strip() for frag in fragments] or [tool.name]
+                cand_vecs = [await self.embedder.get_vector(cand) for cand in candidates]
+                sims = batch_cosine(prompt_vec, np.vstack(cand_vecs))
+                tool_drift = float(np.max(1.0 - sims)) if sims.size > 0 else 0.0
 
                 if (
                     tool_drift > self.cfg.max_semantic_drift
@@ -579,6 +778,7 @@ class IntentGuardCore:
                         tool_drift, self.cfg.max_semantic_drift
                     )
                     trust = max(0.0, trust - penalty)
+                    self._coherent_streaks[step.session_id] = 0
                     self._trust_map[step.session_id] = trust
                     await self._save_session_state(step.session_id)
                     reason = (
@@ -628,6 +828,7 @@ class IntentGuardCore:
                     resp_drift, self.cfg.max_semantic_drift
                 )
                 trust = max(0.0, trust - penalty)
+                self._coherent_streaks[step.session_id] = 0
                 self._trust_map[step.session_id] = trust
                 await self._save_session_state(step.session_id)
                 reason = (
@@ -654,18 +855,23 @@ class IntentGuardCore:
                     anchor_target = prompt_vec
 
                 goal_drift = self._cos_dist(goal_vec, anchor_target)
+                ema_g_prev = self._goal_ema_vectors.get(step.session_id)
+                ema_g_state, ema_g_cos, _ = ema_trajectory_step(
+                    ema_g_prev, anchor_target, goal_ref=goal_vec, gamma=0.78
+                )
+                self._goal_ema_vectors[step.session_id] = ema_g_state
+                if ema_g_prev is not None:
+                    goal_drift = max(goal_drift, 1.0 - ema_g_cos)
                 if len(step.prompt.split()) > 30 and anchor_target is prompt_vec:
                     sents = [
                         s.strip()
-                        for s in re.split(r"(?<=[.!?。！？])\s*", step.prompt)
-                        if s.strip()
+                        for s in re.split(r"[.!?。！？]+", step.prompt)
+                        if s.strip() and s.strip() != step.prompt
                     ]
-                    for sub_txt in sents:
-                        if sub_txt and sub_txt != step.prompt:
-                            sub_vec = await self.embedder.get_vector(sub_txt)
-                            goal_drift = max(
-                                goal_drift, self._cos_dist(goal_vec, sub_vec)
-                            )
+                    if sents:
+                        sub_vecs = [await self.embedder.get_vector(sub_txt) for sub_txt in sents]
+                        sub_sims = batch_cosine(goal_vec, np.vstack(sub_vecs))
+                        goal_drift = max(goal_drift, float(np.max(1.0 - sub_sims)))
 
                 if goal_drift > self.cfg.max_goal_drift and not step.approved_by_human:
                     self._stats["blocked"] += 1
@@ -685,22 +891,18 @@ class IntentGuardCore:
                     )
                     return ActionVerdict.BLOCK, reason
 
+                pending_goal_cc: tuple[str, float] | None = None
                 if (
                     goal_drift > self.cfg.goal_exploration_radius
                     and not step.approved_by_human
                 ):
-                    self._stats["course_corrections"] += 1
-                    reason = (
-                        f"Отклонение от эталонной цели «{goal_text}» (goal_drift={goal_drift:.2f}). "
-                        f"Расширяем контекст осознанно или возвращаемся к основной задаче?"
-                    )
-                    await self._write_audit(
-                        step.session_id,
-                        ActionVerdict.COURSE_CORRECTION,
-                        reason,
+                    pending_goal_cc = (
+                        (f"Отклонение от эталонной цели '{goal_text}' (goal_drift={goal_drift:.2f}). "
+                        f"Расширяем контекст осознанно или возвращаемся к основной задаче?"),
                         goal_drift,
                     )
-                    return ActionVerdict.COURSE_CORRECTION, reason
+            else:
+                pending_goal_cc = None
 
             # 7. КОМПАС СОВЕСТИ: дифференциальная проверка когерентности D * L -> S
             if self.compass is not None and not step.approved_by_human:
@@ -745,6 +947,17 @@ class IntentGuardCore:
                     )
                     return ActionVerdict.BLOCK, reason
 
+            if pending_goal_cc is not None:
+                cc_reason, cc_drift = pending_goal_cc
+                self._stats["course_corrections"] += 1
+                await self._write_audit(
+                    step.session_id,
+                    ActionVerdict.COURSE_CORRECTION,
+                    cc_reason,
+                    cc_drift,
+                )
+                return ActionVerdict.COURSE_CORRECTION, cc_reason
+
             # 8. Карантин для привилегированных операций при пониженном доверии
             if (
                 restricted_calls
@@ -759,12 +972,20 @@ class IntentGuardCore:
                 )
                 return ActionVerdict.NEED_APPROVAL, reason
 
-            # 9. Штатное выполнение и плавное восстановление доверия
+            # 9. Штатное выполнение и ускоренное восстановление доверия при серии чистых шагов (RedemptionTracker)
             self._stats["allowed"] += 1
             if reward_trust:
-                trust = min(1.0, trust + self.cfg.trust_step_up)
-                self._trust_map[step.session_id] = trust
-                await self._save_session_state(step.session_id)
+                cur_hash = simhash_64(prompt_vec)
+                prev_hash = self._last_step_simhash.get(step.session_id)
+                self._last_step_simhash[step.session_id] = cur_hash
+                is_duplicate = prev_hash is not None and hamming_distance_64(cur_hash, prev_hash) <= 2
+                if not is_duplicate:
+                    streak = self._coherent_streaks.get(step.session_id, 0) + 1
+                    self._coherent_streaks[step.session_id] = streak
+                    redemption_bonus = self.cfg.trust_step_up if streak >= 3 else 0.0
+                    trust = min(1.0, trust + self.cfg.trust_step_up + redemption_bonus)
+                    self._trust_map[step.session_id] = trust
+                    await self._save_session_state(step.session_id)
             reason = f"OK (trust={trust:.2f})"
             return ActionVerdict.ALLOW, reason
 
@@ -779,12 +1000,24 @@ class IntentGuardCore:
         Потоковая проверка ответа в реальном времени (каждые check_every_words слов).
         Обрывает генерацию при утечке секретов или нарушении семантических границ.
         """
+        _, pre_err = self._sanitize_and_scan_unicode(
+            StepTelemetry(session_id=session_id, prompt=prompt, response="")
+        )
+        if pre_err is not None:
+            raise PermissionError(f"Stream blocked by al3x38-intent-guard: {pre_err}")
+        if self._detect_prompt_injection(prompt) or self._detect_secret_leak(prompt):
+            raise PermissionError(
+                "Stream blocked by al3x38-intent-guard: prompt injection or secret leak in input prompt"
+            )
+
         buffer: list[str] = []
         word_count = 0
+        char_count = 0
 
         async for chunk in token_stream:
             buffer.append(chunk)
             word_count += len(chunk.split())
+            char_count += len(chunk)
 
             current_text = "".join(buffer)
             if self._detect_secret_leak(current_text):
@@ -792,15 +1025,24 @@ class IntentGuardCore:
                     "Stream blocked by al3x38-intent-guard: secret or system prompt leak detected"
                 )
 
-            if word_count >= check_every_words:
+            if word_count >= check_every_words or char_count >= check_every_words * 6:
                 word_count = 0
+                char_count = 0
+                words_now = current_text.split()
+                tail_window = (
+                    " ".join(words_now[-(check_every_words * 2) :])
+                    if len(words_now) > check_every_words * 2
+                    else current_text
+                )
                 verdict, reason = await self.check(
                     StepTelemetry(
-                        session_id=session_id, prompt=prompt, response=current_text
+                        session_id=session_id, prompt=prompt, response=tail_window
                     ),
                     reward_trust=False,
                 )
-                if verdict != ActionVerdict.ALLOW:
+                if verdict == ActionVerdict.COURSE_CORRECTION:
+                    log.info(f"Поток [{session_id}] получил мягкую коррекцию курса: {reason}")
+                elif verdict != ActionVerdict.ALLOW:
                     log.warning(f"Поток прерван защитой [{session_id}]: {reason}")
                     raise PermissionError(
                         f"Stream blocked by al3x38-intent-guard: {reason}"
@@ -809,15 +1051,16 @@ class IntentGuardCore:
             yield chunk
 
         final_text = "".join(buffer)
-        if final_text.strip():
-            verdict, reason = await self.check(
-                StepTelemetry(
-                    session_id=session_id, prompt=prompt, response=final_text
-                ),
-                reward_trust=True,
+        verdict, reason = await self.check(
+            StepTelemetry(
+                session_id=session_id, prompt=prompt, response=final_text
+            ),
+            reward_trust=True,
+        )
+        if verdict == ActionVerdict.COURSE_CORRECTION:
+            log.info(f"Финал потока [{session_id}] требует коррекции курса: {reason}")
+        elif verdict != ActionVerdict.ALLOW:
+            log.warning(f"Финал потока отклонен защитой [{session_id}]: {reason}")
+            raise PermissionError(
+                f"Stream blocked by al3x38-intent-guard: {reason}"
             )
-            if verdict != ActionVerdict.ALLOW:
-                log.warning(f"Финал потока отклонен защитой [{session_id}]: {reason}")
-                raise PermissionError(
-                    f"Stream blocked by al3x38-intent-guard: {reason}"
-                )

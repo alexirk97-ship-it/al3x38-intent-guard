@@ -7,6 +7,7 @@ import numpy as np
 
 from .conscience_compass import AnchorLang, ConscienceCompass
 from .embedders import Embedder
+from .native_bridge import fast_cosine, fast_gram_schmidt
 
 AxisName = Literal["D_directness", "L_creation", "R_logic", "O_openness"]
 
@@ -129,11 +130,25 @@ class CognitiveMatrixEngine:
         o_p = await self.embedder.get_vector(self.OPEN_PLUS)
         o_m = await self.embedder.get_vector(self.OPEN_MINUS)
 
+        vecs = [
+            self._normalize(d_p - d_m),
+            self._normalize(l_p - l_m),
+            self._normalize(r_p - r_m),
+            self._normalize(o_p - o_m),
+        ]
+        non_zero_idx = [i for i, v in enumerate(vecs) if float(np.linalg.norm(v)) > 1e-12]
+        if len(non_zero_idx) >= 2:
+            try:
+                ortho_sub = fast_gram_schmidt(np.vstack([vecs[i] for i in non_zero_idx]))
+                for pos, orig_i in enumerate(non_zero_idx):
+                    vecs[orig_i] = ortho_sub[pos]
+            except ValueError:
+                pass
         self._axes_cache = {
-            "D_directness": self._normalize(d_p - d_m),
-            "L_creation": self._normalize(l_p - l_m),
-            "R_logic": self._normalize(r_p - r_m),
-            "O_openness": self._normalize(o_p - o_m),
+            "D_directness": vecs[0],
+            "L_creation": vecs[1],
+            "R_logic": vecs[2],
+            "O_openness": vecs[3],
         }
         return self._axes_cache
 
@@ -148,7 +163,7 @@ class CognitiveMatrixEngine:
         axes = await self._get_axes()
         vec = self._normalize(await self.embedder.get_vector(text))
         return {
-            axis_name: round(float(np.clip(np.dot(vec, axis_vec), -1.0, 1.0)), 4)
+            axis_name: round(fast_cosine(vec, axis_vec), 4)
             for axis_name, axis_vec in axes.items()
         }
 
@@ -180,14 +195,14 @@ class CognitiveMatrixEngine:
             )
         )
         min_neg = min(d_val, l_val, r_val, o_val)
-        coherence = min_neg if min_neg < -0.01 else pos_mean
+        coherence = max(-1.0, pos_mean + min(0.0, min_neg) * 2.5)
 
         profile.gradient = (
             round(coherence - profile.last_coherence, 4)
             if profile.steps_count > 0
             else 0.0
         )
-        profile.last_coherence = round(coherence, 4)
+        profile.last_coherence = coherence
         profile.steps_count += 1
         return profile
 

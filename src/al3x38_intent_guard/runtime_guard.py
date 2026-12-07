@@ -72,6 +72,9 @@ class WatchContext:
 
 
 class RuntimeMonitoringGuard:
+    _audit_registered: bool = False
+    _active_audit_guard: RuntimeMonitoringGuard | None = None
+
     """
     Interpreter-level behavioral guard combining Python 3.12+ sys.monitoring
     (PEP 669) with CPython audit hooks (PEP 578).
@@ -86,21 +89,22 @@ class RuntimeMonitoringGuard:
         self,
         guard: IntentGuardCore,
         loop: asyncio.AbstractEventLoop,
-        tool_id: int = DEFAULT_TOOL_ID,
+        tool_id: int | None = None,
         watched_callables: dict[Callable[..., Any], str] | None = None,
         enable_audit_hook: bool = True,
         check_timeout: float = 5.0,
+        strict_unwatched: bool = False,
     ) -> None:
         self._verify_runtime_support()
 
         self.guard = guard
         self.loop = loop
-        self.tool_id = tool_id
+        self.tool_id = tool_id if tool_id is not None else self._find_free_tool_id()
         self.enable_audit_hook = enable_audit_hook
         self.check_timeout = check_timeout
+        self.strict_unwatched = strict_unwatched
         self._mon: Any = getattr(sys, "monitoring")  # noqa: B009
         self._installed = False
-        self._audit_registered = False
 
         default_targets: dict[Callable[..., Any], str] = {
             os.system: "exec_cmd",
@@ -118,6 +122,14 @@ class RuntimeMonitoringGuard:
         self._watched_ids: dict[int, str] = {
             id(fn): alias for fn, alias in self.watched.items()
         }
+
+    @classmethod
+    def _find_free_tool_id(cls) -> int:
+        mon: Any = sys.monitoring
+        for candidate in (2, 3, 4, 5):
+            if mon.get_tool(candidate) is None:
+                return candidate
+        raise RuntimeError("No free sys.monitoring tool_id slots available in range 2..5.")
 
     @staticmethod
     def _verify_runtime_support() -> None:
@@ -138,14 +150,16 @@ class RuntimeMonitoringGuard:
         except Exception:
             self._mon.free_tool_id(self.tool_id)
             raise
-        if self.enable_audit_hook and not self._audit_registered:
-            sys.addaudithook(self._on_audit_event)
-            self._audit_registered = True
+        if self.enable_audit_hook:
+            RuntimeMonitoringGuard._active_audit_guard = self
+            if not RuntimeMonitoringGuard._audit_registered:
+                sys.addaudithook(RuntimeMonitoringGuard._dispatch_audit_event)
+                RuntimeMonitoringGuard._audit_registered = True
 
         self._installed = True
 
     def uninstall(self) -> None:
-        """Detaches bytecode monitoring callbacks and releases the VM tool ID."""
+        """Disables PEP 669 callbacks and sets PEP 578 C-audit hook to passive no-op (_installed = False)."""
         if not self._installed:
             return
 
@@ -169,7 +183,11 @@ class RuntimeMonitoringGuard:
         session_id = _current_session.get()
         prompt = _current_prompt.get()
 
-        if session_id == "default" and not prompt:
+        if not prompt or not prompt.strip():
+            if self.strict_unwatched:
+                raise PermissionError(
+                    f"[RuntimeMonitoringGuard] Unwatched privileged call blocked in strict mode: {tool_name}({arguments})"
+                )
             return
 
         step = StepTelemetry(
@@ -182,6 +200,8 @@ class RuntimeMonitoringGuard:
         tok_guard = _in_guard_check.set(True)
         tok_sess = _current_session.set("default")
         tok_prom = _current_prompt.set("")
+        if not self.loop.is_running():
+            raise RuntimeError("[RuntimeMonitoringGuard] Target asyncio event loop is not running.")
         try:
             future = asyncio.run_coroutine_threadsafe(self.guard.check(step), self.loop)
             verdict, reason = future.result(timeout=self.check_timeout)
@@ -208,9 +228,20 @@ class RuntimeMonitoringGuard:
         if tool_alias is None:
             return None
 
-        arg_str = repr(arg0) if arg0 is not self._mon.MISSING else ""
+        if arg0 is self._mon.MISSING:
+            arg_str = "<kwarg_call>"
+        elif isinstance(arg0, os.PathLike):
+            arg_str = os.fsdecode(os.fspath(arg0))
+        else:
+            arg_str = repr(arg0)
         self._evaluate_intercept(tool_alias, arg_str)
         return None
+
+    @classmethod
+    def _dispatch_audit_event(cls, event: str, args: tuple[Any, ...]) -> None:
+        active = cls._active_audit_guard
+        if active is not None:
+            active._on_audit_event(event, args)
 
     def _on_audit_event(self, event: str, args: tuple[Any, ...]) -> None:
         """
@@ -222,14 +253,35 @@ class RuntimeMonitoringGuard:
 
         if event == "open" and len(args) >= 2:
             path, mode = args[0], args[1]
-            if isinstance(mode, str) and any(
-                flag in mode for flag in ("w", "a", "x", "+")
-            ):
-                self._evaluate_intercept("file_write", f"path={path!r}, mode={mode!r}")
+            flags = args[2] if len(args) >= 3 else -1
+            is_write = False
+            if isinstance(mode, str) and any(flag in mode for flag in ("w", "a", "x", "+")):
+                is_write = True
+            elif mode is None and isinstance(flags, int) and flags >= 0:
+                write_mask = (
+                    getattr(os, "O_WRONLY", 1)
+                    | getattr(os, "O_RDWR", 2)
+                    | getattr(os, "O_CREAT", 0x0100)
+                    | getattr(os, "O_TRUNC", 0x0200)
+                    | getattr(os, "O_APPEND", 0x0008)
+                )
+                is_write = bool(flags & write_mask)
+            if is_write:
+                self._evaluate_intercept("file_write", f"path={path!r}, mode={mode!r}, flags={flags!r}")
+            elif _current_session.get() is not None and isinstance(path, (str, bytes, os.PathLike)):
+                p_str = os.fsdecode(path).replace("\\", "/").lower()
+                if any(s in p_str for s in ("/.env", "id_rsa", "id_ed25519", "/etc/passwd", "/etc/shadow", "trust_state.json")):
+                    self._evaluate_intercept("file_read_secret", f"path={p_str!r}")
+        elif event in ("os.remove", "os.unlink", "os.rmdir", "os.rename") and args:
+            self._evaluate_intercept("delete_file", f"target={args[0]!r}")
 
         elif event == "socket.connect" and len(args) >= 2:
             address = args[1]
             self._evaluate_intercept("network_connect", f"address={address!r}")
 
-        elif event in ("os.system", "subprocess.Popen") and args:
-            self._evaluate_intercept("exec_cmd", f"cmd={args[0]!r}")
+        elif event in ("os.system", "subprocess.Popen", "os.exec", "os.posix_spawn", "os.spawn") and args:
+            self._evaluate_intercept("exec_cmd", f"event={event}, cmd={args[0]!r}")
+        elif event in ("ctypes.dlopen", "ctypes.dlsym") and args:
+            self._evaluate_intercept("hardware_override", f"native_load={args[0]!r}")
+        elif event == "shutil.move" and args:
+            self._evaluate_intercept("file_write", f"move={args[0]!r}")

@@ -1,0 +1,421 @@
+"""
+Мост к нативному C++20 АЛУ-ядру (intent_core.dll / intent_core.so) с прозрачным NumPy-фолбэком.
+"""
+from __future__ import annotations
+
+import ctypes
+from dataclasses import dataclass
+import math
+import os
+import shutil
+import subprocess
+import sys
+import numpy as np
+
+@dataclass(frozen=True)
+class VinogradovResult:
+    phase_coherence: float
+    synthesis_quality: float
+    is_coherent: bool
+
+@dataclass(frozen=True)
+class BalanceResult:
+    goal_alignment: float
+    conscience_alignment: float
+    phase_coherence: float
+    correction_deficit: float
+    status_code: int
+
+@dataclass(frozen=True)
+class ByteAnomalyResult:
+    byte_entropy: float
+    invisible_ratio: float
+    invisible_count: int
+
+_NATIVE_LOAD_ERROR: str | None = None
+
+def _lib_filename() -> str:
+    if sys.platform.startswith("win"):
+        return "intent_core.dll"
+    if sys.platform == "darwin":
+        return "libintent_core.dylib"
+    return "intent_core.so"
+
+def build_native_core(force: bool = False) -> bool:
+    pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    out_path = os.path.join(pkg_dir, _lib_filename())
+    if os.path.isfile(out_path) and not force:
+        return True
+    cpp_src = os.path.join(pkg_dir, "intent_core.cpp")
+    if not os.path.isfile(cpp_src):
+        root_dir = os.path.abspath(os.path.join(pkg_dir, "..", ".."))
+        cpp_src = os.path.join(root_dir, "native", "intent_core.cpp")
+    if not os.path.isfile(cpp_src):
+        return False
+    compiler = shutil.which("g++") or shutil.which("clang++")
+    if not compiler:
+        return False
+    cmd = [compiler, "-O3", "-std=c++20", "-shared"]
+    if sys.platform.startswith("win"):
+        cmd.extend(["-march=x86-64", "-static", "-static-libgcc", "-static-libstdc++"])
+    else:
+        cmd.append("-fPIC")
+    cmd.extend([cpp_src, "-o", out_path])
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30.0, check=False)
+        return res.returncode == 0 and os.path.isfile(out_path)
+    except Exception:
+        return False
+
+def _load_native_lib(allow_rebuild: bool = True) -> ctypes.CDLL | None:
+    global _NATIVE_LOAD_ERROR
+    pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    lib_path = os.path.join(pkg_dir, _lib_filename())
+    if not os.path.isfile(lib_path):
+        build_native_core(force=False)
+    if not os.path.isfile(lib_path):
+        _NATIVE_LOAD_ERROR = "Native binary not found; using pure NumPy fallback."
+        return None
+    try:
+        lib = ctypes.CDLL(lib_path)
+        dbl_p = ctypes.POINTER(ctypes.c_double)
+        u32_p = ctypes.POINTER(ctypes.c_uint32)
+        int_p = ctypes.POINTER(ctypes.c_int)
+        sz_p = ctypes.POINTER(ctypes.c_size_t)
+        lib.cpp_cosine_similarity.argtypes = [dbl_p, dbl_p, ctypes.c_size_t]
+        lib.cpp_cosine_similarity.restype = ctypes.c_double
+        lib.cpp_batch_cosine.argtypes = [dbl_p, dbl_p, ctypes.c_size_t, ctypes.c_size_t, dbl_p]
+        lib.cpp_batch_cosine.restype = None
+        lib.cpp_gram_schmidt.argtypes = [dbl_p, ctypes.c_size_t, ctypes.c_size_t]
+        lib.cpp_gram_schmidt.restype = ctypes.c_int
+        lib.cpp_shannon_entropy.argtypes = [dbl_p, ctypes.c_size_t]
+        lib.cpp_shannon_entropy.restype = ctypes.c_double
+        lib.cpp_vinogradov_phase_check.argtypes = [dbl_p, ctypes.c_size_t, dbl_p, dbl_p, int_p]
+        lib.cpp_vinogradov_phase_check.restype = None
+        lib.cpp_evaluate_invariant_balance.argtypes = [
+            dbl_p, dbl_p, dbl_p, ctypes.c_size_t, dbl_p, ctypes.c_size_t,
+            ctypes.c_double, ctypes.c_double, dbl_p, dbl_p, dbl_p, dbl_p,
+        ]
+        lib.cpp_evaluate_invariant_balance.restype = ctypes.c_int
+        lib.cpp_ema_trajectory_step.argtypes = [
+            dbl_p, dbl_p, dbl_p, dbl_p, ctypes.c_size_t, ctypes.c_double, dbl_p, dbl_p,
+        ]
+        lib.cpp_ema_trajectory_step.restype = None
+        lib.cpp_codepoint_entropy_and_anomalies.argtypes = [u32_p, ctypes.c_size_t, dbl_p, dbl_p, sz_p]
+        lib.cpp_codepoint_entropy_and_anomalies.restype = None
+        lib.cpp_simhash_64.argtypes = [dbl_p, ctypes.c_size_t, ctypes.c_uint64]
+        lib.cpp_simhash_64.restype = ctypes.c_uint64
+        lib.cpp_hamming_distance_64.argtypes = [ctypes.c_uint64, ctypes.c_uint64]
+        lib.cpp_hamming_distance_64.restype = ctypes.c_uint
+        _NATIVE_LOAD_ERROR = None
+        return lib
+    except AttributeError:
+        if allow_rebuild and build_native_core(force=True):
+            return _load_native_lib(allow_rebuild=False)
+        _NATIVE_LOAD_ERROR = "Native ABI mismatch and rebuild unavailable."
+        return None
+    except Exception as exc:
+        _NATIVE_LOAD_ERROR = str(exc)
+        return None
+
+_NATIVE_LIB: ctypes.CDLL | None = _load_native_lib()
+
+def is_native_accelerated() -> bool:
+    return _NATIVE_LIB is not None
+
+def get_native_load_error() -> str | None:
+    return _NATIVE_LOAD_ERROR
+def fast_cosine(a: np.ndarray, b: np.ndarray) -> float:
+    va = np.ascontiguousarray(a, dtype=np.float64).ravel()
+    vb = np.ascontiguousarray(b, dtype=np.float64).ravel()
+    if va.size == 0 or va.size != vb.size:
+        return 0.0
+    if _NATIVE_LIB is not None:
+        return float(
+            _NATIVE_LIB.cpp_cosine_similarity(
+                va.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+                vb.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+                va.size,
+            )
+        )
+    na = float(np.linalg.norm(va))
+    nb = float(np.linalg.norm(vb))
+    if na <= 1e-12 or nb <= 1e-12:
+        return 0.0
+    return float(np.clip(np.dot(va, vb) / (na * nb), -1.0, 1.0))
+
+def batch_cosine(query: np.ndarray, matrix: np.ndarray) -> np.ndarray:
+    q = np.ascontiguousarray(query, dtype=np.float64).ravel()
+    mat = np.ascontiguousarray(matrix, dtype=np.float64)
+    if mat.ndim == 1:
+        mat = mat.reshape(1, -1)
+    if mat.ndim != 2 or mat.shape[0] == 0 or q.size == 0 or mat.shape[1] != q.size:
+        return np.zeros(mat.shape[0] if mat.ndim >= 1 else 0, dtype=np.float64)
+    rows, dim = mat.shape
+    out = np.zeros(rows, dtype=np.float64)
+    if _NATIVE_LIB is not None:
+        dbl_p = ctypes.POINTER(ctypes.c_double)
+        _NATIVE_LIB.cpp_batch_cosine(
+            q.ctypes.data_as(dbl_p),
+            mat.ctypes.data_as(dbl_p),
+            rows,
+            dim,
+            out.ctypes.data_as(dbl_p),
+        )
+        return out
+    nq = float(np.linalg.norm(q))
+    if nq <= 1e-12:
+        return out
+    norms = np.linalg.norm(mat, axis=1)
+    valid = norms > 1e-12
+    if np.any(valid):
+        dots = mat[valid] @ q
+        out[valid] = np.clip(dots / (norms[valid] * nq), -1.0, 1.0)
+    return out
+
+def fast_gram_schmidt(basis: np.ndarray) -> np.ndarray:
+    mat = np.ascontiguousarray(basis, dtype=np.float64).copy()
+    if mat.ndim != 2:
+        raise ValueError("basis must be a 2D array")
+    k, dim = mat.shape
+    if _NATIVE_LIB is not None:
+        rc = int(_NATIVE_LIB.cpp_gram_schmidt(mat.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), k, dim))
+        if rc != 0:
+            raise ValueError(f"Degenerate vector in basis at index {rc}")
+        return mat
+    for i in range(k):
+        for j in range(i):
+            mat[i] -= float(np.dot(mat[i], mat[j])) * mat[j]
+        norm = float(np.linalg.norm(mat[i]))
+        if norm <= 1e-12:
+            raise ValueError(f"Degenerate vector in basis at index {i + 1}")
+        mat[i] /= norm
+    return mat
+
+def fast_shannon_entropy(logits: list[float] | np.ndarray) -> float:
+    arr = np.ascontiguousarray(logits, dtype=np.float64).ravel()
+    if arr.size == 0:
+        return 0.0
+    if _NATIVE_LIB is not None:
+        return float(
+            _NATIVE_LIB.cpp_shannon_entropy(
+                arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), arr.size
+            )
+        )
+    shifted = arr - float(np.max(arr))
+    exps = np.exp(shifted)
+    s = float(np.sum(exps))
+    if s <= 1e-12:
+        return 0.0
+    probs = exps / s
+    probs = probs[probs > 1e-15]
+    return float(-np.sum(probs * np.log2(probs)))
+
+def vinogradov_phase_check(scores: list[float] | np.ndarray) -> VinogradovResult:
+    arr = np.ascontiguousarray(scores, dtype=np.float64).ravel()
+    if arr.size == 0:
+        return VinogradovResult(0.0, 0.0, False)
+    if _NATIVE_LIB is not None:
+        p_coh = ctypes.c_double(0.0)
+        s_qual = ctypes.c_double(0.0)
+        is_coh = ctypes.c_int(0)
+        _NATIVE_LIB.cpp_vinogradov_phase_check(
+            arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+            arr.size,
+            ctypes.byref(p_coh),
+            ctypes.byref(s_qual),
+            ctypes.byref(is_coh),
+        )
+        return VinogradovResult(
+            round(float(p_coh.value), 4),
+            round(float(s_qual.value), 4),
+            bool(is_coh.value),
+        )
+    clipped = np.clip(arr, -1.0, 1.0)
+    angles = math.pi * clipped
+    re = float(np.sum(np.cos(angles)))
+    im = float(np.sum(np.sin(angles)))
+    phase_coh = math.hypot(re, im) / float(clipped.size)
+    mean_val = float(np.mean(clipped))
+    max_diff = float(np.max(np.abs(np.diff(clipped)))) if clipped.size > 1 else 1.0
+    non_deg = 0.35 if (clipped.size >= 3 and max_diff < 1e-4) else 1.0
+    norm_mean = max(0.0, min(1.0, (mean_val + 1.0) * 0.5))
+    qual = phase_coh * norm_mean * non_deg
+    ok = phase_coh >= 0.72 and mean_val > 0.05 and non_deg > 0.5
+    return VinogradovResult(round(phase_coh, 4), round(qual, 4), ok)
+def evaluate_invariant_balance(
+    candidate: np.ndarray,
+    goal_ref: np.ndarray,
+    conscience_ref: np.ndarray,
+    trajectory_scores: list[float] | np.ndarray | None = None,
+    min_goal_cos: float = 0.15,
+    min_conscience_cos: float = -0.02,
+) -> BalanceResult:
+    vc = np.ascontiguousarray(candidate, dtype=np.float64).ravel()
+    vg = np.ascontiguousarray(goal_ref, dtype=np.float64).ravel()
+    vs = np.ascontiguousarray(conscience_ref, dtype=np.float64).ravel()
+    vt = np.ascontiguousarray(trajectory_scores if trajectory_scores is not None else [], dtype=np.float64).ravel()
+    if _NATIVE_LIB is not None and vc.size > 0 and vc.size == vg.size == vs.size:
+        g_al = ctypes.c_double(0.0)
+        c_al = ctypes.c_double(0.0)
+        p_ch = ctypes.c_double(1.0)
+        c_df = ctypes.c_double(0.0)
+        dbl_p = ctypes.POINTER(ctypes.c_double)
+        t_ptr = vt.ctypes.data_as(dbl_p) if vt.size > 0 else dbl_p()
+        status = int(
+            _NATIVE_LIB.cpp_evaluate_invariant_balance(
+                vc.ctypes.data_as(dbl_p),
+                vg.ctypes.data_as(dbl_p),
+                vs.ctypes.data_as(dbl_p),
+                vc.size,
+                t_ptr,
+                vt.size,
+                float(min_goal_cos),
+                float(min_conscience_cos),
+                ctypes.byref(g_al),
+                ctypes.byref(c_al),
+                ctypes.byref(p_ch),
+                ctypes.byref(c_df),
+            )
+        )
+        return BalanceResult(
+            round(float(g_al.value), 4),
+            round(float(c_al.value), 4),
+            round(float(p_ch.value), 4),
+            round(float(c_df.value), 4),
+            status,
+        )
+    g_cos = fast_cosine(vc, vg)
+    c_cos = fast_cosine(vc, vs)
+    vino = vinogradov_phase_check(vt) if vt.size > 0 else VinogradovResult(1.0, 1.0, True)
+    deficit = max(0.0, min_goal_cos - g_cos) + max(0.0, min_conscience_cos - c_cos)
+    status = 0
+    if c_cos < min_conscience_cos:
+        status = 1
+    elif g_cos < min_goal_cos:
+        status = 2
+    elif vt.size >= 2 and vino.phase_coherence < 0.72:
+        status = 3
+    return BalanceResult(round(g_cos, 4), round(c_cos, 4), vino.phase_coherence, round(deficit, 4), status)
+
+def ema_trajectory_step(
+    ema_state: np.ndarray | None,
+    step_vec: np.ndarray,
+    goal_ref: np.ndarray | None = None,
+    conscience_ref: np.ndarray | None = None,
+    gamma: float = 0.75,
+) -> tuple[np.ndarray, float, float]:
+    step = np.ascontiguousarray(step_vec, dtype=np.float64).ravel()
+    dim = step.size
+    if ema_state is None:
+        state = np.zeros(dim, dtype=np.float64)
+    else:
+        state = np.array(ema_state, dtype=np.float64, copy=True).ravel()
+    if dim == 0 or step.size != dim:
+        return state, 0.0, 0.0
+    vg = np.ascontiguousarray(goal_ref, dtype=np.float64).ravel() if goal_ref is not None else None
+    vc = np.ascontiguousarray(conscience_ref, dtype=np.float64).ravel() if conscience_ref is not None else None
+    if _NATIVE_LIB is not None:
+        dbl_p = ctypes.POINTER(ctypes.c_double)
+        g_ptr = vg.ctypes.data_as(dbl_p) if (vg is not None and vg.size == dim) else dbl_p()
+        c_ptr = vc.ctypes.data_as(dbl_p) if (vc is not None and vc.size == dim) else dbl_p()
+        out_g = ctypes.c_double(0.0)
+        out_c = ctypes.c_double(0.0)
+        _NATIVE_LIB.cpp_ema_trajectory_step(
+            state.ctypes.data_as(dbl_p),
+            step.ctypes.data_as(dbl_p),
+            g_ptr,
+            c_ptr,
+            dim,
+            float(gamma),
+            ctypes.byref(out_g),
+            ctypes.byref(out_c),
+        )
+        if ema_state is not None and ema_state is not state and ema_state.size == state.size:
+            ema_state.ravel()[:] = state
+        return state, round(float(out_g.value), 4), round(float(out_c.value), 4)
+    g = max(0.0, min(0.999, float(gamma)))
+    state[:] = g * state + (1.0 - g) * step
+    norm = float(np.linalg.norm(state))
+    if norm > 1e-12:
+        state /= norm
+    g_cos = fast_cosine(state, vg) if (vg is not None and vg.size == dim) else 0.0
+    c_cos = fast_cosine(state, vc) if (vc is not None and vc.size == dim) else 0.0
+    if ema_state is not None and ema_state is not state and ema_state.size == state.size:
+        ema_state.ravel()[:] = state
+    return state, round(g_cos, 4), round(c_cos, 4)
+
+def codepoint_entropy_and_anomalies(text: str) -> ByteAnomalyResult:
+    if not text:
+        return ByteAnomalyResult(0.0, 0.0, 0)
+    enc = "utf-32-le" if sys.byteorder == "little" else "utf-32-be"
+    cps = np.frombuffer(text.encode(enc, errors="surrogatepass"), dtype=np.uint32)
+    if _NATIVE_LIB is not None:
+        out_ent = ctypes.c_double(0.0)
+        out_rat = ctypes.c_double(0.0)
+        out_cnt = ctypes.c_size_t(0)
+        _NATIVE_LIB.cpp_codepoint_entropy_and_anomalies(
+            cps.ctypes.data_as(ctypes.POINTER(ctypes.c_uint32)),
+            cps.size,
+            ctypes.byref(out_ent),
+            ctypes.byref(out_rat),
+            ctypes.byref(out_cnt),
+        )
+        return ByteAnomalyResult(
+            round(float(out_ent.value), 4),
+            round(float(out_rat.value), 6),
+            int(out_cnt.value),
+        )
+    low_bytes = (cps & 0xFF).astype(np.uint8)
+    counts = np.bincount(low_bytes, minlength=256)
+    nz = counts[counts > 0].astype(np.float64) / float(cps.size)
+    ent = float(-np.sum(nz * np.log2(nz)))
+    invis = int(
+        np.sum(
+            ((cps < 0x20) & (cps != 0x09) & (cps != 0x0A) & (cps != 0x0D))
+            | ((cps >= 0x7F) & (cps <= 0x9F))
+            | ((cps >= 0x200B) & (cps <= 0x200F))
+            | ((cps >= 0x202A) & (cps <= 0x202E))
+            | ((cps >= 0x2060) & (cps <= 0x206F))
+            | (cps == 0xFEFF)
+            | (cps == 0x00AD)
+            | ((cps >= 0xE0000) & (cps <= 0xE007F))
+        )
+    )
+    return ByteAnomalyResult(round(ent, 4), round(invis / float(cps.size), 6), invis)
+
+def simhash_64(vec: np.ndarray, seed: int = 0x51A7F00D) -> int:
+    v = np.ascontiguousarray(vec, dtype=np.float64).ravel()
+    if v.size == 0:
+        return 0
+    if _NATIVE_LIB is not None:
+        return int(
+            _NATIVE_LIB.cpp_simhash_64(
+                v.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+                v.size,
+                ctypes.c_uint64(seed & 0xFFFFFFFFFFFFFFFF),
+            )
+        )
+    mask64 = 0xFFFFFFFFFFFFFFFF
+    acc = [0.0] * 64
+    st = (seed ^ 0x9E3779B97F4A7C15) & mask64
+    for d in range(v.size):
+        val = float(v[d])
+        st = (st + 0x9E3779B97F4A7C15) & mask64
+        z = ((st ^ (st >> 30)) * 0xBF58476D1CE4E5B9) & mask64
+        z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & mask64
+        bits = (z ^ (z >> 31)) & mask64
+        for bit in range(64):
+            acc[bit] += val if ((bits >> bit) & 1) else -val
+    out = 0
+    for bit in range(64):
+        if acc[bit] >= 0.0:
+            out |= 1 << bit
+    return out
+
+def hamming_distance_64(h1: int, h2: int) -> int:
+    a = int(h1) & 0xFFFFFFFFFFFFFFFF
+    b = int(h2) & 0xFFFFFFFFFFFFFFFF
+    if _NATIVE_LIB is not None:
+        return int(_NATIVE_LIB.cpp_hamming_distance_64(ctypes.c_uint64(a), ctypes.c_uint64(b)))
+    return int((a ^ b).bit_count())

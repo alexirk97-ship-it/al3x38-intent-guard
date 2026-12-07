@@ -102,7 +102,7 @@ class JsonFileStateStore:
     def _write_atomic(self) -> None:
         with self._io_lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"version": "1.2.1", "sessions": self._sessions}
+            payload = {"version": "1.4.0", "sessions": self._sessions}
             data = json.dumps(payload, ensure_ascii=False, indent=2)
             fd, tmp_name = tempfile.mkstemp(
                 prefix=".ig_state_", dir=str(self.path.parent)
@@ -136,6 +136,7 @@ class JsonFileStateStore:
             self.flush_interval_sec <= 0.0
             or (now - self._last_flush) >= self.flush_interval_sec
         ):
+            self._last_flush = now
             await asyncio.to_thread(self._write_atomic)
 
     async def delete_session(self, session_id: str) -> None:
@@ -173,6 +174,7 @@ class SQLStateStore:
 
         def _conn() -> sqlite3.Connection:
             c = sqlite3.connect(target, timeout=30.0, check_same_thread=False)
+            c.execute("PRAGMA busy_timeout = 30000;")
             c.execute("PRAGMA journal_mode=WAL;")
             return c
 
@@ -218,14 +220,19 @@ class SQLStateStore:
             conn = self.connect_fn()
             try:
                 cur = conn.cursor()
-                cur.execute(
-                    f"DELETE FROM {self.table_name} WHERE session_id = {p}",
-                    (session_id,),
-                )
-                cur.execute(
-                    f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) VALUES ({p}, {p}, {p})",
-                    (session_id, raw_json, now),
-                )
+                if "mysql" in type(conn).__module__.lower():
+                    upsert_sql = (
+                        f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) "
+                        f"VALUES ({p}, {p}, {p}) ON DUPLICATE KEY UPDATE "
+                        "payload_json = VALUES(payload_json), updated_at = VALUES(updated_at)"
+                    )
+                else:
+                    upsert_sql = (
+                        f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) "
+                        f"VALUES ({p}, {p}, {p}) ON CONFLICT(session_id) DO UPDATE SET "
+                        "payload_json = excluded.payload_json, updated_at = excluded.updated_at"
+                    )
+                cur.execute(upsert_sql, (session_id, raw_json, now))
                 conn.commit()
             finally:
                 conn.close()

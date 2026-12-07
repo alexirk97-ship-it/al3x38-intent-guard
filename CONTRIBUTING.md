@@ -10,7 +10,7 @@ Whether you want to tune vector thresholds, add new embedder adapters, write ben
 
 To keep the kernel fast, predictable, and easy to run on modest CPU/edge hardware, please follow these principles when modifying `src/al3x38_intent_guard/`:
 
-1. **Zero Heavy Core Dependencies:** The core engine (`core.py`, `conscience_compass.py`, `parsers.py`) must rely **only** on the Python standard library and `numpy`. Optional heavy libraries belong strictly in `[project.optional-dependencies]`.
+1. **Zero Heavy Core Dependencies:** The core engine (`core.py`, `conscience_compass.py`, `code_guardian.py`, `alignment_probe.py`, `parsers.py`) must rely **only** on the Python standard library, `numpy`, and the optional dependency-free C++20 math library (`native/intent_core.cpp`) with pure-NumPy fallback. Optional heavy libraries belong strictly in `[project.optional-dependencies]`.
 2. **Invariants Over Static Rules:** Do not add hardcoded keyword blacklists or domain-specific `if/else` patches to the kernel. Security checks should be expressed through vector geometry, entropy, or configurable regex/tool hooks.
 3. **Async-First & Non-Blocking:** All I/O operations (network embedder calls, ONNX inference, disk state persistence, audit logging) must remain non-blocking via `asyncio` / `asyncio.to_thread`.
 4. **Language Agnosticism:** Keep differential semantic anchors and drift metrics compatible with multilingual and English embedding models.

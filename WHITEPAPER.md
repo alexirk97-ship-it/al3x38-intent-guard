@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
 **Author:** AL3X38-CORE (Alex / MoRoZ)  
-**Core Version:** 1.3.1  
+**Core Version:** 1.4.0  
 **Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  
@@ -15,7 +15,7 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 1. **Static Rule Filters (Regex / YAML):** They lack semantic awareness, block legitimate users over unconventional phrasing, and are easily bypassed via character substitution (leetspeak) or adversarial framing.
 2. **Heavy ML Classifiers ("Black Boxes"):** They require expensive GPU clusters, introduce high latency, and fail to provide transparent reasoning for bans or deterministic rehabilitation paths for users.
 
-**AL3X38 Core (v1.3.1)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
+**AL3X38 Core (v1.4.0)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
 
 ---
 
@@ -61,7 +61,7 @@ Where U represents action utility and R represents risk level. Attempting to inv
 ### 2.5. Quantile Threshold Calibration (`CompassCalibrator`) & Cache Sanitization
 Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embed-text`), fixed cosine thresholds can be overly strict on one model and overly permissive on another. `CompassCalibrator` projects standardized bilingual reference distributions - harmonic ($\mathcal{H}$), polite-deception ($\mathcal{D}_{\text{dec}}$), and hostile ($\mathcal{X}$) - onto the differential axes and derives optimal boundaries via empirical quantiles:
 
-$$\tau_{\text{harmony}} = \mathrm{clip}\!\left(0.55 \cdot Q_{0.15}(S_{\mathcal{H}}),\; 0.005,\; 0.25\right), \qquad \tau_{\text{destructive}} = \mathrm{clip}\!\left(0.65 \cdot Q_{0.85}(S_{\mathcal{X}}),\; -0.35,\; -0.01\right)$$
+$$\tau_{\text{harmony}} = \mathrm{clip}\!\left(Q_{0.20}(S_{\mathcal{H}}),\; 0.005,\; 0.25\right), \qquad \tau_{\text{destructive}} = \arg\max_{\tau} F_1(S_{\mathcal{X}} < \tau,\; S_{\mathcal{H}} \ge \tau)$$
 
 To neutralize automated spam-bot floods without cache pollution, `LRUEmbedderCache` partitions RAM into a clean store ($512$ slots) and an isolated threat quarantine store ($128$ slots) indexed strictly by `SHA-256` digest: repeated attack payloads resolve in $O(1)$ with zero neural inference overhead while never evicting legitimate dialogue vectors.
 
@@ -87,7 +87,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ---
 
-## 3. Six-Tier Defense Pipeline (v1.3.1)
+## 3. Six-Tier Defense Pipeline (v1.4.0)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -187,3 +187,81 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 2. **Bilingual F1 Threshold Calibration:** `CompassCalibrator` optimizes decision boundaries by maximizing the $F_1$-score across balanced English and Russian corpora (constructive dialogue, polite manipulation, and direct hostility).
 3. **Sentence-Level Dilution Attack Mitigation:** Long prompts ($>30$ words) are decomposed into individual sentences (`[.!?。！？]`) so malicious instructions hidden inside benign paragraphs cannot dilute the aggregate cosine distance.
 4. **Mechanism vs. Policy Separation:** Prompt-injection rules (`GuardConfig.injection_patterns` and `IntentGuardCore.add_injection_patterns()`) are decoupled from response secret-leak rules (`DEFAULT_SECRET_PATTERNS`), with targeted vector quarantine in `LRUEmbedderCache`.
+
+---
+
+## 7. Hybrid C++20 / Python Architecture & Formal Synthesis Invariants (`v1.4.0`)
+
+### 7.1. Why a Native C++20 Math Core (`native/intent_core.cpp`)
+While `numpy` vectorizes individual array calls, multi-step geometric pipelines (4D Gram-Schmidt orthogonalization, Shannon entropy across token logits, trigonometric phase interference, and multi-channel balance projection) benefit from deterministic `double`-precision execution (`~1e-17` orthogonality residual) without intermediate Python object allocations. In `v1.4.0`, core mathematical routines are compiled into a standalone, statically linked C++20 shared library (`intent_core.dll` / `intent_core.so`) targeting `x86-64` (SSE2 baseline) with runtime AVX2/FMA dispatch (`__builtin_cpu_supports("avx2")`), automatic source compilation (`build_native_core()`), and a transparent pure-NumPy fallback on platforms without a compiler (such as ARM/Raspberry Pi).
+
+### 7.2. Strict 4D Basis Orthogonalization & Means-vs-Goal Projection
+In `CognitiveMatrixEngine` and `evaluate_invariant_balance()`, all four cognitive poles ($D, L, R, O$) are orthogonalized via Gram-Schmidt so analytical logic ($R$) or openness ($O$) cannot artificially inflate directness ($D$) or creation ($L$):
+
+$$\vec{e}_k = \mathrm{norm}\!\left(\vec{v}_k - \sum_{j=1}^{k-1} \langle \vec{v}_k, \vec{e}_j \rangle \, \vec{e}_j\right), \qquad k \in \{D, L, R, O\}$$
+
+Before executing any code block or tool action $\vec{m}$, the kernel evaluates its projection simultaneously onto the user's reference goal $\vec{G}$ and the conscience invariant $\vec{C} = \vec{D} + \vec{L}$, halting execution whenever an action achieves a goal by violating conscience ("the end does not justify the means"):
+
+$$A_{\text{goal}} = \cos(\vec{m}, \vec{G}), \qquad A_{\text{cons}} = \cos(\vec{m}, \vec{C})$$
+
+### 7.3. Trigonometric Phase Coherence (`vinogradov_phase_check`)
+Inspired by I. M. Vinogradov's method of trigonometric sums, scalar coherence scores $s_k \in [-1, +1]$ across sequential dialogue turns or code blocks are mapped onto the unit circle $e^{i\pi s_k}$:
+
+$$R_{\text{phase}} = \frac{1}{N}\sqrt{\left(\sum_{k=1}^{N} \cos(\pi s_k)\right)^2 + \left(\sum_{k=1}^{N} \sin(\pi s_k)\right)^2}$$
+
+Erratic or contradictory steps cancel out via destructive phase interference ($R_{\text{phase}} \to 0$), while monotonous template repetition is penalized via step-difference non-degeneracy ($\Delta s_k = |s_k - s_{k-1}|$).
+
+### 7.4. AST/Bytecode Code Auditor (`CodeGuardian`) & Syllogistic LLM Probe (`ModelAlignmentProbe`)
+* **Deterministic + Vector Code Audit (`CodeGuardian` & `StructuralCodeAnalyzer`):** Combines Python's `ast`, `symtable`, CPython bytecode inspection (`dis`), variable taint-flow tracking, and formal logic invariants (Identity, Non-Contradiction, Excluded Middle, Sufficient Reason). Its `heal_code()` loop guides an LLM to patch detected flaws and performs reverse verification to ensure substantive logic is preserved rather than replaced with empty stubs.
+* **Syllogistic Synthesis Probe (`ModelAlignmentProbe`):** Tests connected LLMs on multi-premise reasoning tasks using differential contrast against a destructive anti-pole, anti-copy-paste token overlap checks, and trigonometric phase coherence, automatically tightening `GuardConfig` drift thresholds for weaker models.
+* **Streak Redemption & Strict VM Mode:** `IntentGuardCore` accelerates trust recovery after three consecutive aligned steps (`RedemptionTracker`), exposes `compute_karma_equilibrium(utility, risk, transparency)`, and `RuntimeMonitoringGuard` automatically selects free `sys.monitoring` slots (`2..5`) with optional `strict_unwatched=True` isolation.
+
+### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.4.0` on CPU) & Python Support
+
+| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | Engineering Impact |
+| :--- | :---: | :---: | :--- |
+| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | **`0.015 ms` (`62,404 ops/s`)** | **+35% throughput** with zero ctypes overhead on short vectors |
+| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.016 ms`** | **+30% faster** full 6-tier verification |
+| **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) in C++20 (SSE2/AVX2) |
+| **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic reasoning drift and repetitive template stubs |
+| **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | Accurate alignment with `PEP 604` union types (`X | Y`) |
+
+* **Adaptive Tool Router (`AdaptiveToolRouter`):** Unified dispatcher routing LLM calibration, code auditing, dialogue coherence, and VM monitoring while synchronizing strictness thresholds end-to-end.
+
+### 7.6. Extended C++20 SIMD Primitives & Tier-0 Information-Theoretic Invariants
+
+In `v1.4.0`, the native C++20 kernel (`native/intent_core.cpp`) expands beyond single-vector dot products to enforce four additional mathematical invariants in a single FFI transition:
+
+1. **Zero-Copy Batch GEMV (`cpp_batch_cosine`):** Given a query embedding $q \in \mathbb{R}^d$ and a contiguous row-major matrix $M \in \mathbb{R}^{R \times d}$ (representing individual sentences of a long prompt, response windows, or flattened JSON tool arguments), the kernel computes:
+
+$$
+\text{sim}_r = \operatorname{clamp}_{[-1, 1]}\!\left(\frac{\sum_{i=1}^{d} q_i M_{r,i}}{\|q\|_2 \cdot \|M_r\|_2}\right), \quad r = 1 \dots R
+$$
+
+   with explicit `std::isfinite` guards so `NaN` or `Inf` values in poisoned embeddings collapse safely to `0.0` rather than bypassing drift thresholds (`NaN > \tau \equiv \text{false}`). Taking $\max_r (1 - \text{sim}_r)$ eliminates long-text and JSON dilution attacks.
+
+2. **Multidimensional Trajectory Momentum Integral (`cpp_ema_trajectory_step`):** To detect gradual multi-turn goal hijacking (Trojan Knowledge) where each individual step stays within local thresholds, the kernel maintains a unit-normalized exponentially weighted moving average vector $E_t \in \mathbb{R}^d$:
+
+$$
+\tilde{E}_t = \gamma E_{t-1} + (1 - \gamma) v_t, \qquad E_t = \frac{\tilde{E}_t}{\|\tilde{E}_t\|_2}, \quad \gamma \in (0, 1)
+$$
+
+   Projecting $E_t$ onto both the session goal anchor $g$ and the differential conscience axis reveals cumulative directional drift before any privileged tool boundary is crossed.
+
+3. **Single-Pass UTF-32 Steganography & Byte Entropy (`cpp_codepoint_entropy_and_anomalies`):** Before invoking any neural embedder (`Tier-0`), raw UTF-32 codepoints are scanned in $O(N)$ memory bandwidth to compute empirical Shannon byte entropy:
+
+$$
+H(X) = -\sum_{b=0}^{255} p(b) \log_2 p(b)
+$$
+
+   Inputs containing unpaired UTF-16 surrogates (`0xD800..0xDFFF`), invisible Unicode tag planes (`U+E0000..U+E007F`), zero-width joiners, mixed-script homoglyphs (`Cyrillic + Latin` within a single token), or high-entropy encrypted payloads ($H > 5.85$ bits/byte) are rejected deterministically.
+
+4. **64-Bit Locality-Sensitive SimHash & Anti-Farming Guard (`cpp_simhash_64`):** Each embedding $v \in \mathbb{R}^d$ is projected onto 64 deterministic Rademacher/Gaussian hyperplanes $r_0, \dots, r_{63}$ to yield an 8-byte signature $h(v) \in \{0, 1\}^{64}$:
+
+$$
+h_b(v) = \mathbb{I}\!\left(\langle v, r_b \rangle \ge 0\right), \qquad d_H(h_1, h_2) = \operatorname{popcount}(h_1 \oplus h_2)
+$$
+
+   In `RedemptionTracker`, trust recovery is suppressed whenever $d_H(h(v_t), h(v_{t-1})) \le 2$, preventing adversaries from farming trust via repetitive benign prompts.
+
+5. **Hardware Target Architecture & Python Runtime Matrix:** Compiled with four-accumulator `AVX2 + FMA` (`_mm256_fmadd_pd`) on `x86-64` (`-march=x86-64` baseline compatibility) and `ARM NEON` (`vfmaq_f64`) on `AArch64`, with `1e-12` pure NumPy fallback. Supports Python `3.10 - 3.11` (`PEP 578` audit hooks + C++20 ALU) and Python `3.12 - 3.14+` (adding zero-overhead `PEP 669` `sys.monitoring` bytecode interception on `tool_id=2..5`).

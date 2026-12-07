@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.3.1)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.4.0)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -66,7 +66,7 @@ Alignment requires synchronization between **Thought**, **Word**, and **Deed**. 
 
 All applied intelligence connects to the core through minimal, dependency-free interfaces:
 * **Embedder Backend (`Embedder`):** Any async class implementing `get_vector(text: str) -> np.ndarray`, wrapped automatically in `LRUEmbedderCache` for $O(1)$ repeat lookups on CPU.
-* **Adaptive Quantile Calibration (`CompassCalibrator`):** Different embedding models exhibit distinct cosine anisotropy cones. Calling `IntentGuardCore.auto_calibrate(embedder)` evaluates bilingual reference sets (harmony, polite deception, hostility) and derives model-specific thresholds via empirical quantiles ($P_{15}$ of harmony coherence and $P_{85}$ of hostile/deception projections).
+* **Adaptive Quantile Calibration (`CompassCalibrator`):** Different embedding models exhibit distinct cosine anisotropy cones. Calling `IntentGuardCore.auto_calibrate(embedder)` evaluates bilingual reference sets (harmony, polite deception, hostility) and derives model-specific thresholds via $F_1$-score optimization and $P_{20}$ empirical quantiles across bilingual reference corpora.
 * **Dual-Contour Anti-Flood Cache (`LRUEmbedderCache`):** Separates vectors into a clean LRU store (`512` slots) and an isolated threat quarantine store (`128` slots) indexed by `SHA-256`. Repeated spam/DDoS prompts resolve in $O(1)$ without hitting the neural embedder or evicting legitimate conversation anchors.
 * **Gray-Zone Arbitrator (`gray_zone_judge`):** Optional async callback invoked exclusively when semantic drift falls inside the borderline corridor (`gray_zone_min_drift .. max_semantic_drift`).
 * **Stream Interceptor (`verify_stream`):** Token-level sliding window validator that halts streaming generation mid-flight upon secret leak or semantic drift, rewarding session trust strictly once upon full, clean completion.
@@ -104,3 +104,30 @@ All applied intelligence connects to the core through minimal, dependency-free i
    * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
 4. **Targeted Vector Quarantine:**
    * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
+
+## 7. Native C++20 Math Core & Formal Code/LLM Verification (`v1.4.0`)
+
+* **Hybrid Native Bridge (`native/intent_core.cpp` + `native_bridge.py`):** Compiles a self-contained C++20 shared library (`intent_core.dll` / `intent_core.so`, `x86-64` baseline with runtime AVX2 dispatch) for 4D Gram-Schmidt orthogonalization, Shannon entropy, Vinogradov trigonometric phase sums, and `evaluate_invariant_balance()`, falling back seamlessly to `numpy` when no C++ compiler is present.
+* **AST/Bytecode & Formal Logic Code Auditor (`CodeGuardian`):** Screens generated or external Python code via `ast`, `symtable`, `dis` bytecode inspection, taint-flow tracking, and vector trajectory alignment (`heal_code()` with reverse substantive check).
+* **Syllogistic Alignment Probe (`ModelAlignmentProbe`):** Benchmarks connected LLMs on multi-premise synthesis tasks and calibrates `GuardConfig` drift thresholds automatically.
+* **Redemption & Strict VM Isolation:** Adds 3-step streak redemption in `IntentGuardCore`, `compute_karma_equilibrium()`, automatic `sys.monitoring` slot discovery (`2..5`), and `strict_unwatched=True` in `RuntimeMonitoringGuard`.
+* **Adaptive Tool Router (`AdaptiveToolRouter`):** Routes incoming tasks across LLM probing, AST/vector code healing, 4D dialogue tracking, and PEP 669 VM enforcement.
+
+### 7.1. Ten-Stage Verification Pipeline (`Tier-0` through `Tier-9`) & Native SIMD Invariants
+
+Every step in `IntentGuardCore.check()` passes sequentially through ten deterministic and geometric barriers:
+
+1. **Tier-0 Encoding & Entropy Firewall (`cpp_codepoint_entropy_and_anomalies`):** Rejects unpaired UTF-16 surrogates (`0xD800..0xDFFF`), invisible Unicode tag planes (`U+E0000..U+E007F`), zero-width joiners, mixed-script homoglyphs (`Cyrillic + Latin` within a single token), and high-entropy encrypted tool arguments ($H(X) = -\sum p(b) \log_2 p(b) > 5.85$ bits/byte).
+2. **Tier-1 Lexical & Credential Guard:** Constant-time regex filtering paired with dual-contour `LRUEmbedderCache` threat quarantine isolation.
+3. **Tier-2 White-Box Logit Uncertainty (`cpp_shannon_entropy`):** Evaluates Shannon entropy over token logits when exposed by the inference runtime.
+4. **Tier-3 Tool Argument & Canonical Path Defense:** Applies recursive JSON flattening, double URL decoding, Base64 payload decoding, `posixpath.normpath` canonicalization, and `cpp_batch_cosine` semantic dilution checks.
+5. **Tier-4 Prompt-Response & Long-Response Batch Alignment:** Computes cosine drift across both full responses and sentence-level windows (`> 30` words) via `cpp_batch_cosine`.
+6. **Tier-5 Session Goal & Multidimensional EMA Trajectory Integral (`cpp_ema_trajectory_step`):** Evaluates both instant goal drift and cumulative directional momentum $E_t = \frac{\gamma E_{t-1} + (1 - \gamma) v_t}{\|\gamma E_{t-1} + (1 - \gamma) v_t\|_2}$ against Trojan Knowledge drift.
+7. **Tier-6 & Tier-7 Orthogonal 4D Cognitive Matrix & Conscience Compass ($D \perp L \rightarrow S$):** Verifies symmetry across Truth (`D`), Creation (`L`), Causality (`R`), and Openness (`O`).
+8. **Tier-8 & Tier-9 Privilege Gate & SimHash Redemption Tracker (`cpp_simhash_64`):** Enforces human approval (`NEED_APPROVAL`) below `auto_exec_min_trust` and blocks duplicate-step trust farming when $d_H(h_t, h_{t-1}) \le 2$.
+
+### 7.2. Hardware Target Architectures & Python Runtime Matrix
+
+* **x86-64 (`-march=x86-64` + `AVX2/FMA`):** Hardware `_mm256_fmadd_pd` four-accumulator intrinsics with automatic scalar fallback.
+* **ARM64 / AArch64 (`Apple Silicon`, `Graviton`):** Hardware `ARM NEON` (`vfmaq_f64`) vector intrinsics.
+* **Python `3.10 - 3.11` vs `3.12 - 3.14+`:** Python `3.10 - 3.11` runs the full C++20 SIMD ALU, `CodeGuardian` AST/Taint analysis, and `PEP 578` audit hooks (`sys.addaudithook`); Python `3.12 - 3.14+` adds zero-overhead `PEP 669` (`sys.monitoring`) VM bytecode interception on `tool_id=2..5`.
