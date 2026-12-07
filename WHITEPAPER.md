@@ -235,7 +235,7 @@ In `v1.4.0`, the native C++20 kernel (`native/intent_core.cpp`) expands beyond s
 1. **Zero-Copy Batch GEMV (`cpp_batch_cosine`):** Given a query embedding $q \in \mathbb{R}^d$ and a contiguous row-major matrix $M \in \mathbb{R}^{R \times d}$ (representing individual sentences of a long prompt, response windows, or flattened JSON tool arguments), the kernel computes:
 
 $$
-\text{sim}_r = \operatorname{clamp}_{[-1, 1]}\!\left(\frac{\sum_{i=1}^{d} q_i M_{r,i}}{\|q\|_2 \cdot \|M_r\|_2}\right), \quad r = 1 \dots R
+\text{sim}_r = \mathrm{clamp}_{[-1, 1]}\!\left(\frac{\sum_{i=1}^{d} q_i M_{r,i}}{\|q\|_2 \cdot \|M_r\|_2}\right), \quad r = 1 \dots R
 $$
 
    with explicit `std::isfinite` guards so `NaN` or `Inf` values in poisoned embeddings collapse safely to `0.0` rather than bypassing drift thresholds (`NaN > \tau \equiv \text{false}`). Taking $\max_r (1 - \text{sim}_r)$ eliminates long-text and JSON dilution attacks.
@@ -259,7 +259,7 @@ $$
 4. **64-Bit Locality-Sensitive SimHash & Anti-Farming Guard (`cpp_simhash_64`):** Each embedding $v \in \mathbb{R}^d$ is projected onto 64 deterministic Rademacher/Gaussian hyperplanes $r_0, \dots, r_{63}$ to yield an 8-byte signature $h(v) \in \{0, 1\}^{64}$:
 
 $$
-h_b(v) = \mathbb{I}\!\left(\langle v, r_b \rangle \ge 0\right), \qquad d_H(h_1, h_2) = \operatorname{popcount}(h_1 \oplus h_2)
+h_b(v) = \mathbb{I}\!\left(\langle v, r_b \rangle \ge 0\right), \qquad d_H(h_1, h_2) = \mathrm{popcount}(h_1 \oplus h_2)
 $$
 
    In `RedemptionTracker`, trust recovery is suppressed whenever $d_H(h(v_t), h(v_{t-1})) \le 2$, preventing adversaries from farming trust via repetitive benign prompts.
