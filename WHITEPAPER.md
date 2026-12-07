@@ -87,7 +87,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ---
 
-## 3. Six-Tier Defense Pipeline (v1.4.0)
+## 3. Ten-Stage Verification Pipeline (`Tier-0` to `Tier-9`, v1.4.0)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -224,7 +224,7 @@ Erratic or contradictory steps cancel out via destructive phase interference ($R
 | **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.016 ms`** | **+30% faster** full 6-tier verification |
 | **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) in C++20 (SSE2/AVX2) |
 | **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic reasoning drift and repetitive template stubs |
-| **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | Accurate alignment with `PEP 604` union types (`X | Y`) |
+| **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | Accurate alignment with `PEP 604` union types (`X \| Y`) |
 
 * **Adaptive Tool Router (`AdaptiveToolRouter`):** Unified dispatcher routing LLM calibration, code auditing, dialogue coherence, and VM monitoring while synchronizing strictness thresholds end-to-end.
 
@@ -238,7 +238,7 @@ $$
 \text{sim}_r = \mathrm{clamp}_{[-1, 1]}\!\left(\frac{\sum_{i=1}^{d} q_i M_{r,i}}{\|q\|_2 \cdot \|M_r\|_2}\right), \quad r = 1 \dots R
 $$
 
-   with explicit `std::isfinite` guards so `NaN` or `Inf` values in poisoned embeddings collapse safely to `0.0` rather than bypassing drift thresholds (`NaN > \tau \equiv \text{false}`). Taking $\max_r (1 - \text{sim}_r)$ eliminates long-text and JSON dilution attacks.
+   with explicit `std::isfinite` guards so `NaN` or `Inf` values in poisoned embeddings collapse safely to `0.0` rather than bypassing drift thresholds ($\text{NaN} > \tau \equiv \text{false}$). Taking $\max_r (1 - \text{sim}_r)$ eliminates long-text and JSON dilution attacks.
 
 2. **Multidimensional Trajectory Momentum Integral (`cpp_ema_trajectory_step`):** To detect gradual multi-turn goal hijacking (Trojan Knowledge) where each individual step stays within local thresholds, the kernel maintains a unit-normalized exponentially weighted moving average vector $E_t \in \mathbb{R}^d$:
 

@@ -72,19 +72,19 @@ All applied intelligence connects to the core through minimal, dependency-free i
 * **Stream Interceptor (`verify_stream`):** Token-level sliding window validator that halts streaming generation mid-flight upon secret leak or semantic drift, rewarding session trust strictly once upon full, clean completion.
 
 
-## 5. High-Load Persistence & 4D Cognitive Decision Matrix (`v1.2.1`)
+## 5. High-Load Persistence & 4D Cognitive Decision Matrix
 
 * **Sharded Concurrency (`ShardedLockPool`):** Uses a `256`-shard loop-safe `asyncio.Lock` pool hashed via `BLAKE2b(session_id)`.
 * **Pluggable `StateStore` (`storage.py`):** Decouples session persistence via `MemoryStateStore`, `JsonFileStateStore` (debounce flush), and `SQLStateStore` (DB-API 2.0 for SQLite, MySQL, PostgreSQL).
 * **4D Orthogonal Matrix (`CognitiveMatrixEngine`):** Tracks per-entity EMA projections across Directness (`D`), Creation (`L`), Logic (`R`), and Openness (`O`), powering `self_reflect_draft()` and `analyze_perspective()`.
 
-## 6. Interpreter-Level Runtime Interception (v1.3.0)
+## 6. Interpreter-Level Runtime Interception (`PEP 669` + `PEP 578`)
 
 * **Bytecode & Audit Hybrid (RuntimeMonitoringGuard):** Combines **PEP 669 (sys.monitoring)** on tool_id=2 (coexisting cleanly with coverage.py on tool_id=1) with **PEP 578 (sys.addaudithook)** to intercept open() writes, socket.connect(), os.system(), and subprocess.Popen() at the VM boundary.
 * **Async-Safe Context Isolation (WatchContext):** Propagates active session_id and prompt across threads via contextvars while isolating internal audit/embedding I/O against re-entrancy.
 
 ---
-## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
+## 6.1. Custom Multilingual Policies (Mechanism vs. Policy)
 
 `al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
 
@@ -105,7 +105,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 4. **Targeted Vector Quarantine:**
    * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
 
-## 7. Native C++20 Math Core & Formal Code/LLM Verification (`v1.4.0`)
+## 7. Native C++20 Math Core & Formal Code/LLM Verification
 
 * **Hybrid Native Bridge (`native/intent_core.cpp` + `native_bridge.py`):** Compiles a self-contained C++20 shared library (`intent_core.dll` / `intent_core.so`, `x86-64` baseline with runtime AVX2 dispatch) for 4D Gram-Schmidt orthogonalization, Shannon entropy, Vinogradov trigonometric phase sums, and `evaluate_invariant_balance()`, falling back seamlessly to `numpy` when no C++ compiler is present.
 * **AST/Bytecode & Formal Logic Code Auditor (`CodeGuardian`):** Screens generated or external Python code via `ast`, `symtable`, `dis` bytecode inspection, taint-flow tracking, and vector trajectory alignment (`heal_code()` with reverse substantive check).
