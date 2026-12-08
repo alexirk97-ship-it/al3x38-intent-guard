@@ -11,7 +11,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/alexirk97-ship-it/al3x38-intent-guard?style=flat&color=yellow)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/stargazers)
 [![Tests](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml)
 
-**`al3x38-intent-guard`** - это асинхронный поведенческий фаервол (Guardrail) и векторный компас когерентности для ИИ-агентов на Python. Библиотека проверяет не просто «запрещённые слова», а **глубинную согласованность** между исходным запросом человека, главной целью диалога, ответом нейросети и реальными системными действиями (`Function Calling`).
+**`al3x38-intent-guard`** - это **векторное АЛУ безопасности на C++20 SIMD** и **гипервизор виртуальной машины CPython (`PEP 669` + `PEP 578`)** для автономных ИИ-агентов. Построенное по принципам микроядра ОС (*Mechanism vs. Policy*), ядро в связке с Linux работает как детерминированный математический сопроцессор ИИ-ОС, заменяя тяжёлые GPU-классификаторы линейной алгеброй (`AVX2/FMA` и `ARM NEON`), ортогонализацией Грама-Шмидта и изоляцией системных вызовов на уровне байт-кода за **`< 0.1 мс`** на обычном CPU.
 
 ---
 
