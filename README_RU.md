@@ -86,6 +86,21 @@ pip install al3x38-intent-guard[offline]
 
 ## Быстрый старт
 
+### 0. Установка только голого микроядра (`numpy` + собственный драйвер)
+
+Базовая команда `pip install al3x38-intent-guard` устанавливает **только само микроядро и C++20 SIMD АЛУ** (единственная зависимость - `numpy`), чтобы вы могли свободно навешивать любые собственные модели эмбеддингов, хранилища или арбитры:
+
+```python
+import numpy as np
+from al3x38_intent_guard import IntentGuardCore, fast_cosine, fast_gram_schmidt
+
+class MyCustomEmbedder:
+    async def get_vector(self, text: str) -> np.ndarray:
+        return np.ones(384, dtype=np.float64) / np.sqrt(384.0)  # любой свой движок (ONNX, Torch, API)
+
+guard = IntentGuardCore(MyCustomEmbedder())
+```
+
 ### 1. Локальная Ollama, Векторный Компас и защита вызова функций
 ```python
 import asyncio

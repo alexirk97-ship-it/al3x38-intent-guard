@@ -86,6 +86,21 @@ pip install al3x38-intent-guard[offline]
 
 ## Quick Start
 
+### 0. Standalone Bare Microkernel (`numpy`-only + Custom Driver)
+
+Installing `pip install al3x38-intent-guard` installs **only the bare microkernel and C++20 SIMD ALU** (with `numpy` as its sole dependency), allowing you to attach any custom embedding model, vector store, or NLI judge:
+
+```python
+import numpy as np
+from al3x38_intent_guard import IntentGuardCore, fast_cosine, fast_gram_schmidt
+
+class MyCustomEmbedder:
+    async def get_vector(self, text: str) -> np.ndarray:
+        return np.ones(384, dtype=np.float64) / np.sqrt(384.0)  # plug in ONNX, Torch, API, etc.
+
+guard = IntentGuardCore(MyCustomEmbedder())
+```
+
 ### 1. Local Ollama, Vector Compass & Tool Verification
 ```python
 import asyncio

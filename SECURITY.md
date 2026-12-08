@@ -42,3 +42,9 @@ Instead, please report them privately using one of the following methods:
 * **Tool & Path Obfuscation (`Tier-3`):** Double URL-encoded traversal (`%252e%252e%252f`), Base64-encoded traversal payloads (`../../etc/passwd`), JSON argument dilution, and unprivileged tool boundary violations.
 * **Vector & Trajectory Manipulation (`Tier-4` to `Tier-9`):** `NaN`/`Inf` embedding poisoning (`std::isfinite` guards in C++20), multi-step Trojan Knowledge goal drift (384D EMA trajectory integral), long-response dilution (`> 30` words), and duplicate-step trust farming (`64-bit SimHash` Hamming distance `<= 2`).
 * **Static Code & VM Runtime Enforcement:** AST/bytecode taint-flow sinks (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic imports) and CPython `PEP 669` / `PEP 578` interception of `os.open`, `os.remove`, `shutil.move`, `ctypes.dlopen`, and subprocess calls.
+
+---
+
+## Authorship Integrity & Anti-Tampering (`AL3X38-WITNESS`)
+
+This kernel is part of the **[AL3X38-CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)** architecture and is protected under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (Articles 1252, 1255, 1259, 1270 of the Civil Code of the Russian Federation and international copyright law). Unauthorized removal of copyright notices, license circumvention, or commercial redistribution without written consent from `AL3X38-OWNER` is prohibited.

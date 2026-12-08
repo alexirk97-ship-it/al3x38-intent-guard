@@ -2,7 +2,7 @@
 
 Thank you for your interest in contributing, testing edge cases, or forking **`al3x38-intent-guard`**!
 
-Whether you want to tune vector thresholds, add new embedder adapters, write benchmarks, or port the core math to another language, contributions and forks are warmly welcome under the MIT License.
+Whether you want to tune vector thresholds, add new embedder adapters, write benchmarks, or port the core math to another language, contributions and forks are welcome under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (personal, research, and educational use with mandatory attribution to **[AL3X38-CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**; commercial use requires explicit written authorization from `AL3X38-OWNER`).
 
 ---
 
