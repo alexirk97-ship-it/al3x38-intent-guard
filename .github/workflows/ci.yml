@@ -19,8 +19,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[offline,code]" pytest pytest-asyncio
-      - name: Verify Linux C++20 Native Core & Warmup Embedder
+      - name: Build & Verify Linux C++20 Native Core & Warmup Embedder
         run: |
+          g++ -O3 -std=c++20 -shared -fPIC -march=x86-64 native/intent_core.cpp -o src/al3x38_intent_guard/intent_core.so
           python -c "import asyncio, al3x38_intent_guard as ig; assert ig.is_native_accelerated(), ig.get_native_load_error(); print('Native C++20:', ig.is_native_accelerated()); asyncio.run(ig.OfflineFastEmbedder().get_vector('warmup'))"
       - name: Run Linter & Test Suite
         run: |
