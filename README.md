@@ -395,9 +395,9 @@ Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency
 
 | Execution Path | p50 Latency | p95 Latency | Throughput | Notes |
 | :--- | :---: | :---: | :---: | :--- |
-| **Warm Path (LRU Clean Cache Hit)** | `0.049 ms` | `0.100 ms` | `~17,028 ops/s` | SHA-256 $O(1)$ cache hit + full 10-stage verification |
-| **Tier-1 / Threat Quarantine Block** | `0.049 ms` | `0.052 ms` | `~19,324 ops/s` | Instant regex / isolated threat-cache rejection $O(1)$ |
-| **Cold Path (Core Math Overhead)** | `0.103 ms` | `0.116 ms` | `~2,473 ops/s` | Pure guardrail overhead excluding external model inference |
+| **Warm Path (LRU Clean Cache Hit)** | `0.090 ms` | `0.093 ms` | `~13,800 ops/s` | SHA-256 $O(1)$ cache hit + full 10-stage verification |
+| **Tier-1 / Threat Quarantine Block** | `0.044 ms` | `0.046 ms` | `~21,646 ops/s` | Instant regex / isolated threat-cache rejection $O(1)$ |
+| **Cold Path (Core Math Overhead)** | `0.093 ms` | `0.105 ms` | `~2,491 ops/s` | Pure guardrail overhead excluding external model inference |
 
 Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 
