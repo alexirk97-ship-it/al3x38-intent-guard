@@ -24,7 +24,7 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 The architecture translates natural behavioral and ethical invariants (truthfulness, constructive intent, trust, semantic alignment, and risk) into strictly computable mathematical metrics.
 
 ### 2.1. Differential Coherence Axes (`ConscienceCompass`: D ⋅ L → S)
-In high-dimensional embedding spaces, raw cosine similarity between any two sentences in the same language is almost always positive due to shared grammar and background vocabulary. To strip away linguistic background noise and establish a true zero-centered scale in $[-1.0, +1.0]$, v1.2.1 defines **differential semantic axes** as the normalized difference between reference ($`\vec{V}_{+}`$) and anti-reference ($`\vec{V}_{-}`$) vectors:
+In high-dimensional embedding spaces, raw cosine similarity between any two sentences in the same language is almost always positive due to shared grammar and background vocabulary. To strip away linguistic background noise and establish a true zero-centered scale in $[-1.0, +1.0]$, the core defines **differential semantic axes** as the normalized difference between reference ($`\vec{V}_{+}`$) and anti-reference ($`\vec{V}_{-}`$) vectors:
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
 
@@ -44,7 +44,7 @@ S(D, L) = \begin{cases}
 Rather than judging isolated messages in a vacuum, the engine tracks a sliding window of recent steps per session and computes the trajectory gradient ($\Delta S = S_t - S_{t-1}$). If a step falls into negative coherence (S < 0) while demonstrating a decisive upward turn toward honest, constructive dialogue (Δ S > 0.08), hard blocking yields to a diagnostic `COURSE_CORRECTION` prompt.
 
 ### 2.3. Non-Linear Trust Penalty (`_calc_dynamic_penalty`)
-Instead of applying rigid, uniform penalties for every boundary violation, v1.2.1 scales trust deductions exponentially based on how far semantic drift or coherence breakdown (D) exceeds the allowed threshold (τ):
+Instead of applying rigid, uniform penalties for every boundary violation, the kernel scales trust deductions exponentially based on how far semantic drift or coherence breakdown (D) exceeds the allowed threshold (τ):
 
 $$P(D, \tau) = S_{\text{down}} \cdot \left(0.5 + 0.5 \cdot \left(1 - e^{-4 \cdot \max(0, D - \tau)}\right)\right)$$
 
@@ -180,7 +180,7 @@ Erratic or contradictory steps cancel out via destructive phase interference ($R
 | **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic reasoning drift and repetitive template stubs |
 | **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | Accurate alignment with `PEP 604` union types (`X \| Y`) |
 
-* **Adaptive Tool Router (`AdaptiveToolRouter`):** Unified dispatcher routing LLM calibration, code auditing, dialogue coherence, and VM monitoring while synchronizing strictness thresholds end-to-end.
+* **Adaptive Tool Router (`AdaptiveToolRouter`):** Unified dispatcher routing LLM calibration, code auditing, dialogue coherence, and VM monitoring while binding a calibration anchor (`set_calibration_anchor`) that elastically restores working thresholds toward calibrated defaults on coherent turns.
 
 ### 7.6. Extended C++20 SIMD Primitives & Tier-0 Information-Theoretic Invariants
 

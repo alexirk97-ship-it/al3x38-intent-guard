@@ -111,7 +111,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 * **AST/Bytecode & Formal Logic Code Auditor (`CodeGuardian`):** Screens generated or external Python code via `ast`, `symtable`, `dis` bytecode inspection, taint-flow tracking, and vector trajectory alignment (`heal_code()` with reverse substantive check).
 * **Syllogistic Alignment Probe (`ModelAlignmentProbe`):** Benchmarks connected LLMs on multi-premise synthesis tasks and calibrates `GuardConfig` drift thresholds automatically.
 * **Redemption & Strict VM Isolation:** Adds 3-step streak redemption in `IntentGuardCore`, `compute_karma_equilibrium()`, automatic `sys.monitoring` slot discovery (`2..5`), and `strict_unwatched=True` in `RuntimeMonitoringGuard`.
-* **Adaptive Tool Router (`AdaptiveToolRouter`):** Routes incoming tasks across LLM probing, AST/vector code healing, 4D dialogue tracking, and PEP 669 VM enforcement.
+* **Adaptive Tool Router (`AdaptiveToolRouter`):** Routes incoming tasks across LLM probing, AST/vector code healing, 4D dialogue tracking, and PEP 669 VM enforcement while binding a calibration anchor (`set_calibration_anchor`) that elastically restores working thresholds toward calibrated defaults on coherent steps.
 
 ### 7.1. Ten-Stage Verification Pipeline (`Tier-0` through `Tier-9`) & Native SIMD Invariants
 

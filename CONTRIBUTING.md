@@ -30,13 +30,14 @@ To keep the kernel fast, predictable, and easy to run on modest CPU/edge hardwar
    python -m venv .venv
    # Windows: .venv\Scripts\activate
    # Linux/macOS: source .venv/bin/activate
-   pip install -e ".[offline]"
+   pip install -e ".[offline,code]"
    pip install pytest pytest-asyncio
    ```
 
-3. Run tests (if available in `tests/`):
+3. Run the test suite and linter:
    ```bash
-   pytest
+   ruff check src tests
+   pytest -q
    ```
 
 ---
