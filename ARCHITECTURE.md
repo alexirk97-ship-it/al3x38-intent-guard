@@ -84,7 +84,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 * **Async-Safe Context Isolation (WatchContext):** Propagates active session_id and prompt across threads via contextvars while isolating internal audit/embedding I/O against re-entrancy.
 
 ---
-## 6.1. Custom Multilingual Policies (Mechanism vs. Policy)
+### 6.1. Custom Multilingual Policies (Mechanism vs. Policy)
 
 `al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
 
