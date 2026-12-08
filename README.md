@@ -424,4 +424,7 @@ Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 
 ## License
 
-MIT License. Concept & architecture by **al3x38**.
+Distributed under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (see [`LICENSE`](LICENSE)).
+
+* **Personal, Research & Educational Use:** Free to use, copy, and modify with preserved attribution to **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
+* **Commercial Use & Product Integration:** Strictly prohibited without explicit written permission from the author (**AL3X38-OWNER**).

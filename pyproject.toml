@@ -9,7 +9,7 @@ description = "C++20 SIMD Vector Security ALU, CPython VM Guard (PEP 669/578), a
 keywords = ["ai-safety", "llm-guardrails", "mcp-security", "vector-alu", "ai-os", "simd", "cpp20", "pep669", "agent-security", "zero-dependency"]
 readme = "README.md"
 requires-python = ">=3.10"
-license = "MIT"
+license = {file = "LICENSE"}
 authors = [{name = "al3x38"}]
 dependencies = ["numpy>=1.24.0"]
 
