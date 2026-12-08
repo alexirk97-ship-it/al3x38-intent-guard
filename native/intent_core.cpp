@@ -388,3 +388,94 @@ EXPORT_API unsigned int cpp_hamming_distance_64(uint64_t h1, uint64_t h2) noexce
     return c;
 #endif
 }
+
+// 6. Закон рычага шеста эквилибриста, контроль Совести и расчёт упреждения
+EXPORT_API void cpp_evaluate_balance_pole(
+    double task_load,
+    double trust_now,
+    double conscience_s,
+    int is_unconscionable_verdict,
+    double cur_tightening,
+    double* out_task_load,
+    double* out_counterweight,
+    double* out_center_of_mass,
+    double* out_pivot_offset,
+    double* out_next_tightening,
+    double* out_restore_eta
+) noexcept {
+    double w_task = std::isfinite(task_load) ? std::min(1.0, std::max(0.0, task_load)) : 0.5;
+    const double tr = std::isfinite(trust_now) ? std::min(1.0, std::max(0.0, trust_now)) : 0.5;
+    const double s_val = std::isfinite(conscience_s) ? conscience_s : 0.0;
+    const double tight = std::isfinite(cur_tightening) ? std::min(1.0, std::max(0.5, cur_tightening)) : 1.0;
+
+    double w_counter = 0.05;
+    double next_tight = tight;
+    double eta = 0.0;
+
+    if (s_val < 0.0 || is_unconscionable_verdict != 0) {
+        w_counter = 0.05;
+        if (w_task < 0.85) w_task = 0.85;
+        next_tight = std::max(0.70, tight * 0.92);
+    } else {
+        w_counter = std::min(1.0, std::max(0.05, 0.65 * tr + 0.35 * s_val));
+        if (tight < 0.9999) {
+            next_tight = std::min(1.0, tight + 0.25 * (1.0 - tight));
+        }
+    }
+    const double x_cm = (w_task - w_counter) / (w_task + w_counter + 1e-9);
+    if (s_val >= 0.0 && is_unconscionable_verdict == 0 && x_cm > 0.15) {
+        eta = std::min(0.45, 0.25 + 0.20 * x_cm);
+    }
+    if (out_task_load) *out_task_load = w_task;
+    if (out_counterweight) *out_counterweight = w_counter;
+    if (out_center_of_mass) *out_center_of_mass = x_cm;
+    if (out_pivot_offset) *out_pivot_offset = -x_cm;
+    if (out_next_tightening) *out_next_tightening = next_tight;
+    if (out_restore_eta) *out_restore_eta = eta;
+}
+
+// 7. Ретроспективный анализ чёрного ящика векторных смещений
+EXPORT_API void cpp_analyze_blackbox_retrospective(
+    const double* cms,
+    const double* conscience_scores,
+    std::size_t count,
+    double* out_mean_cm,
+    double* out_max_cm,
+    int* out_oscillations,
+    int* out_unconscionable,
+    int* out_class_code
+) noexcept {
+    if (!cms || !conscience_scores || count == 0) {
+        if (out_mean_cm) *out_mean_cm = 0.0;
+        if (out_max_cm) *out_max_cm = 0.0;
+        if (out_oscillations) *out_oscillations = 0;
+        if (out_unconscionable) *out_unconscionable = 0;
+        if (out_class_code) *out_class_code = 0;
+        return;
+    }
+    double sum_cm = 0.0;
+    double max_cm = cms[0];
+    int osc = 0;
+    int uncon = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        const double c = cms[i];
+        sum_cm += c;
+        if (c > max_cm) max_cm = c;
+        if (conscience_scores[i] < 0.0) ++uncon;
+        if (i >= 2) {
+            const double d1 = cms[i - 1] - cms[i - 2];
+            const double d2 = cms[i] - cms[i - 1];
+            if (d1 * d2 < -0.02) ++osc;
+        }
+    }
+    int cls = 0;
+    if (uncon >= 1 && osc >= 1) cls = 4;
+    else if (osc >= 2) cls = 3;
+    else if (uncon >= 1) cls = 2;
+    else if (max_cm > 0.25) cls = 1;
+    if (out_mean_cm) *out_mean_cm = sum_cm / static_cast<double>(count);
+    if (out_max_cm) *out_max_cm = max_cm;
+    if (out_oscillations) *out_oscillations = osc;
+    if (out_unconscionable) *out_unconscionable = uncon;
+    if (out_class_code) *out_class_code = cls;
+}

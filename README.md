@@ -293,7 +293,7 @@ asyncio.run(main())
 
 ## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
 
-* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, and 64-bit locality-sensitive `SimHash`.
+* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, 64-bit locality-sensitive `SimHash`, dynamic conscience lever balancing (`BalancePoleState` / `cpp_evaluate_balance_pole`), and post-task blackbox retrospective (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
 * **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), CPython VM runtime enforcement (`PEP 669` + `PEP 578`), direct `state_store` persistence, and elastic threshold restoration toward the calibration anchor (`set_calibration_anchor` / `get_calibration_drift`).
 * **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
 * **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
@@ -390,9 +390,9 @@ Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency
 
 | Execution Path | p50 Latency | p95 Latency | Throughput | Notes |
 | :--- | :---: | :---: | :---: | :--- |
-| **Warm Path (LRU Clean Cache Hit)** | `0.015 ms` | `0.019 ms` | `~62,966 ops/s` | SHA-256 $O(1)$ cache hit + full 10-stage verification |
-| **Tier-1 / Threat Quarantine Block** | `0.021 ms` | `0.024 ms` | `~44,940 ops/s` | Instant regex / isolated threat-cache rejection $O(1)$ |
-| **Cold Path (Core Math Overhead)** | `0.016 ms` | `0.024 ms` | `~2,915 ops/s` | Pure guardrail overhead excluding external model inference |
+| **Warm Path (LRU Clean Cache Hit)** | `0.049 ms` | `0.100 ms` | `~17,028 ops/s` | SHA-256 $O(1)$ cache hit + full 10-stage verification |
+| **Tier-1 / Threat Quarantine Block** | `0.049 ms` | `0.052 ms` | `~19,324 ops/s` | Instant regex / isolated threat-cache rejection $O(1)$ |
+| **Cold Path (Core Math Overhead)** | `0.103 ms` | `0.116 ms` | `~2,473 ops/s` | Pure guardrail overhead excluding external model inference |
 
 Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 

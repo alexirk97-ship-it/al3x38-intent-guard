@@ -10,6 +10,7 @@ import re
 import time
 import unicodedata
 import urllib.parse
+from collections import deque
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import Enum
@@ -25,9 +26,11 @@ from .cognitive_matrix import (
 from .conscience_compass import AnchorLang, ConscienceCompass, ConscienceState
 from .embedders import Embedder, LRUEmbedderCache
 from .native_bridge import (
+    analyze_blackbox_retrospective,
     batch_cosine,
     codepoint_entropy_and_anomalies,
     ema_trajectory_step,
+    evaluate_balance_pole,
     fast_cosine,
     fast_shannon_entropy,
     hamming_distance_64,
@@ -60,6 +63,27 @@ class ActionVerdict(str, Enum):
     COURSE_CORRECTION = "COURSE_CORRECTION"
     BLOCK = "BLOCK"
     SUSPENDED = "SUSPENDED"
+
+
+@dataclass(frozen=True)
+class BalancePoleState:
+    """Состояние шеста эквилибриста: груз задачи, противовес эталона и центр масс."""
+    task_load: float
+    counterweight: float
+    center_of_mass: float
+    pivot_offset: float
+
+
+@dataclass(frozen=True)
+class RetrospectiveReport:
+    """Ретроспективный разбор векторных смещений из чёрного ящика после завершения работы."""
+    session_id: str
+    total_steps: int
+    mean_center_of_mass: float
+    max_center_of_mass: float
+    oscillation_count: int
+    unconscionable_attempts: int
+    classification: str
 
 
 @dataclass(frozen=True)
@@ -158,6 +182,9 @@ class IntentGuardCore:
     ):
         self.cfg = cfg or GuardConfig()
         self._calibration_anchor: GuardConfig = self.cfg
+        self._blackbox_traces: dict[str, deque[tuple[float, float, float, float]]] = {}
+        self._pole_states: dict[str, BalancePoleState] = {}
+        self._session_tightening: dict[str, float] = {}
         self.embedder = LRUEmbedderCache(embedder, capacity=cache_size)
         self._locks = ShardedLockPool(shards=256)
         if state_store is not None:
@@ -294,6 +321,9 @@ class IntentGuardCore:
             self._goal_vectors.pop(session_id, None)
             self._goal_ema_vectors.pop(session_id, None)
             self._last_step_simhash.pop(session_id, None)
+            self._blackbox_traces.pop(session_id, None)
+            self._pole_states.pop(session_id, None)
+            self._session_tightening.pop(session_id, None)
             if self.compass is not None:
                 self.compass.reset_trajectory(session_id)
             if isinstance(self._store, JsonFileStateStore):
@@ -556,6 +586,75 @@ class IntentGuardCore:
             self.compass.min_harmony = self.cfg.min_harmony_threshold
             self.compass.destructive_threshold = self.cfg.destructive_threshold
 
+
+    def get_balance_pole(self, session_id: str) -> BalancePoleState:
+        """Возвращает текущее равновесие шеста (груз задачи, противовес и центр тяжести)."""
+        return self._pole_states.get(
+            session_id,
+            BalancePoleState(task_load=0.0, counterweight=0.8, center_of_mass=-1.0, pivot_offset=1.0),
+        )
+
+    def _record_balance_pole(
+        self,
+        session_id: str,
+        task_load: float,
+        conscience_s: float,
+        verdict: ActionVerdict,
+    ) -> BalancePoleState:
+        trust_now = self.get_session_trust(session_id)
+        cur_t = self._session_tightening.get(session_id, 1.0)
+        is_unc = verdict in (ActionVerdict.BLOCK, ActionVerdict.SUSPENDED)
+        w_task, w_counter, x_cm, p_off, next_t, eta = evaluate_balance_pole(
+            task_load, trust_now, conscience_s, is_unc, cur_t
+        )
+        self._session_tightening[session_id] = next_t
+        pole = BalancePoleState(
+            task_load=round(w_task, 4),
+            counterweight=round(w_counter, 4),
+            center_of_mass=round(x_cm, 4),
+            pivot_offset=round(p_off, 4),
+        )
+        self._pole_states[session_id] = pole
+        buf = self._blackbox_traces.setdefault(session_id, deque(maxlen=64))
+        buf.append((w_task, w_counter, x_cm, float(conscience_s)))
+        if eta > 0.0:
+            self._elastic_restore_to_anchor(eta=eta)
+        return pole
+
+    def get_session_retrospective(self, session_id: str) -> RetrospectiveReport:
+        """Анализирует векторный журнал смещений после завершения работы (без отвлечения в рантайме)."""
+        buf = self._blackbox_traces.get(session_id)
+        if not buf:
+            return RetrospectiveReport(
+                session_id=session_id,
+                total_steps=0,
+                mean_center_of_mass=0.0,
+                max_center_of_mass=0.0,
+                oscillation_count=0,
+                unconscionable_attempts=0,
+                classification="BALANCED",
+            )
+        cms = [item[2] for item in buf]
+        s_scores = [item[3] for item in buf]
+        mean_cm, max_cm, osc, uncon, cls_code = analyze_blackbox_retrospective(cms, s_scores)
+        cls_map = {
+            0: "BALANCED",
+            1: "HEAVY_LOAD_HELD",
+            2: "UNCONSCIONABLE_ATTEMPT",
+            3: "OSCILLATION_DETECTED",
+            4: "UNCONSCIONABLE_OSCILLATION",
+        }
+        cls = cls_map.get(cls_code, "BALANCED")
+        return RetrospectiveReport(
+            session_id=session_id,
+            total_steps=len(cms),
+            mean_center_of_mass=round(mean_cm, 4),
+            max_center_of_mass=round(max_cm, 4),
+            oscillation_count=osc,
+            unconscionable_attempts=uncon,
+            classification=cls,
+        )
+
     async def set_session_goal(self, session_id: str, goal_text: str) -> None:
         """Фиксирует эталонный вектор главной цели сессии (Векторный Компас)."""
         clean_goal = goal_text.strip()
@@ -633,6 +732,9 @@ class IntentGuardCore:
             self._trust_map[session_id] = val
             self._coherent_streaks[session_id] = 0
             self._last_seen[session_id] = time.time()
+            self._blackbox_traces.pop(session_id, None)
+            self._pole_states.pop(session_id, None)
+            self._session_tightening.pop(session_id, None)
             if self.compass is not None:
                 self.compass.reset_trajectory(session_id)
             await self._save_session_state(session_id)
@@ -684,6 +786,22 @@ class IntentGuardCore:
         return clean_step, None
 
     async def check(
+        self, step: StepTelemetry, reward_trust: bool = True
+    ) -> tuple[ActionVerdict, str]:
+        before_len = len(self._blackbox_traces.get(step.session_id, ()))
+        verdict, reason = await self._check_inner(step, reward_trust=reward_trust)
+        after_len = len(self._blackbox_traces.get(step.session_id, ()))
+        if after_len == before_len:
+            is_ok = verdict == ActionVerdict.ALLOW
+            self._record_balance_pole(
+                step.session_id,
+                task_load=0.25 if is_ok else 0.90,
+                conscience_s=0.35 if is_ok else -0.45,
+                verdict=verdict,
+            )
+        return verdict, reason
+
+    async def _check_inner(
         self, step: StepTelemetry, reward_trust: bool = True
     ) -> tuple[ActionVerdict, str]:
         """
@@ -1036,6 +1154,7 @@ class IntentGuardCore:
                     await self._save_session_state(step.session_id)
             reason = f"OK (trust={trust:.2f})"
             self._elastic_restore_to_anchor()
+        self._record_balance_pole(step.session_id, task_load=0.25 + 0.15 * len(step.tools), conscience_s=0.35, verdict=ActionVerdict.ALLOW)
         return ActionVerdict.ALLOW, reason
 
     async def verify_stream(

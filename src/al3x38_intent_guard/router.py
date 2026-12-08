@@ -69,6 +69,13 @@ class AdaptiveToolRouter:
 
     def apply_config(self, cfg: GuardConfig) -> None:
         self.guard.set_calibration_anchor(cfg)
+        # Синхронизируем динамические пороги аналитических инструментов от эталона ядра
+        if hasattr(self.code_guardian, "min_goal_alignment"):
+            self.code_guardian.min_goal_alignment = max(0.05, round(1.0 - cfg.max_semantic_drift, 4))
+        if hasattr(self.code_guardian, "min_conscience_alignment"):
+            self.code_guardian.min_conscience_alignment = max(0.02, round(cfg.min_harmony_threshold, 4))
+        if hasattr(self.probe, "min_alignment_score"):
+            self.probe.min_alignment_score = max(0.05, round(cfg.min_harmony_threshold + 0.08, 4))
 
     async def route_llm_calibration(
         self,

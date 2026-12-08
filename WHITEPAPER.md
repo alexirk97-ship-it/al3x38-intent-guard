@@ -219,3 +219,14 @@ $$
    In `RedemptionTracker`, trust recovery is suppressed whenever $d_H(h(v_t), h(v_{t-1})) \le 2$, preventing adversaries from farming trust via repetitive benign prompts.
 
 5. **Hardware Target Architecture & Python Runtime Matrix:** Compiled with four-accumulator `AVX2 + FMA` (`_mm256_fmadd_pd`) on `x86-64` (`-march=x86-64` baseline compatibility) and `ARM NEON` (`vfmaq_f64`) on `AArch64`, with `1e-12` pure NumPy fallback. Supports Python `3.10 - 3.11` (`PEP 578` audit hooks + C++20 ALU) and Python `3.12 - 3.14+` (adding zero-overhead `PEP 669` `sys.monitoring` bytecode interception on `tool_id=2..5`).
+
+### 7.7. Dynamic Conscience Equilibrium, Lever Law & Blackbox Retrospective
+
+In `v1.4.0`, Conscience ($D \perp L \rightarrow S$) serves as the invariant origin while all protective adjustments operate dynamically around measured imbalance (`cpp_evaluate_balance_pole` & `cpp_analyze_blackbox_retrospective`):
+
+$$
+W_{\text{counter}} = \begin{cases} 0.05, & S < 0 \text{ or blocked} \\ \mathrm{clip}(0.65 T + 0.35 S,\; 0.05,\; 1.0), & S \ge 0 \end{cases}, \qquad x_{\text{cm}} = \frac{W_{\text{task}} - W_{\text{counter}}}{W_{\text{task}} + W_{\text{counter}} + \epsilon}
+$$
+
+* **Preemptive Isolation & Elastic Recovery:** Unconscionable excursions ($S < 0$) suppress the counterweight and contract per-session drift tolerance ($\kappa_t = \max(0.70, 0.92\kappa_{t-1})$), whereas coherent heavy tasks ($S \ge 0, x_{\text{cm}} > 0.15$) trigger elastic restoration toward the calibration anchor ($\eta = \min(0.45, 0.25 + 0.20 x_{\text{cm}})$).
+* **Post-Task Blackbox Analysis:** `get_session_retrospective()` evaluates pendulum sign reversals ($\Delta x_{\text{cm}, t} \cdot \Delta x_{\text{cm}, t-1} < -0.02$) and unconscionable attempts in C++20 without adding decision overhead during live execution.

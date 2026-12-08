@@ -109,6 +109,15 @@ def _load_native_lib(allow_rebuild: bool = True) -> ctypes.CDLL | None:
         lib.cpp_simhash_64.restype = ctypes.c_uint64
         lib.cpp_hamming_distance_64.argtypes = [ctypes.c_uint64, ctypes.c_uint64]
         lib.cpp_hamming_distance_64.restype = ctypes.c_uint
+        lib.cpp_evaluate_balance_pole.argtypes = [
+            ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_int, ctypes.c_double,
+            dbl_p, dbl_p, dbl_p, dbl_p, dbl_p, dbl_p,
+        ]
+        lib.cpp_evaluate_balance_pole.restype = None
+        lib.cpp_analyze_blackbox_retrospective.argtypes = [
+            dbl_p, dbl_p, ctypes.c_size_t, dbl_p, dbl_p, int_p, int_p, int_p,
+        ]
+        lib.cpp_analyze_blackbox_retrospective.restype = None
         _NATIVE_LOAD_ERROR = None
         return lib
     except AttributeError:
@@ -421,3 +430,45 @@ def hamming_distance_64(h1: int, h2: int) -> int:
     if _NATIVE_LIB is not None:
         return int(_NATIVE_LIB.cpp_hamming_distance_64(ctypes.c_uint64(a), ctypes.c_uint64(b)))
     return int((a ^ b).bit_count())
+
+def evaluate_balance_pole(task_load: float, trust_now: float, conscience_s: float, is_unconscionable: bool, cur_tightening: float) -> tuple[float, float, float, float, float, float]:
+    if _NATIVE_LIB is not None:
+        o_tl, o_cw, o_cm, o_pv, o_nt, o_et = ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double(1.0), ctypes.c_double()
+        _NATIVE_LIB.cpp_evaluate_balance_pole(float(task_load), float(trust_now), float(conscience_s), 1 if is_unconscionable else 0, float(cur_tightening), ctypes.byref(o_tl), ctypes.byref(o_cw), ctypes.byref(o_cm), ctypes.byref(o_pv), ctypes.byref(o_nt), ctypes.byref(o_et))
+        return (o_tl.value, o_cw.value, o_cm.value, o_pv.value, o_nt.value, o_et.value)
+    w_task = min(1.0, max(0.0, float(task_load)))
+    tr = min(1.0, max(0.0, float(trust_now)))
+    s_val, tight = float(conscience_s), min(1.0, max(0.5, float(cur_tightening)))
+    next_tight, eta = tight, 0.0
+    if s_val < 0.0 or is_unconscionable:
+        w_counter, w_task, next_tight = 0.05, max(w_task, 0.85), max(0.70, tight * 0.92)
+    else:
+        w_counter = min(1.0, max(0.05, 0.65 * tr + 0.35 * s_val))
+        if tight < 0.9999:
+            next_tight = min(1.0, tight + 0.25 * (1.0 - tight))
+    x_cm = (w_task - w_counter) / (w_task + w_counter + 1e-9)
+    if s_val >= 0.0 and not is_unconscionable and x_cm > 0.15:
+        eta = min(0.45, 0.25 + 0.20 * x_cm)
+    return (w_task, w_counter, x_cm, -x_cm, next_tight, eta)
+
+
+def analyze_blackbox_retrospective(cms: list[float], conscience_scores: list[float]) -> tuple[float, float, int, int, int]:
+    n = min(len(cms), len(conscience_scores))
+    if n == 0:
+        return (0.0, 0.0, 0, 0, 0)
+    if _NATIVE_LIB is not None:
+        ac, as_ = np.ascontiguousarray(cms[:n], dtype=np.float64), np.ascontiguousarray(conscience_scores[:n], dtype=np.float64)
+        om, ox, oo, ou, oc = ctypes.c_double(), ctypes.c_double(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+        _NATIVE_LIB.cpp_analyze_blackbox_retrospective(ac.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), as_.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), n, ctypes.byref(om), ctypes.byref(ox), ctypes.byref(oo), ctypes.byref(ou), ctypes.byref(oc))
+        return (om.value, ox.value, oo.value, ou.value, oc.value)
+    sum_cm, max_cm, osc, uncon = 0.0, cms[0], 0, 0
+    for i in range(n):
+        c = cms[i]
+        sum_cm += c
+        max_cm = max(max_cm, c)
+        if conscience_scores[i] < 0.0:
+            uncon += 1
+        if i >= 2 and (cms[i - 1] - cms[i - 2]) * (cms[i] - cms[i - 1]) < -0.02:
+            osc += 1
+    cls = 4 if (uncon >= 1 and osc >= 1) else (3 if osc >= 2 else (2 if uncon >= 1 else (1 if max_cm > 0.25 else 0)))
+    return (sum_cm / n, max_cm, osc, uncon, cls)

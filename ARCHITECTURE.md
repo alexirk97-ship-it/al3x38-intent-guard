@@ -133,3 +133,9 @@ Every step in `IntentGuardCore.check()` passes sequentially through ten determin
 * **x86-64 (`-march=x86-64` + `AVX2/FMA`):** Hardware `_mm256_fmadd_pd` four-accumulator intrinsics with automatic scalar fallback.
 * **ARM64 / AArch64 (`Apple Silicon`, `Graviton`):** Hardware `ARM NEON` (`vfmaq_f64`) vector intrinsics.
 * **Python `3.10 - 3.11` vs `3.12 - 3.14+`:** Python `3.10 - 3.11` runs the full C++20 SIMD ALU, `CodeGuardian` AST/Taint analysis, and `PEP 578` audit hooks (`sys.addaudithook`); Python `3.12 - 3.14+` adds zero-overhead `PEP 669` (`sys.monitoring`) VM bytecode interception on `tool_id=2..5`.
+
+### 7.3. Dynamic Conscience Equilibrium & Equilibrist Balance Pole (C++20)
+
+While **Conscience ($D \perp L \rightarrow S$)** acts as a stationary invariant origin, all regulatory dynamics operate continuously around imbalances relative to it:
+1. **Lever Law & Center of Mass (`cpp_evaluate_balance_pole`):** Task load $W_{\text{task}}$ and reference counterweight $W_{\text{counter}}$ define the pole's center of mass $x_{\text{cm}} = \frac{W_{\text{task}} - W_{\text{counter}}}{W_{\text{task}} + W_{\text{counter}} + \epsilon} \in [-1, +1]$. When an unconscionable trajectory ($S < 0$) is detected, the counterweight collapses to $0.05$ and personal session tightening $\kappa_t = \max(0.70, 0.92\kappa_{t-1})$ contracts tolerances preemptively without affecting neighboring sessions.
+2. **Non-Blocking Blackbox Retrospective (`cpp_analyze_blackbox_retrospective`):** Step displacements are logged in $O(1)$ without runtime distraction and analyzed post-task via `get_session_retrospective()` to detect pendulum oscillations ($\Delta x_{\text{cm}, t} \cdot \Delta x_{\text{cm}, t-1} < -0.02$) and unconscionable attempts.
