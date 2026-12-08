@@ -34,3 +34,7 @@ al3x38_intent_guard = ["*.dll", "*.so", "*.cpp", "py.typed"]
 [tool.ruff]
 line-length = 120
 target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
