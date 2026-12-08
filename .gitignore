@@ -13,6 +13,3 @@ __pycache__/
 venv/
 env/
 *.json
-
-*.dll
-*.so
