@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Any
+
 import asyncio
 import base64
 import json
@@ -13,7 +13,8 @@ import urllib.parse
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
 import numpy as np
 
 from .cognitive_matrix import (
@@ -22,9 +23,17 @@ from .cognitive_matrix import (
     PerspectiveGuidance,
 )
 from .conscience_compass import AnchorLang, ConscienceCompass, ConscienceState
-from .storage import JsonFileStateStore, MemoryStateStore, ShardedLockPool, StateStore
 from .embedders import Embedder, LRUEmbedderCache
-from .native_bridge import batch_cosine, codepoint_entropy_and_anomalies, ema_trajectory_step, fast_cosine, fast_shannon_entropy, hamming_distance_64, simhash_64
+from .native_bridge import (
+    batch_cosine,
+    codepoint_entropy_and_anomalies,
+    ema_trajectory_step,
+    fast_cosine,
+    fast_shannon_entropy,
+    hamming_distance_64,
+    simhash_64,
+)
+from .storage import JsonFileStateStore, MemoryStateStore, ShardedLockPool, StateStore
 
 if TYPE_CHECKING:
     from .calibration import CalibrationReport

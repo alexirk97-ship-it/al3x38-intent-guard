@@ -58,14 +58,14 @@ from .native_bridge import (
     simhash_64,
     vinogradov_phase_check,
 )
+from .parsers import (
+    parse_ollama_payload,
+    parse_openai_payload,
+)
 from .router import (
     AdaptiveToolRouter,
     RouteKind,
     RouteOutcome,
-)
-from .parsers import (
-    parse_ollama_payload,
-    parse_openai_payload,
 )
 from .runtime_guard import RuntimeMonitoringGuard, WatchContext
 from .storage import (

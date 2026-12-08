@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import asyncio
 import hashlib
 import json
@@ -8,6 +9,7 @@ import urllib.error
 import urllib.request
 from collections import OrderedDict
 from typing import Protocol
+
 import numpy as np
 
 

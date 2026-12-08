@@ -7,8 +7,6 @@ from __future__ import annotations
 
 import ast
 import builtins
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
 import dis
 import json
 import os
@@ -16,6 +14,9 @@ import shutil
 import subprocess
 import symtable
 import tempfile
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+
 import numpy as np
 
 from .conscience_compass import ConscienceCompass

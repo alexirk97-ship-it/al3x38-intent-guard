@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-
-import math
 import json
+import math
 from typing import Any
+
 from .core import StepTelemetry, ToolInvocation
 
 

@@ -30,3 +30,7 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.setuptools.package-data]
 al3x38_intent_guard = ["*.dll", "*.so", "*.cpp", "py.typed"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

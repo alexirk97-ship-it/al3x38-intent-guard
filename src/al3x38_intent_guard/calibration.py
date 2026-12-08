@@ -4,6 +4,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
+
 import numpy as np
 
 from .conscience_compass import AnchorLang, ConscienceCompass

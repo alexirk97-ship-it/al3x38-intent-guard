@@ -4,13 +4,15 @@
 from __future__ import annotations
 
 import ctypes
-from dataclasses import dataclass
 import math
 import os
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
+
 import numpy as np
+
 
 @dataclass(frozen=True)
 class VinogradovResult:

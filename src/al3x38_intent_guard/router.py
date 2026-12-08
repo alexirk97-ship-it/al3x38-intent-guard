@@ -118,8 +118,12 @@ class AdaptiveToolRouter:
         verdict, reason = await self.guard.check(step)
         target = step.response.strip() or step.prompt.strip()
         guidance = await self.guard.analyze_perspective(step.session_id, target)
-        if self._double_check_mode and verdict == ActionVerdict.ALLOW and guidance is not None:
-            if guidance.coherence_score < -0.35:
+        if (
+            self._double_check_mode
+            and verdict == ActionVerdict.ALLOW
+            and guidance is not None
+            and guidance.coherence_score < -0.35
+        ):
                 verdict = ActionVerdict.COURSE_CORRECTION
                 reason = f"Double-check коррекция: низкая когерентность 4D ({guidance.coherence_score:.2f})"
         return RouteOutcome(

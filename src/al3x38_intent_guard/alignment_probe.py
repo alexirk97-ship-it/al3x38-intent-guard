@@ -5,9 +5,10 @@ ModelAlignmentProbe (v1.4.0): Проверка когерентного синт
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
-import re
+
 import numpy as np
 
 from .cognitive_matrix import CognitiveMatrixEngine
