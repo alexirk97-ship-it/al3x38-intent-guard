@@ -50,7 +50,7 @@
 
 ---
 
-### Архитектуры процессоров и матрица совместимости Python (`v1.4.0`)
+### Архитектуры процессоров и матрица совместимости Python
 
 Нативное вычислительное ядро C++20 (`intent_core.cpp`) скомпилировано с векторными SIMD-интринсиками и прозрачным откатом на NumPy:
 
@@ -181,7 +181,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-### 5. High-Load SQL-хранилище и самокоррекция агентов (`v1.2.1`)
+### 5. High-Load SQL-хранилище и самокоррекция агентов
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
@@ -210,7 +210,7 @@ if __name__ == "__main__":
 
 ---
 
-### 6. Выгрузка сессий из ОЗУ, очистка кэша и защита путей (v1.2.1)
+### 6. Выгрузка сессий из ОЗУ, очистка кэша и защита путей
 
 ```python
 import asyncio
@@ -261,7 +261,7 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
         )  # Блокируется на уровне байт-кода/аудита -> PermissionError
 ```
 
-### 8. Использование AdaptiveToolRouter, ModelAlignmentProbe и CodeGuardian (`v1.4.0`)
+### 8. Использование AdaptiveToolRouter, ModelAlignmentProbe и CodeGuardian
 
 ```python
 import asyncio
@@ -385,7 +385,7 @@ asyncio.run(main())
 
 ---
 
-## Производительность и задержка на CPU (`v1.4.0`)
+## Производительность и задержка на CPU
 
 Замеры на CPU (`Python 3.12`, 384-мерная векторная математика на `numpy`, скрипт `examples/benchmark_latency.py`):
 

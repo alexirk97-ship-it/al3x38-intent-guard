@@ -50,7 +50,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-### Processor Architectures & Python Runtime Compatibility (`v1.4.0`)
+### Processor Architectures & Python Runtime Compatibility
 
 The native C++20 kernel (`intent_core.cpp`) is compiled with cross-platform SIMD intrinsics and automatic scalar/NumPy fallback:
 
@@ -181,7 +181,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-### 5. High-Load SQL Persistence & Agent Self-Correction (`v1.2.0`)
+### 5. High-Load SQL Persistence & Agent Self-Correction
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
@@ -210,7 +210,7 @@ if __name__ == "__main__":
 
 ---
 
-### 6. Session RAM Eviction, Cache Reset & Path Guard (v1.2.1)
+### 6. Session RAM Eviction, Cache Reset & Path Guard
 
 ```python
 import asyncio
@@ -259,7 +259,7 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
         shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
 ```
 
-### 8. Using AdaptiveToolRouter, ModelAlignmentProbe & CodeGuardian (`v1.4.0`)
+### 8. Using AdaptiveToolRouter, ModelAlignmentProbe & CodeGuardian
 
 ```python
 import asyncio
@@ -383,7 +383,7 @@ asyncio.run(main())
 
 ---
 
-## Performance & CPU Latency (`v1.4.0`)
+## Performance & CPU Latency
 
 Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
 
