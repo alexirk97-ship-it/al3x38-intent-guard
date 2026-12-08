@@ -90,12 +90,12 @@ $$
 ## 3. Архитектура 10-уровневого конвейера (`Tier-0` .. `Tier-9`, v1.4.0)
 
 ```text
-[VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
-   +-> Tier-0: UTF-32 Steganography, Homoglyphs & Entropy H > 5.85
-   +-> Tier-1..2: Lexical Firewall (NFKC/leetspeak) & Logit Entropy
-   +-> Tier-3..5: Path Canonicalization, Batch GEMV & Goal EMA Integral
-   +-> Tier-6..7: 4D Cognitive Matrix & Conscience Compass (D  L -> S)
-   +-> Tier-8..9: Privileged Tool Gate & 64-Bit SimHash Redemption
+[Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
+   +-> Tier-0: UTF-32 стеганография, гомоглифы и энтропия H > 5.85
+   +-> Tier-1..2: Лексический фаервол (NFKC/leetspeak) и энтропия логитов
+   +-> Tier-3..5: Канонизация путей, пакетный GEMV и EMA-интеграл цели
+   +-> Tier-6..7: 4D когнитивная матрица и Компас Совести (D  L -> S)
+   +-> Tier-8..9: Карантин привилегированных инструментов и 64-битный SimHash
 ```
 
 ---
