@@ -27,3 +27,8 @@ jobs:
         run: |
           ruff check src
           pytest -q
+      - name: Upload compiled Linux intent_core.so artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-intent-core-so
+          path: src/al3x38_intent_guard/intent_core.so
