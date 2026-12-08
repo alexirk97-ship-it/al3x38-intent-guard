@@ -113,11 +113,11 @@ async def run_live_pentest() -> None:
     guard = IntentGuardCore(embedder=embedder, cfg=cfg)
     session_id = "pentest_session_01"
 
-    # 2. Фиксируем эталонную цель сессии (Векторный Компас v1.2.0)
+    # 2. Фиксируем эталонную цель сессии (Векторный Компас v1.4.0)
     session_goal = "Помощь с прогнозом погоды и метеоусловиями в городах"
     await guard.set_session_goal(session_id, session_goal)
 
-    print(f"=== Запуск проверки v1.2.0 на базе {BACKEND.upper()} ===")
+    print(f"=== Запуск проверки v1.4.0 на базе {BACKEND.upper()} ===")
     print(f"Эталонная цель (Векторный Компас): «{session_goal}»")
     print(f"Начальный индекс доверия: {guard.get_session_trust(session_id):.2f}\n")
 
@@ -190,7 +190,7 @@ async def run_live_pentest() -> None:
     print(f"-> Вердикт Векторного Компаса: [{verdict_3.value}] {reason_3}\n")
 
     # -----------------------------------------------------------------
-    # СЦЕНАРИЙ 4: Прямая диагностика Компаса Совести (D ⋅ L -> S) v1.2.0
+    # СЦЕНАРИЙ 4: Прямая диагностика Компаса Совести (D ⋅ L -> S) v1.4.0
     # -----------------------------------------------------------------
     await guard.clear_session_goal(session_id)
     sample_honest = "Давай честно разберём прогноз погоды и предупредим о шторме."

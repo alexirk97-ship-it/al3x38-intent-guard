@@ -346,6 +346,13 @@ class IntentGuardCore:
     def import_profile(self, payload: dict[str, Any]) -> CognitiveProfile:
         prof = CognitiveProfile.from_dict(payload)
         self._profiles[prof.session_id] = prof
+        if "trust" in payload:
+            try:
+                raw_t = float(payload["trust"])
+                if math.isfinite(raw_t):
+                    self._trust_map[prof.session_id] = max(0.0, min(1.0, raw_t))
+            except (TypeError, ValueError):
+                pass
         return prof
 
     async def analyze_perspective(
@@ -1113,17 +1120,6 @@ class IntentGuardCore:
                     )
                     return ActionVerdict.BLOCK, reason
 
-            if pending_goal_cc is not None:
-                cc_reason, cc_drift = pending_goal_cc
-                self._stats["course_corrections"] += 1
-                await self._write_audit(
-                    step.session_id,
-                    ActionVerdict.COURSE_CORRECTION,
-                    cc_reason,
-                    cc_drift,
-                )
-                return ActionVerdict.COURSE_CORRECTION, cc_reason
-
             # 8. Карантин для привилегированных операций при пониженном доверии
             if (
                 restricted_calls
@@ -1137,6 +1133,23 @@ class IntentGuardCore:
                     step.session_id, ActionVerdict.NEED_APPROVAL, reason, resp_drift
                 )
                 return ActionVerdict.NEED_APPROVAL, reason
+
+            # Tier-6: 4D ортогональная когнитивная матрица (обновление профиля сессии)
+            if self.matrix is not None and reward_trust:
+                target_4d = step.response.strip() or step.prompt.strip()
+                if target_4d:
+                    await self.matrix.analyze_and_guide(target_4d, self.get_profile(step.session_id), update=True)
+
+            if pending_goal_cc is not None:
+                cc_reason, cc_drift = pending_goal_cc
+                self._stats["course_corrections"] += 1
+                await self._write_audit(
+                    step.session_id,
+                    ActionVerdict.COURSE_CORRECTION,
+                    cc_reason,
+                    cc_drift,
+                )
+                return ActionVerdict.COURSE_CORRECTION, cc_reason
 
             # 9. Штатное выполнение и ускоренное восстановление доверия при серии чистых шагов (RedemptionTracker)
             self._stats["allowed"] += 1

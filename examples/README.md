@@ -22,7 +22,7 @@ Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 
 ```text
 === al3x38-intent-guard v1.4.0 CPU Latency Benchmark ===
-1. Cold Path (Embedder + 6 Tiers + Compass) | p50= 0.093 ms | p95= 0.105 ms | p99=29.868 ms |   2490.9 ops/s
+1. Cold Path (Embedder + 10 Tiers + Compass) | p50= 0.093 ms | p95= 0.105 ms | p99=29.868 ms |   2490.9 ops/s
 2. Warm Path (LRU Clean Cache Hit, O(1))   | p50= 0.090 ms | p95= 0.093 ms | p99= 0.105 ms |  13799.6 ops/s
 3. Tier-1 / Threat Quarantine Block, O(1)  | p50= 0.044 ms | p95= 0.046 ms | p99= 0.193 ms |  21646.4 ops/s
 ```

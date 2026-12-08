@@ -89,7 +89,7 @@ async def run_benchmark(iterations: int = 200) -> None:
 
     print("=== al3x38-intent-guard v1.4.0 CPU Latency Benchmark ===")
     for label, data in (
-        ("1. Cold Path (Embedder + 6 Tiers + Compass)", cold_ms),
+        ("1. Cold Path (Embedder + 10 Tiers + Compass)", cold_ms),
         ("2. Warm Path (LRU Clean Cache Hit, O(1))  ", hot_ms),
         ("3. Tier-1 / Threat Quarantine Block, O(1) ", quarantine_ms),
     ):

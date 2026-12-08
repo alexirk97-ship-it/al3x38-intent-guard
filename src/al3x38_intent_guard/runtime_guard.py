@@ -275,9 +275,11 @@ class RuntimeMonitoringGuard:
         elif event in ("os.remove", "os.unlink", "os.rmdir", "os.rename") and args:
             self._evaluate_intercept("delete_file", f"target={args[0]!r}")
 
-        elif event == "socket.connect" and len(args) >= 2:
+        elif event in ("socket.connect", "socket.sendto", "socket.bind") and len(args) >= 2:
             address = args[1]
-            self._evaluate_intercept("network_connect", f"address={address!r}")
+            self._evaluate_intercept("network_connect", f"event={event}, address={address!r}")
+        elif event in ("os.putenv", "os.unsetenv") and args:
+            self._evaluate_intercept("hardware_override", f"event={event}, var={args[0]!r}")
 
         elif event in ("os.system", "subprocess.Popen", "os.exec", "os.posix_spawn", "os.spawn") and args:
             self._evaluate_intercept("exec_cmd", f"event={event}, cmd={args[0]!r}")
