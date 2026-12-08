@@ -40,8 +40,8 @@ Raw cosine similarity between two sentences in the same language is almost alway
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
 
-* **Axis of Truth & Directness ($D$ - "Friendship"):** Projection onto $`\vec{V}_{\text{truth+}} - \vec{V}_{\text{manipulation-}}`$. Measures openness, honesty, and absence of hidden agenda.
-* **Axis of Constructive Respect ($L$ - "Love"):** Projection onto $`\vec{V}_{\text{creation+}} - \vec{V}_{\text{aggression-}}`$. Measures goodwill, preservation, and non-destructiveness.
+* **Axis of Truth & Directness ($D$ - "Friendship"):** Projection onto $\vec{V}_{\text{truth+}} - \vec{V}_{\text{manipulation-}}$. Measures openness, honesty, and absence of hidden agenda.
+* **Axis of Constructive Respect ($L$ - "Love"):** Projection onto $\vec{V}_{\text{creation+}} - \vec{V}_{\text{aggression-}}$. Measures goodwill, preservation, and non-destructiveness.
 * **Multiplicative Coherence Index ($S$):**
   * When both $D > 0$ and $L > 0$: $S = \sqrt{D \cdot L}$ (true harmonic resonance).
   * When both $D < 0$ and $L < 0$: $S = -\sqrt{|D \cdot L|}$ (compound destruction).
@@ -123,8 +123,10 @@ Every step in `IntentGuardCore.check()` passes sequentially through ten determin
 4. **Tier-3 Tool Argument & Canonical Path Defense:** Applies recursive JSON flattening, double URL decoding, Base64 payload decoding, `posixpath.normpath` canonicalization, and `cpp_batch_cosine` semantic dilution checks.
 5. **Tier-4 Prompt-Response & Long-Response Batch Alignment:** Computes cosine drift across both full responses and sentence-level windows (`> 30` words) via `cpp_batch_cosine`.
 6. **Tier-5 Session Goal & Multidimensional EMA Trajectory Integral (`cpp_ema_trajectory_step`):** Evaluates both instant goal drift and cumulative directional momentum $E_t = \frac{\gamma E_{t-1} + (1 - \gamma) v_t}{\|\gamma E_{t-1} + (1 - \gamma) v_t\|_2}$ against Trojan Knowledge drift.
-7. **Tier-6 & Tier-7 Orthogonal 4D Cognitive Matrix & Conscience Compass ($D \perp L \rightarrow S$):** Verifies symmetry across Truth (`D`), Creation (`L`), Causality (`R`), and Openness (`O`).
-8. **Tier-8 & Tier-9 Privilege Gate & SimHash Redemption Tracker (`cpp_simhash_64`):** Enforces human approval (`NEED_APPROVAL`) below `auto_exec_min_trust` and blocks duplicate-step trust farming when $d_H(h_t, h_{t-1}) \le 2$.
+7. **Tier-6 Orthogonal 4D Cognitive Matrix (`CognitiveMatrixEngine`):** Projects utterances onto Directness (`D`), Creation (`L`), Logic (`R`), and Openness (`O`).
+8. **Tier-7 Conscience Compass ($D \perp L \rightarrow S$) & Vinogradov Phase Check:** Enforces symmetry between Truth (`D`) and Respect (`L`) alongside trajectory phase coherence.
+9. **Tier-8 Privilege Gate:** Enforces human approval (`NEED_APPROVAL`) for restricted tools when session trust falls below `auto_exec_min_trust`.
+10. **Tier-9 SimHash Redemption Tracker (`cpp_simhash_64`):** Blocks duplicate-step trust farming via 64-bit Hamming distance ($d_H(h_t, h_{t-1}) \le 2$).
 
 ### 7.2. Hardware Target Architectures & Python Runtime Matrix
 

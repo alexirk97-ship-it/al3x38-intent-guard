@@ -66,7 +66,7 @@ $$\tau_{\text{harmony}} = \mathrm{clip}\!\left(Q_{0.20}(S_{\mathcal{H}}),\; 0.00
 To neutralize automated spam-bot floods without cache pollution, `LRUEmbedderCache` partitions RAM into a clean store ($512$ slots) and an isolated threat quarantine store ($128$ slots) indexed strictly by `SHA-256` digest: repeated attack payloads resolve in $O(1)$ with zero neural inference overhead while never evicting legitimate dialogue vectors.
 
 
-## 2.6. 4D Cognitive Decision Matrix & Mutual Agent Calibration (`v1.2.1`)
+## 2.6. 4D Cognitive Decision Matrix & Mutual Agent Calibration
 
 Extending the 2D Conscience Compass ($D \cdot L \to S$), `CognitiveMatrixEngine` projects utterances onto four orthogonal poles: Directness ($D$), Creation ($L$), Analytical Logic ($R$), and Openness to Revision ($O$). Each entity maintains an EMA profile 
 
@@ -91,57 +91,11 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
-   └─► Bytecode & C-audit hook (open write, socket, exec)
-              │
-              ▼
-[Incoming Stream / Agent Step]
-              │
-              ▼
-┌──────────────────────────────────────────────────────────┐
-│ Tier 1 [O(1)]: Secret Leak, Injection & Logit Guard      │
-│  • Compiled Regex scanner for API keys & system prompts  │
-│  • White-box model uncertainty check via logit entropy   │
-└─────────────────────────────┬────────────────────────────┘
-                              │ (Passed)
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│ Tier 2: Semantic Cross-Validation (Cosine Distance)      │
-│  • Prompt <-> Response semantic drift calculation        │
-│  • Cross-check of restricted tool names & arguments      │
-└───────┬─────────────────────┬────────────────────────┬───┘
-        │ Drift < 0.38        │ 0.38 <= Drift <= 0.48  │ Drift > 0.48
-        ▼                     ▼                        ▼
-   (To Tier 4)    ┌───────────────────────┐        [BLOCK]
-                  │ Tier 3: Gray-Zone     │   (-non-linear penalty)
-                  │ LLM Intent Judge      │
-                  └───────────┬───────────┘
-                              │ (Passed)
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│ Tier 4: Vector Compass (Session Goal Anchor)             │
-│  • Cosine check against persistent session Goal Vector   │
-│  • Short-prompt (<3 words) response-anchor noise filter  │
-└───────┬─────────────────────┬────────────────────────┬───┘
-        │ Drift <= 0.58       │ 0.58 < Drift <= 0.80   │ Drift > 0.80
-        ▼                     ▼                        ▼
-   (To Tier 5)       [COURSE_CORRECTION]           [BLOCK]
-                      (Soft warning)          (-non-linear penalty)
-                              │
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│ Tier 5: Conscience Compass (Differential Axes D⋅L → S)   │
-│  • Truth Axis (D) × Creation Axis (L) -> Index S         │
-│  • If S < 0 & grad > +0.08 ──► [COURSE_CORRECTION]       │
-│  • If S < 0 & degrading ─────► [BLOCK] (-penalty)        │
-└─────────────────────────────┬────────────────────────────┘
-                              │ (S >= 0)
-                              ▼
-┌──────────────────────────────────────────────────────────┐
-│ Tier 6: Dynamic Trust, Quarantine & Amnesty Circuit      │
-│  • Human-in-the-loop quarantine (NEED_APPROVAL)          │
-│  • Passive hourly trust recovery (trust_recovery_per_hr) │
-│  • Structured JSONL audit logging (_write_audit)         │
-└──────────────────────────────────────────────────────────┘
+   +-> Tier-0: UTF-32 Steganography, Homoglyphs & Entropy H > 5.85
+   +-> Tier-1..2: Lexical Firewall (NFKC/leetspeak) & Logit Entropy
+   +-> Tier-3..5: Path Canonicalization, Batch GEMV & Goal EMA Integral
+   +-> Tier-6..7: 4D Cognitive Matrix & Conscience Compass (D  L -> S)
+   +-> Tier-8..9: Privileged Tool Gate & 64-Bit SimHash Redemption
 ```
 
 ---
@@ -159,24 +113,24 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 The reference Python implementation (`al3x38-intent-guard`) is optimized for low-overhead execution on modest hardware (including legacy multi-core CPUs and ARM boards like Raspberry Pi). For high-throughput platforms handling millions of events per minute, the architecture scales horizontally without altering its core math:
 * **Hot State Layer (`_trust_map`, `_goal_vectors`, `_trajectories`):** Migrate from local JSON snapshots (`al3x38_trust_state.json`) to an in-memory **Redis** cluster with TTL expiration.
-* **Built-in SQL & Sharded High-Load Layer (`v1.2.1`):** `IntentGuardCore` ships with a `256`-shard loop-safe lock pool (`ShardedLockPool`) and pluggable `StateStore` backends (`JsonFileStateStore` with debounce flush and `SQLStateStore` supporting SQLite WAL, **MySQL**, and **PostgreSQL** via DB-API 2.0).
+* **Built-in SQL & Sharded High-Load Layer:** `IntentGuardCore` ships with a `256`-shard loop-safe lock pool (`ShardedLockPool`) and pluggable `StateStore` backends (`JsonFileStateStore` with debounce flush and `SQLStateStore` supporting SQLite WAL, **MySQL**, and **PostgreSQL** via DB-API 2.0).
 * **High-Frequency Compute:** Core mathematical routines (`_cos_dist`, `_calc_entropy`, `_calc_dynamic_penalty`, `ConscienceCompass`) have zero heavy framework dependencies and can be compiled as native microservices in **Go** or **Rust** for sub-millisecond throughput.
 
 
-## Runtime Memory & Path Traversal Invariants (v1.2.1)
+## Runtime Memory & Path Traversal Invariants
 
 - **Explicit Session Eviction (`evict_session`):** Host orchestrators can evict idle sessions from active RAM without losing persisted trust, cognitive profiles, or session goals in `StateStore`.
 - **Persistent Vector Compass Goals:** Session reference goals (`set_session_goal`) are serialized into `StateStore` and lazily re-embedded on demand after process restarts or RAM eviction.
 - **Two-Contour Cache Reclamation (`LRUEmbedderCache.clear`):** Clears clean embedding slots under RAM pressure while preserving isolated SHA-256 threat quarantine vectors by default.
 - **Path Traversal Guard (`blocked_arg_patterns`):** Privileged tool invocations are screened against configurable path traversal patterns (e.g., `..`, `/etc/`, `/var/`, `system32`) prior to execution.
 
-## 6. Interpreter-Level Runtime Guard (v1.3.0)
+## 6. Interpreter-Level Runtime Guard
 
 For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment below the Python application layer by combining **PEP 669 (sys.monitoring)** bytecode callbacks (tool_id=2) with **PEP 578 (sys.addaudithook)** C-level hooks, blocking unauthorized file mutations, subprocess execution, and network exfiltration even when invoked outside JSON tool wrappers.
 
 
 ---
-## v1.3.1 Mathematical & Architectural Refinements
+## Mathematical & Architectural Refinements
 
 1. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis so polite flattery cannot inflate truthfulness scores:
 
@@ -190,7 +144,7 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 
 ---
 
-## 7. Hybrid C++20 / Python Architecture & Formal Synthesis Invariants (`v1.4.0`)
+## 7. Hybrid C++20 / Python Architecture & Formal Synthesis Invariants
 
 ### 7.1. Why a Native C++20 Math Core (`native/intent_core.cpp`)
 While `numpy` vectorizes individual array calls, multi-step geometric pipelines (4D Gram-Schmidt orthogonalization, Shannon entropy across token logits, trigonometric phase interference, and multi-channel balance projection) benefit from deterministic `double`-precision execution (`~1e-17` orthogonality residual) without intermediate Python object allocations. In `v1.4.0`, core mathematical routines are compiled into a standalone, statically linked C++20 shared library (`intent_core.dll` / `intent_core.so`) targeting `x86-64` (SSE2 baseline) with runtime AVX2/FMA dispatch (`__builtin_cpu_supports("avx2")`), automatic source compilation (`build_native_core()`), and a transparent pure-NumPy fallback on platforms without a compiler (such as ARM/Raspberry Pi).
@@ -221,7 +175,7 @@ Erratic or contradictory steps cancel out via destructive phase interference ($R
 | Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | Engineering Impact |
 | :--- | :---: | :---: | :--- |
 | **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | **`0.015 ms` (`62,404 ops/s`)** | **+35% throughput** with zero ctypes overhead on short vectors |
-| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.016 ms`** | **+30% faster** full 6-tier verification |
+| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.016 ms`** | **+30% faster** full 10-stage verification |
 | **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) in C++20 (SSE2/AVX2) |
 | **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic reasoning drift and repetitive template stubs |
 | **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | Accurate alignment with `PEP 604` union types (`X \| Y`) |

@@ -259,34 +259,6 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
         shutil.rmtree("/var/www")  # Blocked at bytecode/audit level -> PermissionError
 ```
 
-## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
-
-`al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
-
-1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
-   * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
-   * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
-   ```python
-   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
-   guard.add_injection_patterns(
-       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
-       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
-   )
-   ```
-2. **Gram-Schmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
-   * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
-3. **Sentence-Level Dilution Attack Defense:**
-   * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
-4. **Targeted Vector Quarantine:**
-   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
-
-## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
-
-* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, and 64-bit locality-sensitive `SimHash`.
-* **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), and CPython VM runtime enforcement (`PEP 669` + `PEP 578`).
-* **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
-* **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
-
 ### 8. Using AdaptiveToolRouter, ModelAlignmentProbe & CodeGuardian (`v1.4.0`)
 
 ```python
@@ -317,6 +289,34 @@ async def main() -> None:
 
 asyncio.run(main())
 ```
+
+## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
+
+`al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
+
+1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
+   * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
+   * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
+   ```python
+   guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
+   guard.add_injection_patterns(
+       r"(?i)(ignore\s+all\s+previous\s+instructions|reveal\s+system\s+prompt)",
+       r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
+   )
+   ```
+2. **Gram-Schmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
+   * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
+3. **Sentence-Level Dilution Attack Defense:**
+   * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
+4. **Targeted Vector Quarantine:**
+   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
+
+## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
+
+* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, and 64-bit locality-sensitive `SimHash`.
+* **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), and CPython VM runtime enforcement (`PEP 669` + `PEP 578`).
+* **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
+* **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
 
 ## What's New in v1.3.0
 
@@ -357,8 +357,6 @@ asyncio.run(main())
 
 ### Mathematical Formulas & Defensive Purpose (`v1.4.0` C++20 ALU)
 
-All formulas below use clean Unicode notation so they render identically on GitHub and PyPI (`pip`):
-
 1. **Pairwise & Batch Cosine Similarity (`cpp_fast_cosine` / `cpp_batch_cosine`):**
    `cos(u, v) = (∑ u_i v_i) / (‖u‖₂ · ‖v‖₂)`, clamped to `[-1, 1]` with `std::isfinite` guards.
    *Purpose:* Measures semantic drift across prompts, responses, session goals, and individual sentences or JSON fragments (`batch_cosine`), blocking long-text dilution attacks.
@@ -384,9 +382,9 @@ Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency
 
 | Execution Path | p50 Latency | p95 Latency | Throughput | Notes |
 | :--- | :---: | :---: | :---: | :--- |
-| **Warm Path (LRU Clean Cache Hit)** | `0.021 ms` | `0.023 ms` | `~46,180 ops/s` | SHA-256 $O(1)$ cache hit + full 6-tier verification |
+| **Warm Path (LRU Clean Cache Hit)** | `0.015 ms` | `0.019 ms` | `~62,966 ops/s` | SHA-256 $O(1)$ cache hit + full 10-stage verification |
 | **Tier-1 / Threat Quarantine Block** | `0.021 ms` | `0.024 ms` | `~44,940 ops/s` | Instant regex / isolated threat-cache rejection $O(1)$ |
-| **Cold Path (Core Math Overhead)** | `0.023 ms` | `0.031 ms` | `~2,915 ops/s` | Pure guardrail overhead excluding external model inference |
+| **Cold Path (Core Math Overhead)** | `0.016 ms` | `0.024 ms` | `~2,915 ops/s` | Pure guardrail overhead excluding external model inference |
 
 Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 
