@@ -66,7 +66,7 @@ $$\tau_{\text{harmony}} = \mathrm{clip}\!\left(Q_{0.20}(S_{\mathcal{H}}),\; 0.00
 To neutralize automated spam-bot floods without cache pollution, `LRUEmbedderCache` partitions RAM into a clean store ($512$ slots) and an isolated threat quarantine store ($128$ slots) indexed strictly by `SHA-256` digest: repeated attack payloads resolve in $O(1)$ with zero neural inference overhead while never evicting legitimate dialogue vectors.
 
 
-## 2.6. 4D Cognitive Decision Matrix & Mutual Agent Calibration
+### 2.6. 4D Cognitive Decision Matrix & Mutual Agent Calibration
 
 Extending the 2D Conscience Compass ($D \cdot L \to S$), `CognitiveMatrixEngine` projects utterances onto four orthogonal poles: Directness ($D$), Creation ($L$), Analytical Logic ($R$), and Openness to Revision ($O$). Each entity maintains an EMA profile 
 
