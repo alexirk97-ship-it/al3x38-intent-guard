@@ -290,7 +290,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-## Custom Multilingual Policies & v1.3.1 Upgrades (Mechanism vs. Policy)
+## Custom Multilingual Policies (Mechanism vs. Policy)
 
 `al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
 
@@ -317,6 +317,13 @@ asyncio.run(main())
 * **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), and CPython VM runtime enforcement (`PEP 669` + `PEP 578`).
 * **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
 * **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
+
+## What's New in v1.3.1
+
+* **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** Orthogonalizes the Care/Cooperation basis vector against Directness/Truthfulness so polite flattery cannot inflate truthfulness scores.
+* **Bilingual $F_1$-Score Calibration:** `CompassCalibrator` optimizes thresholds by maximizing $F_1$-score across balanced English and Russian reference corpora.
+* **Sentence-Level Dilution Defense (`> 30` words):** Evaluates individual sentences (`[.!?。！？]`) against the session goal so malicious instructions cannot hide inside benign paragraphs.
+* **Targeted Vector Quarantine:** Isolates only `step.response` upon secret leakage while keeping the user's benign `step.prompt` unblocked.
 
 ## What's New in v1.3.0
 
