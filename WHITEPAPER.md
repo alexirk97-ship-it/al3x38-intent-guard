@@ -174,7 +174,8 @@ Erratic or contradictory steps cancel out via destructive phase interference ($R
 
 | Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | Engineering Impact |
 | :--- | :---: | :---: | :--- |
-| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | **`0.044 ms` (`21,646 ops/s` Tier-1 / `13,800 ops/s` Warm)** | Full 10-tier pipeline + C++20 conscience lever balancing (`cpp_evaluate_balance_pole`) |
+| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | **`0.090 ms` (`13,800 ops/s`)** | Full 10-tier pipeline + C++20 conscience lever balancing (`cpp_evaluate_balance_pole`) |
+| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | **`0.044 ms` (`21,646 ops/s`)** | Instant $O(1)$ regex & isolated SHA-256 threat quarantine rejection |
 | **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.093 ms`** | Complete 10-stage verification + ring-buffer trajectory telemetry |
 | **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) in C++20 (SSE2/AVX2) |
 | **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic reasoning drift and repetitive template stubs |
