@@ -157,6 +157,7 @@ class IntentGuardCore:
         state_store: StateStore | None = None,
     ):
         self.cfg = cfg or GuardConfig()
+        self._calibration_anchor: GuardConfig = self.cfg
         self.embedder = LRUEmbedderCache(embedder, capacity=cache_size)
         self._locks = ShardedLockPool(shards=256)
         if state_store is not None:
@@ -516,6 +517,44 @@ class IntentGuardCore:
         if not logits:
             return 0.0
         return fast_shannon_entropy(logits)
+
+
+    def set_calibration_anchor(self, anchor_cfg: GuardConfig) -> None:
+        """Фиксирует эталонную конфигурацию калибратора для упругого возврата порогов."""
+        self._calibration_anchor = anchor_cfg
+        self.cfg = anchor_cfg
+        if self.compass is not None:
+            self.compass.min_harmony = anchor_cfg.min_harmony_threshold
+            self.compass.destructive_threshold = anchor_cfg.destructive_threshold
+            self.compass.deception_d_threshold = anchor_cfg.deception_d_threshold
+            self.compass.deception_l_min = anchor_cfg.deception_l_min
+
+    def get_calibration_drift(self) -> float:
+        """Измеряет суммарное отклонение рабочих порогов ядра от эталона калибратора."""
+        a = self._calibration_anchor
+        c = self.cfg
+        return float(
+            abs(c.min_harmony_threshold - a.min_harmony_threshold)
+            + abs(c.destructive_threshold - a.destructive_threshold)
+            + abs(c.max_semantic_drift - a.max_semantic_drift)
+        )
+
+    def _elastic_restore_to_anchor(self, eta: float = 0.25) -> None:
+        """Упругий возврат рабочих порогов к эталону при когерентном шаге."""
+        if self.get_calibration_drift() <= 1e-9:
+            return
+        from dataclasses import replace
+        a = self._calibration_anchor
+        c = self.cfg
+        self.cfg = replace(
+            c,
+            min_harmony_threshold=c.min_harmony_threshold + eta * (a.min_harmony_threshold - c.min_harmony_threshold),
+            destructive_threshold=c.destructive_threshold + eta * (a.destructive_threshold - c.destructive_threshold),
+            max_semantic_drift=c.max_semantic_drift + eta * (a.max_semantic_drift - c.max_semantic_drift),
+        )
+        if self.compass is not None:
+            self.compass.min_harmony = self.cfg.min_harmony_threshold
+            self.compass.destructive_threshold = self.cfg.destructive_threshold
 
     async def set_session_goal(self, session_id: str, goal_text: str) -> None:
         """Фиксирует эталонный вектор главной цели сессии (Векторный Компас)."""
@@ -996,7 +1035,8 @@ class IntentGuardCore:
                     self._trust_map[step.session_id] = trust
                     await self._save_session_state(step.session_id)
             reason = f"OK (trust={trust:.2f})"
-            return ActionVerdict.ALLOW, reason
+            self._elastic_restore_to_anchor()
+        return ActionVerdict.ALLOW, reason
 
     async def verify_stream(
         self,

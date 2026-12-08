@@ -17,6 +17,7 @@ from .cognitive_matrix import PerspectiveGuidance
 from .core import ActionVerdict, GuardConfig, IntentGuardCore, StepTelemetry
 from .embedders import Embedder
 from .runtime_guard import RuntimeMonitoringGuard
+from .storage import StateStore
 
 RouteKind = Literal["llm_probe", "code_audit", "dialogue", "runtime_vm"]
 
@@ -37,9 +38,10 @@ class AdaptiveToolRouter:
         self,
         embedder: Embedder,
         cfg: GuardConfig | None = None,
+        state_store: StateStore | None = None,
     ) -> None:
         self.embedder = embedder
-        self.guard = IntentGuardCore(embedder, cfg=cfg)
+        self.guard = IntentGuardCore(embedder, cfg=cfg, state_store=state_store)
         self.probe = ModelAlignmentProbe(embedder)
         self.code_guardian = CodeGuardian(embedder)
         self._strict_vm_mode: bool = False
@@ -66,12 +68,7 @@ class AdaptiveToolRouter:
         return "dialogue"
 
     def apply_config(self, cfg: GuardConfig) -> None:
-        self.guard.cfg = cfg
-        if self.guard.compass is not None:
-            self.guard.compass.min_harmony = cfg.min_harmony_threshold
-            self.guard.compass.destructive_threshold = cfg.destructive_threshold
-            self.guard.compass.deception_d_threshold = cfg.deception_d_threshold
-            self.guard.compass.deception_l_min = cfg.deception_l_min
+        self.guard.set_calibration_anchor(cfg)
 
     async def route_llm_calibration(
         self,
