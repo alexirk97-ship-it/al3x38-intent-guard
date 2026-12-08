@@ -220,13 +220,12 @@ $$
 
 5. **Hardware Target Architecture & Python Runtime Matrix:** Compiled with four-accumulator `AVX2 + FMA` (`_mm256_fmadd_pd`) on `x86-64` (`-march=x86-64` baseline compatibility) and `ARM NEON` (`vfmaq_f64`) on `AArch64`, with `1e-12` pure NumPy fallback. Supports Python `3.10 - 3.11` (`PEP 578` audit hooks + C++20 ALU) and Python `3.12 - 3.14+` (adding zero-overhead `PEP 669` `sys.monitoring` bytecode interception on `tool_id=2..5`).
 
-### 7.7. Dynamic Conscience Equilibrium, Lever Law & Blackbox Retrospective
+### 7.7. Dynamic Conscience Equilibrium, Lever Center-of-Mass & Trajectory Telemetry
 
-In `v1.4.0`, Conscience ($D \perp L \rightarrow S$) serves as the invariant origin while all protective adjustments operate dynamically around measured imbalance (`cpp_evaluate_balance_pole` & `cpp_analyze_blackbox_retrospective`):
+In `v1.4.0`, the differential conscience invariant ($D \perp L \rightarrow S$) acts as the stationary origin of coordinates, while regulatory feedback operates dynamically around measured imbalance via C++20 routines (`cpp_evaluate_balance_pole` and `cpp_analyze_blackbox_retrospective`), combining the **Archimedean lever center-of-mass formulation**, **Gram-Schmidt orthogonalization**, **Shannon information entropy**, **Vinogradov trigonometric phase sums**, and **Charikar's 64-bit SimHash**:
 
-$$
-W_{\text{counter}} = \begin{cases} 0.05, & S < 0 \text{ or blocked} \\ \mathrm{clip}(0.65 T + 0.35 S,\; 0.05,\; 1.0), & S \ge 0 \end{cases}, \qquad x_{\text{cm}} = \frac{W_{\text{task}} - W_{\text{counter}}}{W_{\text{task}} + W_{\text{counter}} + \epsilon}
-$$
+```math
+\(W_{	ext{counter}} = egin{cases}\)n0.05, & S \(< 0 	ext{ or blocked} \\\)n\(\mathrm{clip}(0.65 T + 0.35 S,\; 0.05,\; 1.0), & S \ge 0\)n\(\end{cases}, \qquad\)n\(x_{	ext{cm}} = rac{W_{	ext{task}} - W_{	ext{counter}}}{W_{	ext{task}} + W_{	ext{counter}} + \epsilon}\)n```
 
-* **Preemptive Isolation & Elastic Recovery:** Unconscionable excursions ($S < 0$) suppress the counterweight and contract per-session drift tolerance ($\kappa_t = \max(0.70, 0.92\kappa_{t-1})$), whereas coherent heavy tasks ($S \ge 0, x_{\text{cm}} > 0.15$) trigger elastic restoration toward the calibration anchor ($\eta = \min(0.45, 0.25 + 0.20 x_{\text{cm}})$).
-* **Post-Task Blackbox Analysis:** `get_session_retrospective()` evaluates pendulum sign reversals ($\Delta x_{\text{cm}, t} \cdot \Delta x_{\text{cm}, t-1} < -0.02$) and unconscionable attempts in C++20 without adding decision overhead during live execution.
+* **Per-Session Preemptive Contraction & Elastic Relaxation:** Unconscionable excursions ($S < 0$) suppress the counterweight and contract per-session drift tolerance via exponential decay $\kappa_t = \max(0.70, 0.92\kappa_{t-1})$ while preserving strict cross-session isolation. Conversely, coherent high-load steps ($S \ge 0$ and $x_{\text{cm}} > 0.15$) trigger linear relaxation toward the calibrated anchor with gain $\eta = \min(0.45, 0.25 + 0.20 x_{\text{cm}})$.
+* **Post-Task Ring-Buffer Telemetry:** `get_session_retrospective()` evaluates finite-difference oscillation reversals $\Delta x_{\text{cm}, t} \cdot \Delta x_{\text{cm}, t-1} < -0.02$ and unconscionable excursion counts in C++20 without introducing runtime decision latency.

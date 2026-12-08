@@ -290,13 +290,18 @@ async def main() -> None:
     )
     print("Код прошёл проверку:", audit.passed, "Замечаний:", len(audit.findings))
 
+    # Проверка нормированного центра масс и пост-фактум телеметрии траектории
+    pole = router.guard.get_balance_pole("user_42")
+    retro = router.guard.get_session_retrospective("user_42")
+    print("Центр масс:", pole.center_of_mass, "| Статус траектории:", retro.classification)
+
 asyncio.run(main())
 ```
 
 ## Что нового в версии 1.4.0 (Когерентный синтез и самовосстанавливающееся ядро)
 
-* **Нативный C++20 SIMD векторный АЛУ (`intent_core.cpp`):** аппаратно-ускоренное 4-аккумуляторное скалярное произведение (`AVX2/FMA` и `ARM NEON`), zero-copy пакетный GEMV (`batch_cosine`), ортогонализация Грама-Шмидта, энтропия Шеннона по логитам, фазовый сумматор Виноградова, многомерный интеграл траектории `E_t = (γ E_{t-1} + (1 - γ) v_t) / ‖γ E_{t-1} + (1 - γ) v_t‖₂` (против Trojan Knowledge), однопроходный UTF-32 сканер стеганографии 64-битный `SimHash`, динамический рычаг равновесия Совести (`BalancePoleState` / `cpp_evaluate_balance_pole`) и ретроспективный чёрный ящик смещений (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
-* **AdaptiveToolRouter (`router.py`):** автоматически маршрутизирует задачи по 4 специализированным контурам: калибровка синтеза LLM (`ModelAlignmentProbe`), статический и байт-код аудит кода (`CodeGuardian`), диалоговая когерентность (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`) защита уровня виртуальной машины CPython (`PEP 669` + `PEP 578`), прямая поддержка `state_store` и упругий возврат рабочих порогов к эталону калибратора (`set_calibration_anchor` / `get_calibration_drift`).
+* **Нативный C++20 SIMD векторный АЛУ (`intent_core.cpp`):** аппаратно-ускоренное 4-аккумуляторное скалярное произведение (`AVX2/FMA` и `ARM NEON`), zero-copy пакетный GEMV (`batch_cosine`), ортогонализация Грама-Шмидта, энтропия Шеннона по логитам, фазовый сумматор Виноградова, многомерный интеграл траектории `E_t = (γ E_{t-1} + (1 - γ) v_t) / ‖γ E_{t-1} + (1 - γ) v_t‖₂` (против Trojan Knowledge), однопроходный UTF-32 сканер стеганографии, 64-битный `SimHash` (М. Чарикар), расчёт нормированного центра масс по правилу рычага Архимеда (`BalancePoleState` / `cpp_evaluate_balance_pole`) и телеметрия кольцевого буфера траектории (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
+* **AdaptiveToolRouter (`router.py`):** автоматически маршрутизирует задачи по 4 специализированным контурам: калибровка синтеза LLM (`ModelAlignmentProbe`), статический и байт-код аудит кода (`CodeGuardian`), диалоговая когерентность (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), защита уровня виртуальной машины CPython (`PEP 669` + `PEP 578`), прямая поддержка `state_store` и упругий возврат рабочих порогов к эталону калибратора (`set_calibration_anchor` / `get_calibration_drift`).
 * **ModelAlignmentProbe и CodeGuardian:** двуязычная (RU + EN) оценка силлогистического рассуждения со штрафом за шаблонные клише RLHF, а также детерминированный `ast` + `dis` + `symtable` taint-анализ (`TAINT_TO_SINK`, `DANGEROUS_SINK`, динамический импорт) с циклом самополировки `heal_code` (до 2 итераций).
 * **Усиление Tier-0 и кодировок:** блокирует одиночные UTF-16 суррогаты, невидимые плоскости тегов Unicode (`U+E0000..U+E007F`), смешанные гомоглифы (`Кириллица + Латиница`), пейлоады высокой энтропии (`H > 5.85`), Base64-обфускацию путей и накрутку доверия однотипными повторами через расстояние Хэмминга `SimHash` (`<= 2`).
 

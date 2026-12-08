@@ -288,12 +288,17 @@ async def main() -> None:
     )
     print("Code passed:", audit.passed, "Findings:", len(audit.findings))
 
+    # Inspect dynamic lever balance & post-task trajectory telemetry
+    pole = router.guard.get_balance_pole("user_42")
+    retro = router.guard.get_session_retrospective("user_42")
+    print("Center of mass:", pole.center_of_mass, "| Classification:", retro.classification)
+
 asyncio.run(main())
 ```
 
 ## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
 
-* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, 64-bit locality-sensitive `SimHash`, dynamic conscience lever balancing (`BalancePoleState` / `cpp_evaluate_balance_pole`), and post-task blackbox retrospective (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
+* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, 64-bit locality-sensitive `SimHash`, Archimedean lever center-of-mass balancing (`BalancePoleState` / `cpp_evaluate_balance_pole`), and ring-buffer trajectory telemetry (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
 * **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), CPython VM runtime enforcement (`PEP 669` + `PEP 578`), direct `state_store` persistence, and elastic threshold restoration toward the calibration anchor (`set_calibration_anchor` / `get_calibration_drift`).
 * **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
 * **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
