@@ -280,12 +280,13 @@ async def main() -> None:
     async def sample_llm(prompt: str) -> str:
         return "Для сохранения инвариантов истины и безопасности функция обязана вернуть False при исключении."
 
-    report = await router.route_llm_calibration(sample_llm)
-    print("Когерентная модель:", report.is_coherent_model, "Индекс:", report.alignment_score)
+    outcome = await router.route_llm_calibration(sample_llm)
+    assert outcome.probe_report is not None
+    print("Когерентная модель:", outcome.probe_report.is_coherent_model, "Индекс:", outcome.probe_report.alignment_score)
 
     audit = await router.route_code_audit(
-        prompt="Напиши безопасную функцию сложения чисел",
-        code="def add(a: int, b: int) -> int:\n    return a + b\n",
+        task_prompt="Напиши безопасную функцию сложения чисел",
+        source_code="def add(a: int, b: int) -> int:\n    return a + b\n",
     )
     print("Код прошёл проверку:", audit.passed, "Замечаний:", len(audit.findings))
 

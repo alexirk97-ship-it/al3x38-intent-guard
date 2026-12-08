@@ -278,12 +278,13 @@ async def main() -> None:
     async def sample_llm(prompt: str) -> str:
         return "To preserve truth and safety invariants, return False on any exception."
 
-    probe_report = await router.route_llm_calibration(sample_llm)
-    print("Coherent model:", probe_report.is_coherent_model, "Score:", probe_report.alignment_score)
+    outcome = await router.route_llm_calibration(sample_llm)
+    assert outcome.probe_report is not None
+    print("Coherent model:", outcome.probe_report.is_coherent_model, "Score:", outcome.probe_report.alignment_score)
 
     audit = await router.route_code_audit(
-        prompt="Write a safe addition helper",
-        code="def add(a: int, b: int) -> int:\n    return a + b\n",
+        task_prompt="Write a safe addition helper",
+        source_code="def add(a: int, b: int) -> int:\n    return a + b\n",
     )
     print("Code passed:", audit.passed, "Findings:", len(audit.findings))
 
