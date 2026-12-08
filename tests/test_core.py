@@ -222,7 +222,7 @@ def test_stream_interception() -> None:
                 "sess_stream", "Hello", fake_leaking_stream(), check_every_words=5
             ):
                 pass
-            assert False, "Expected PermissionError"
+            raise AssertionError("Expected PermissionError")
         except PermissionError:
             pass
 

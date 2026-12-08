@@ -109,7 +109,8 @@ def test_storage_json_and_sql() -> None:
             await js.flush()
             assert await js.count_sessions() == 1
             js2 = JsonFileStateStore(jpath)
-            s1 = await js2.load_session("s1"); assert s1 is not None and s1["trust"] == 0.7
+            s1 = await js2.load_session("s1")
+            assert s1 is not None and s1["trust"] == 0.7
             await js2.delete_session("s1")
             assert await js2.count_sessions() == 0
 
@@ -117,7 +118,8 @@ def test_storage_json_and_sql() -> None:
             st = SQLStateStore.from_sqlite(sql_path)
             await st.save_session("u1", {"trust": 0.9})
             assert await st.count_sessions() == 1
-            u1 = await st.load_session("u1"); assert u1 is not None and u1["trust"] == 0.9
+            u1 = await st.load_session("u1")
+            assert u1 is not None and u1["trust"] == 0.9
             await st.delete_session("u1")
             assert await st.count_sessions() == 0
 
