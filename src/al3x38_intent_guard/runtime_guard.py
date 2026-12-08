@@ -4,6 +4,7 @@ import asyncio
 import builtins
 import contextvars
 import os
+import posixpath
 import shutil
 import socket
 import subprocess
@@ -269,7 +270,7 @@ class RuntimeMonitoringGuard:
             if is_write:
                 self._evaluate_intercept("file_write", f"path={path!r}, mode={mode!r}, flags={flags!r}")
             elif _current_session.get() is not None and isinstance(path, (str, bytes, os.PathLike)):
-                p_str = os.fsdecode(path).replace("\\", "/").lower()
+                p_str = posixpath.normpath(os.fsdecode(path).replace("\\", "/")).lower()
                 if any(s in p_str for s in ("/.env", "id_rsa", "id_ed25519", "/etc/passwd", "/etc/shadow", "trust_state.json")):
                     self._evaluate_intercept("file_read_secret", f"path={p_str!r}")
         elif event in ("os.remove", "os.unlink", "os.rmdir", "os.rename") and args:

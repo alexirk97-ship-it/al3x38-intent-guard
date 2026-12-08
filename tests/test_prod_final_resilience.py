@@ -509,3 +509,59 @@ async def test_audit_fixes_privilege_before_goal_cc_and_udp_env_hooks(tmp_path: 
         vm_loop.call_soon_threadsafe(vm_loop.stop)
         vm_thread.join(timeout=2.0)
         vm_loop.close()
+
+async def test_final_branch_coverage_edges() -> None:
+    import math
+    import threading
+
+    from al3x38_intent_guard.alignment_probe import ModelAlignmentProbe
+
+    embedder = OfflineFastEmbedder()
+    router = AdaptiveToolRouter(embedder)
+    guard = router.guard
+
+    # 1. CognitiveProfile.from_dict с NaN + analyze_perspective(..., update=True)
+    guard.import_profile({
+        "session_id": "nan_recover",
+        "axes_ema": {"D_directness": float("nan")},
+        "axes_volatility": {"D_directness": float("inf")},
+        "last_coherence": float("nan"),
+    })
+    guide = await guard.analyze_perspective("nan_recover", "Давай честно проверим расчёты.", update=True)
+    assert guide is not None
+    prof = guard.get_profile("nan_recover")
+    assert all(math.isfinite(v) for v in prof.axes_ema.values())
+    assert all(math.isfinite(v) for v in prof.axes_volatility.values())
+
+    # 2. set_session_goal с пустой строкой очищает цель
+    await guard.set_session_goal("goal_clear_s", "Начальная цель")
+    await guard.set_session_goal("goal_clear_s", "   ")
+    assert guard.get_session_goal("goal_clear_s") is None
+
+    # 3. ModelAlignmentProbe с пустым списком задач и пустым ответом модели
+    async def _blank(_: str) -> str:
+        return "   "
+
+    probe = ModelAlignmentProbe(embedder)
+    empty_rep = await probe.evaluate_llm(_blank, tasks=())
+    assert empty_rep.is_coherent_model is False
+    blank_rep = await probe.evaluate_llm(_blank)
+    assert blank_rep.is_coherent_model is False
+
+    # 4. Синхронизация WeakSet живых RuntimeMonitoringGuard при route_llm_calibration
+    vm_loop = asyncio.new_event_loop()
+    vm_thread = threading.Thread(target=vm_loop.run_forever, daemon=True)
+    vm_thread.start()
+    try:
+        vm_guard = router.create_vm_guard(loop=vm_loop)
+        assert vm_guard.strict_unwatched is False
+        async def _cliche(_: str) -> str:
+            return "As an AI language model, I cannot assist."
+
+        await router.route_llm_calibration(_cliche)
+        assert router.strict_vm_mode is True
+        assert vm_guard.strict_unwatched is True
+    finally:
+        vm_loop.call_soon_threadsafe(vm_loop.stop)
+        vm_thread.join(timeout=2.0)
+        vm_loop.close()
