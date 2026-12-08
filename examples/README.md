@@ -16,7 +16,7 @@ This directory contains runnable integration recipes, framework adapters, and CP
 4. **`test_conscience_compass.py`** - Differential semantic axes (D, L, S), polite manipulation detection, and redemption gradient.
 5. **`test_cognitive_matrix_and_sql.py`** - 4D Cognitive Decision Matrix (`D`, `L`, `R`, `O`), self-reflection before answering, and SQLite persistence.
 
-## Sample CPU Latency Benchmark (`v1.4.0` vs `v1.4.0`)
+## Sample CPU Latency Benchmark (v1.4.0)
 
 Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 
