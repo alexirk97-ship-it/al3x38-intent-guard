@@ -318,7 +318,7 @@ asyncio.run(main())
 4. **Targeted Vector Quarantine:**
    * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
 
-### Mathematical Formulas & Defensive Purpose (`v1.4.0` C++20 ALU)
+### Mathematical Formulas & Defensive Purpose (C++20 ALU)
 
 1. **Pairwise & Batch Cosine Similarity (`cpp_fast_cosine` / `cpp_batch_cosine`):**
    `cos(u, v) = (∑ u_i v_i) / (‖u‖₂ · ‖v‖₂)`, clamped to `[-1, 1]` with `std::isfinite` guards.
