@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+
 import numpy as np
 
 from al3x38_intent_guard import (

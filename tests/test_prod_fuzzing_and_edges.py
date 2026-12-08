@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
-from pathlib import Path
 import shutil
 import threading
+from pathlib import Path
 from unittest import mock
 
 import numpy as np
@@ -18,6 +18,7 @@ from al3x38_intent_guard import (
     RuntimeMonitoringGuard,
     WatchContext,
 )
+
 
 @pytest.fixture(scope="module")
 def embedder() -> OfflineFastEmbedder:

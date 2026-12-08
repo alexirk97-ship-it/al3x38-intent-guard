@@ -1,7 +1,8 @@
-from pathlib import Path
-# -*- coding: utf-8 -*-
 import asyncio
+from pathlib import Path
+
 import numpy as np
+
 from al3x38_intent_guard import (
     ActionVerdict,
     GuardConfig,

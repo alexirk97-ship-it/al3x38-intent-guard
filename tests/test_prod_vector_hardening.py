@@ -12,6 +12,7 @@ from al3x38_intent_guard import (
     StepTelemetry,
 )
 
+
 @pytest.fixture(scope="module")
 def embedder() -> OfflineFastEmbedder:
     return OfflineFastEmbedder()

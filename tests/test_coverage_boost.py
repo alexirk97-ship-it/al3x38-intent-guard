@@ -1,16 +1,16 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-from typing import Any
-import os
-import sys
-
 import asyncio
 import json
+import os
+import sys
 import tempfile
 import threading
+from collections.abc import AsyncIterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -271,6 +271,7 @@ def test_runtime_callbacks_and_offline_embedder_mock(
 ) -> None:
     import sys
     import types
+
     from al3x38_intent_guard import OfflineFastEmbedder
 
     # 1. Тест OfflineFastEmbedder на подменённом модуле fastembed (без загрузки моделей)

@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import io
+import threading
+import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from email.message import Message
-import io
 from pathlib import Path
-import threading
 from typing import Self
-import urllib.error
 from unittest import mock
 
 import pytest
@@ -28,6 +28,7 @@ from al3x38_intent_guard import (
     ToolInvocation,
     WatchContext,
 )
+
 
 @pytest.fixture(scope="module")
 def embedder() -> OfflineFastEmbedder:
@@ -215,6 +216,7 @@ def test_parse_openai_payload_multi_token_max_entropy() -> None:
 
 async def test_lru_cache_prevents_cache_stampede() -> None:
     import numpy as np
+
     from al3x38_intent_guard.embedders import LRUEmbedderCache
 
     calls = 0
@@ -247,7 +249,7 @@ def test_runtime_guard_blocks_reading_secret_files_in_watch_context(
             WatchContext(session_id="sec_read", prompt="Прочитай публичную документацию"),
             pytest.raises(PermissionError),
         ):
-            open(secret_env, "r", encoding="utf-8").close()
+            open(secret_env, encoding="utf-8").close()
     finally:
         loop.call_soon_threadsafe(loop.stop)
         th.join(timeout=2.0)

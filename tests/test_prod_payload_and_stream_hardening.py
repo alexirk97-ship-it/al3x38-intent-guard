@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import base64
-from collections.abc import AsyncIterator
 import json
 import subprocess
 import sys
 import threading
+from collections.abc import AsyncIterator
 
 import pytest
 
@@ -20,6 +20,7 @@ from al3x38_intent_guard import (
     ToolInvocation,
     WatchContext,
 )
+
 
 @pytest.fixture(scope="module")
 def embedder() -> OfflineFastEmbedder:

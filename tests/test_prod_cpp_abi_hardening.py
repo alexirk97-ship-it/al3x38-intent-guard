@@ -1,13 +1,14 @@
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
 import math
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
 
 import al3x38_intent_guard.native_bridge as nb
 from al3x38_intent_guard import ActionVerdict, GuardConfig, IntentGuardCore, OfflineFastEmbedder, StepTelemetry
+
 
 @pytest.mark.parametrize("poison_val", [float("nan"), float("inf"), float("-inf"), 1e-315])
 def test_cpp_never_propagates_nan_or_inf_in_cosine_and_entropy(poison_val: float) -> None:

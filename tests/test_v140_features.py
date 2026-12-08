@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
 import os
 import threading
+from collections.abc import AsyncIterator
 from unittest import mock
+
 import numpy as np
 import pytest
 
@@ -21,9 +22,9 @@ from al3x38_intent_guard import (
     OfflineFastEmbedder,
     RuntimeMonitoringGuard,
     StepTelemetry,
+    StructuralCodeAnalyzer,
     ToolInvocation,
     WatchContext,
-    StructuralCodeAnalyzer,
     __version__,
     evaluate_invariant_balance,
     fast_cosine,
@@ -32,6 +33,7 @@ from al3x38_intent_guard import (
     is_native_accelerated,
     vinogradov_phase_check,
 )
+
 
 def test_v140_native_math_and_fallbacks() -> None:
     assert __version__ == "1.4.0"

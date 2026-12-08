@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
 import os
 import threading
+from collections.abc import AsyncIterator
 
 import numpy as np
 import pytest

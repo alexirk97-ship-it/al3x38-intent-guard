@@ -16,6 +16,7 @@ from al3x38_intent_guard import (
 )
 from al3x38_intent_guard.embedders import LRUEmbedderCache
 
+
 @pytest.fixture(scope="module")
 def embedder() -> OfflineFastEmbedder:
     return OfflineFastEmbedder()

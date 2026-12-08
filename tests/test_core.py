@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-from pathlib import Path
-
 import asyncio
 import math
 import os
 import tempfile
+from collections.abc import AsyncIterator
+from pathlib import Path
+
 import numpy as np
 
 from al3x38_intent_guard import (
