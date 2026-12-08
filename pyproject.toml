@@ -6,13 +6,35 @@ build-backend = "setuptools.build_meta"
 name = "al3x38-intent-guard"
 version = "1.4.0"
 description = "C++20 SIMD Vector Security ALU, CPython VM Guard (PEP 669/578), and AI OS coprocessor layer for autonomous LLM & MCP agents"
-keywords = ["ai-safety", "llm-guardrails", "mcp-security", "vector-alu", "ai-os", "simd", "cpp20", "pep669", "agent-security", "zero-dependency"]
+keywords = [
+    "ai-safety", "llm-guardrails", "prompt-injection", "mcp-security",
+    "agent-guardrails", "agent-security", "ai-alignment", "vector-alu",
+    "ai-os", "ai-coprocessor", "simd", "cpp20", "pep669", "pep578",
+    "runtime-security", "gram-schmidt", "simhash", "zero-dependency",
+]
 readme = "README.md"
 requires-python = ">=3.10"
 license = "LicenseRef-AL3X38-CORE-Custom"
 license-files = ["LICENSE"]
 authors = [{name = "al3x38"}]
 dependencies = ["numpy>=1.24.0"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: C++",
+    "Topic :: Security",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: System :: Operating System Kernels",
+]
 
 [project.optional-dependencies]
 offline = ["fastembed>=0.3.0"]
