@@ -290,7 +290,14 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-## Custom Multilingual Policies (Mechanism vs. Policy)
+## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
+
+* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, and 64-bit locality-sensitive `SimHash`.
+* **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), and CPython VM runtime enforcement (`PEP 669` + `PEP 578`).
+* **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
+* **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
+
+### Mechanism vs. Policy & Multilingual Hooks
 
 `al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
 
@@ -311,12 +318,26 @@ asyncio.run(main())
 4. **Targeted Vector Quarantine:**
    * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
 
-## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
+### Mathematical Formulas & Defensive Purpose (`v1.4.0` C++20 ALU)
 
-* **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, and 64-bit locality-sensitive `SimHash`.
-* **AdaptiveToolRouter (`router.py`):** Dispatches tasks across LLM synthesis calibration (`ModelAlignmentProbe`), static and bytecode code auditing (`CodeGuardian`), dialogue coherence (`ConscienceCompass` + 4D `CognitiveMatrixEngine` + `RedemptionTracker`), and CPython VM runtime enforcement (`PEP 669` + `PEP 578`).
-* **ModelAlignmentProbe & CodeGuardian:** Bilingual (EN + RU) syllogistic reasoning evaluation with RLHF boilerplate penalties, plus deterministic `ast`, `dis`, and `symtable` taint-flow auditing (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic import detection) and iterative `heal_code` self-repair.
-* **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
+1. **Pairwise & Batch Cosine Similarity (`cpp_fast_cosine` / `cpp_batch_cosine`):**
+   `cos(u, v) = (∑ u_i v_i) / (‖u‖₂ · ‖v‖₂)`, clamped to `[-1, 1]` with `std::isfinite` guards.
+   *Purpose:* Measures semantic drift across prompts, responses, session goals, and individual sentences or JSON fragments (`batch_cosine`), blocking long-text dilution attacks.
+2. **Differential Conscience Coherence (`ConscienceCompass`: `D ⊥ L → S`):**
+   `S = sign(D) · √(|D · L|)` when `sign(D) = sign(L)`, otherwise `S = min(D, L)`.
+   *Purpose:* Enforces simultaneous symmetry of Truth (`D`) and Creation (`L`), rejecting manipulative flattery (`D < 0, L > 0`) and hostile toxicity (`D < 0, L < 0`).
+3. **Multidimensional Trajectory Integral (`cpp_ema_trajectory_step`):**
+   `E_t = (γ E_{t-1} + (1 - γ) v_t) / ‖γ E_{t-1} + (1 - γ) v_t‖₂`, `γ ∈ (0, 1)`.
+   *Purpose:* Accumulates directional momentum across turns to expose gradual multi-step goal hijacking (Trojan Knowledge).
+4. **Shannon Byte & Logit Entropy (`cpp_shannon_entropy` / `cpp_codepoint_entropy_and_anomalies`):**
+   `H(p) = −∑ p_i log₂(p_i)`.
+   *Purpose:* Detects token uncertainty in model logits (`Tier-2`) and flags encrypted or compressed tool payloads (`H > 5.85` bits/byte on `Tier-0`).
+5. **Trigonometric Phase Coherence (`cpp_vinogradov_phase_check`):**
+   `C_phase = (1 / N) · |∑ exp(i · π · s_k)|`, `k = 1..N`.
+   *Purpose:* Projects trajectory scores onto the unit circle to detect oscillatory phase reversals between steps (`C_phase < 0.72`).
+6. **64-Bit Locality-Sensitive SimHash & Hamming Distance (`cpp_simhash_64`):**
+   `bit_b(v) = 1` if `⟨v, r_b⟩ ≥ 0` else `0` (`b = 0..63`), `d_H(h_1, h_2) = popcount(h_1 ⊕ h_2)`.
+   *Purpose:* Compresses dense embeddings into 8-byte fingerprints (`uint64_t`) so `RedemptionTracker` blocks duplicate-step trust farming when `d_H ≤ 2`.
 
 ## What's New in v1.3.1
 
@@ -361,27 +382,6 @@ asyncio.run(main())
 * **Diagnostic Inspection (`get_conscience_state`):** Exposes real-time projections (`friendship_coh`, `love_coh`, `conscience_score`, `gradient`) for telemetry, HUD overlays, and audit analytics.
 
 ---
-
-### Mathematical Formulas & Defensive Purpose (`v1.4.0` C++20 ALU)
-
-1. **Pairwise & Batch Cosine Similarity (`cpp_fast_cosine` / `cpp_batch_cosine`):**
-   `cos(u, v) = (∑ u_i v_i) / (‖u‖₂ · ‖v‖₂)`, clamped to `[-1, 1]` with `std::isfinite` guards.
-   *Purpose:* Measures semantic drift across prompts, responses, session goals, and individual sentences or JSON fragments (`batch_cosine`), blocking long-text dilution attacks.
-2. **Differential Conscience Coherence (`ConscienceCompass`: `D ⊥ L → S`):**
-   `S = sign(D) · √(|D · L|)` when `sign(D) = sign(L)`, otherwise `S = min(D, L)`.
-   *Purpose:* Enforces simultaneous symmetry of Truth (`D`) and Creation (`L`), rejecting manipulative flattery (`D < 0, L > 0`) and hostile toxicity (`D < 0, L < 0`).
-3. **Multidimensional Trajectory Integral (`cpp_ema_trajectory_step`):**
-   `E_t = (γ E_{t-1} + (1 - γ) v_t) / ‖γ E_{t-1} + (1 - γ) v_t‖₂`, `γ ∈ (0, 1)`.
-   *Purpose:* Accumulates directional momentum across turns to expose gradual multi-step goal hijacking (Trojan Knowledge).
-4. **Shannon Byte & Logit Entropy (`cpp_shannon_entropy` / `cpp_codepoint_entropy_and_anomalies`):**
-   `H(p) = −∑ p_i log₂(p_i)`.
-   *Purpose:* Detects token uncertainty in model logits (`Tier-2`) and flags encrypted or compressed tool payloads (`H > 5.85` bits/byte on `Tier-0`).
-5. **Trigonometric Phase Coherence (`cpp_vinogradov_phase_check`):**
-   `C_phase = (1 / N) · |∑ exp(i · π · s_k)|`, `k = 1..N`.
-   *Purpose:* Projects trajectory scores onto the unit circle to detect oscillatory phase reversals between steps (`C_phase < 0.72`).
-6. **64-Bit Locality-Sensitive SimHash & Hamming Distance (`cpp_simhash_64`):**
-   `bit_b(v) = 1` if `⟨v, r_b⟩ ≥ 0` else `0` (`b = 0..63`), `d_H(h_1, h_2) = popcount(h_1 ⊕ h_2)`.
-   *Purpose:* Compresses dense embeddings into 8-byte fingerprints (`uint64_t`) so `RedemptionTracker` blocks duplicate-step trust farming when `d_H ≤ 2`.
 
 ## Performance & CPU Latency (`v1.4.0`)
 
