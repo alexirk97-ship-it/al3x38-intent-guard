@@ -11,7 +11,7 @@
 [![GitHub stars](https://img.shields.io/github/stars/alexirk97-ship-it/al3x38-intent-guard?style=flat&color=yellow)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/stargazers)
 [![Tests](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml)
 
-**`al3x38-intent-guard`** is an asynchronous behavioral guardrail and vector coherence compass for LLM agents in Python. Instead of relying on brittle keyword blacklists, it verifies **deep semantic alignment** between the user's original intent, the session's long-term goal, the model's response, and privileged system actions (`Function Calling`).
+**`al3x38-intent-guard`** is a zero-dependency **C++20 SIMD Vector Security ALU** and **CPython VM Guard (`PEP 669` + `PEP 578`)** for autonomous AI agents. Built on OS microkernel principles (*Mechanism vs. Policy*), it pairs with Linux as a deterministic security coprocessor for AI Operating Systems  replacing heavy GPU classifier pipelines with deterministic linear algebra (`AVX2/FMA` & `ARM NEON`), Gram-Schmidt axis orthogonalization, and bytecode-level execution sandboxing in **`< 0.1 ms`** on standard CPUs.
 
 ---
 
@@ -63,6 +63,12 @@ The native C++20 kernel (`intent_core.cpp`) is compiled with cross-platform SIMD
 | **Python 3.10 - 3.11** | Active (auto-fallback to NumPy) | Active | Not available (requires 3.12+) | Full 10-tier pipeline, AST/Taint audit, and `PEP 578` OS hooks run natively; `PEP 669` bytecode tracing is skipped cleanly. |
 | **Python 3.12 - 3.14+** | Active (auto-fallback to NumPy) | Active | Active (`tool_id=2..5`) | Complete feature set including zero-overhead CPython VM `CALL` interception alongside `coverage.py` (`tool_id=1`). |
 | **No C++ Compiler / Read-Only FS** | Pure NumPy Fallback (`1e-12` parity) | Active | Active on 3.12+ | Degrades gracefully to pure NumPy without startup failure if binary artifacts and C++ compilers are unavailable. |
+
+### Core Deployment Scenarios (AI OS Coprocessor & Guardrail Runtime)
+
+* **Autonomous Agents & MCP Servers:** Prevents indirect prompt injections and tool poisoning (`rm_dir`, unauthorized `open()`, `socket.connect`) at the CPython bytecode and OS syscall boundary.
+* **Linux + C++20 AI OS Coprocessor & Edge (Air-Gapped, On-Premise, Raspberry Pi):** Runs 100% locally with zero cloud calls and zero heavy ML dependencies (only `numpy` + self-compiling C++20 ALU).
+* **Model-Agnostic Math Coprocessor:** Accepts embeddings and logits from any backend (`Ollama`, `ONNX`, `vLLM`, `OpenAI`, or external NLI cross-encoders via `gray_zone_judge`).
 
 ## Installation
 

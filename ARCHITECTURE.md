@@ -26,6 +26,15 @@ Like an operating system microkernel or a processor ALU, the core engine contain
 
 ---
 
+
+### 2.1. OS Privilege Ring Analogy & Linux + C++20 AI OS Coprocessor Architecture
+
+Paired with a Linux microkernel or container runtime, `al3x38-intent-guard` acts as a deterministic mathematical coprocessor and execution hypervisor for an AI Operating System:
+
+* **Ring 0 (Kernel / C++20 ALU + VM Hooks):** `native/intent_core.cpp` (stateless linear algebra with zero I/O or external dependencies) + `RuntimeMonitoringGuard` (`PEP 669` + `PEP 578`). Enforces physical syscall and bytecode boundaries.
+* **Syscall Boundary (`IntentGuardCore.check` + `AdaptiveToolRouter`):** Single deterministic verification gateway mediating every agent turn, tool invocation, and stream chunk.
+* **Ring 3 (User Space / Pluggable Drivers):** Hot-swappable embedding drivers (`Ollama`, `ONNX`, `vLLM`, `OpenAI`), persistence drivers (`JSON`, `SQLite`, `PostgreSQL`, `Redis`), and external logical arbiters (`gray_zone_judge` / NLI cross-encoders).
+
 ## 3. Five Mathematical Invariants
 
 ### I. Multi-Channel Geometric Measurement (Language & Domain Agnostic)

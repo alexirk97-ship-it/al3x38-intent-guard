@@ -19,6 +19,9 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 
 ---
 
+
+**Scope & Operational Boundaries (AI OS Coprocessor Model):** The C++20 SIMD Vector Security ALU governs intent geometry, information entropy, differential conscience equilibrium, and CPython VM execution isolation in `< 0.1 ms` on standard CPUs (serving as a deterministic security coprocessor alongside Linux for AI OS deployments). For deep factual verification or multi-hop domain reasoning in borderline cases, the kernel provides the pluggable `gray_zone_judge` extension slot for external NLI cross-encoders or LLM arbiters.
+
 ## 2. Mathematical Foundation
 
 The architecture translates natural behavioral and ethical invariants (truthfulness, constructive intent, trust, semantic alignment, and risk) into strictly computable mathematical metrics.
