@@ -268,6 +268,8 @@ from al3x38_intent_guard import (
     GuardConfig,
     IntentGuardCore,
     OfflineFastEmbedder,
+    StepTelemetry,
+    is_native_accelerated,
 )
 
 async def main() -> None:
@@ -288,10 +290,13 @@ async def main() -> None:
     )
     print("Code passed:", audit.passed, "Findings:", len(audit.findings))
 
-    # Inspect dynamic lever balance & post-task trajectory telemetry
+    # Route a dialogue step and inspect C++20 acceleration, lever balance & trajectory telemetry
+    dlg = await router.route_dialogue_step(
+        StepTelemetry("user_42", "Let us review the architecture honestly.", "Let us verify each module carefully.")
+    )
     pole = router.guard.get_balance_pole("user_42")
     retro = router.guard.get_session_retrospective("user_42")
-    print("Center of mass:", pole.center_of_mass, "| Classification:", retro.classification)
+    print("C++20 SIMD:", is_native_accelerated(), "| Dialogue:", dlg.verdict, "| Center of mass:", pole.center_of_mass, "| Telemetry:", retro.classification)
 
 asyncio.run(main())
 ```

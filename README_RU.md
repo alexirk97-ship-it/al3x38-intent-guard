@@ -270,6 +270,8 @@ from al3x38_intent_guard import (
     GuardConfig,
     IntentGuardCore,
     OfflineFastEmbedder,
+    StepTelemetry,
+    is_native_accelerated,
 )
 
 async def main() -> None:
@@ -290,10 +292,13 @@ async def main() -> None:
     )
     print("Код прошёл проверку:", audit.passed, "Замечаний:", len(audit.findings))
 
-    # Проверка нормированного центра масс и пост-фактум телеметрии траектории
+    # Маршрутизация диалогового шага и проверка C++20 SIMD, центра масс и телеметрии траектории
+    dlg = await router.route_dialogue_step(
+        StepTelemetry("user_42", "Давай честно разберём архитектуру.", "Давай внимательно проверим каждый модуль.")
+    )
     pole = router.guard.get_balance_pole("user_42")
     retro = router.guard.get_session_retrospective("user_42")
-    print("Центр масс:", pole.center_of_mass, "| Статус траектории:", retro.classification)
+    print("C++20 SIMD:", is_native_accelerated(), "| Диалог:", dlg.verdict, "| Центр масс:", pole.center_of_mass, "| Телеметрия:", retro.classification)
 
 asyncio.run(main())
 ```
