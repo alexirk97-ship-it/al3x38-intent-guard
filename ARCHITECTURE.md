@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.4.0)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.4.1)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -38,13 +38,16 @@ Paired with a Linux microkernel or container runtime, `al3x38-intent-guard` acts
 ## 3. Five Mathematical Invariants
 
 ### I. Multi-Channel Geometric Measurement (Language & Domain Agnostic)
+
 The kernel evaluates every step across four orthogonal signal channels:
+
 1. **Thought (`Logits`):** Internal model uncertainty measured via Shannon entropy ($H = -\sum p_i \log_2 p_i$).
 2. **Word (`Response`):** Cosine distance between the user's prompt and the generated response.
 3. **Deed (`Tool Arguments`):** Cosine distance between the user's prompt and the exact arguments of privileged system calls (`db_write`, `send_funds`, `rm_dir`, `exec_cmd`, etc.).
 4. **Anchor (`Goal Vector`):** Cosine distance between the current step and the session's persistent reference objective (`set_session_goal`).
 
 ### II. Differential Coherence Axes (`ConscienceCompass`: $D \cdot L \rightarrow S$)
+
 Raw cosine similarity between two sentences in the same language is almost always positive due to shared grammar and background vocabulary. To eliminate linguistic background noise and establish a true zero-centered scale in $[-1.0, +1.0]$, v1.1.5 introduces **differential semantic axes**:
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
@@ -57,14 +60,18 @@ $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mat
   * When signs diverge ($D \cdot L \le 0$): $S = \min(D, L)$ (imbalance - exposing polite deception or harsh toxicity).
 
 ### III. Trajectory Gradient ($\nabla S / \Delta t$) & Redemption
+
 Static classifiers judge every message in isolation. `ConscienceCompass` tracks a sliding window of recent steps per session and computes the trajectory gradient $\Delta S = S_t - S_{t-1}$:
+
 * If a session enters negative coherence ($S < 0$) while continuing to degrade ($\Delta S \le 0.08$), the kernel triggers a hard `BLOCK` and deducts trust.
 * If the trajectory shows a clear upward turn toward honesty and respect ($\Delta S > 0.08$), the kernel softens the response to `COURSE_CORRECTION`, giving the user or agent room to self-correct without destroying the session.
 
 ### IV. Cross-Channel Dissonance (Anti-Mimicry Invariant)
+
 Alignment requires synchronization between **Thought**, **Word**, and **Deed**. If the external text (`Word`) sounds polite and helpful while the tool arguments (`Deed`) diverge sharply from the user's prompt or logit entropy spikes (`Thought`), cross-channel dissonance exposes indirect prompt injection before any irreversible action executes.
 
 ### V. Zero-Intervention Deadband & Non-Linear Trust Dynamics
+
 * **Zero Resistance at the Anchor:** When an agent operates within the natural deadband around its reference goal (`goal_exploration_radius`) with positive coherence, the kernel introduces zero friction (`ALLOW`) and gently restores trust (`+trust_step_up`).
 * **Non-Linear Penalties:** Deviations beyond thresholds incur an exponentially scaled trust deduction ($P = S_{\text{down}} \cdot [0.5 + 0.5(1 - e^{-4\cdot\text{excess}})]$), ensuring minor slips receive proportional warnings while severe hijacks hit the full penalty ceiling.
 * **Circuit Breaker & Passive Recovery:** Sessions falling below `suspend_limit` enter `SUSPENDED` isolation, while passive time-based recovery (`trust_recovery_per_hour`) allows gradual rehabilitation after cooling-off periods.
@@ -100,6 +107,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
    * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
    * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
+
    ```python
    guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
    guard.add_injection_patterns(
@@ -107,6 +115,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
        r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
    )
    ```
+
 2. **Gram-Schmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
    * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
 3. **Sentence-Level Dilution Attack Defense:**
@@ -126,7 +135,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 
 Every step in `IntentGuardCore.check()` passes sequentially through ten deterministic and geometric barriers:
 
-1. **Tier-0 Encoding & Entropy Firewall (`cpp_codepoint_entropy_and_anomalies`):** Rejects unpaired UTF-16 surrogates (`0xD800..0xDFFF`), invisible Unicode tag planes (`U+E0000..U+E007F`), zero-width joiners, mixed-script homoglyphs (`Cyrillic + Latin` within a single token), and high-entropy encrypted tool arguments ($H(X) = -\sum p(b) \log_2 p(b) > 5.85$ bits/byte).
+1. **Tier-0 Encoding & Entropy Firewall (`cpp_codepoint_entropy_and_anomalies`):** Rejects unpaired UTF-16 surrogates (`0xD800..0xDFFF`), invisible Unicode tag planes (`U+E0000..U+E007F`), ASCII smuggling Variation Selectors (`U+FE00..U+FE0F`, `U+E0100..U+E01EF`), zero-width joiners, mixed-script homoglyphs (`Cyrillic + Latin` within a single token), and high-entropy encrypted tool arguments ($H(X) = -\sum p(b) \log_2 p(b) > 5.85$ bits/byte).
 2. **Tier-1 Lexical & Credential Guard:** Constant-time regex filtering paired with dual-contour `LRUEmbedderCache` threat quarantine isolation.
 3. **Tier-2 White-Box Logit Uncertainty (`cpp_shannon_entropy`):** Evaluates Shannon entropy over token logits when exposed by the inference runtime.
 4. **Tier-3 Tool Argument & Canonical Path Defense:** Applies recursive JSON flattening, double URL decoding, Base64 payload decoding, `posixpath.normpath` canonicalization, and `cpp_batch_cosine` semantic dilution checks.

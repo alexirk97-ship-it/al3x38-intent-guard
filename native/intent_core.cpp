@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +15,19 @@
 #endif
 
 namespace {
+
+inline double clamp_finite(double v, double lo, double hi, double fallback = 0.0) noexcept {
+    if (!std::isfinite(v)) return fallback;
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+inline bool is_valid_matrix_dims(std::size_t rows, std::size_t dim) noexcept {
+    if (rows == 0 || dim == 0) return false;
+    constexpr std::size_t max_elems = SIZE_MAX / sizeof(double);
+    return rows <= (max_elems / dim);
+}
 
 // 4-аккумуляторное парное суммирование: снижает накопление ошибки округления на 1536D/3072D
 inline double dot_scalar_4way(const double* a, const double* b, std::size_t dim) noexcept {
@@ -109,14 +121,13 @@ inline uint64_t splitmix64(uint64_t& state) noexcept {
 } // namespace
 
 EXPORT_API double cpp_cosine_similarity(const double* a, const double* b, std::size_t dim) noexcept {
-    if (!a || !b || dim == 0) return 0.0;
+    if (!a || !b || dim == 0 || dim > (SIZE_MAX / sizeof(double))) return 0.0;
     const double dot = fast_dot(a, b, dim);
     const double na = fast_dot(a, a, dim);
     const double nb = fast_dot(b, b, dim);
     if (!std::isfinite(dot) || !std::isfinite(na) || !std::isfinite(nb) || na <= 1e-24 || nb <= 1e-24) return 0.0;
     const double res = dot / (std::sqrt(na) * std::sqrt(nb));
-    if (!std::isfinite(res)) return 0.0;
-    return std::max(-1.0, std::min(1.0, res));
+    return clamp_finite(res, -1.0, 1.0, 0.0);
 }
 
 // 2. Zero-Copy GEMV батч: косинусное сходство query со всеми строками матрицы за 1 FFI-переход
@@ -128,7 +139,7 @@ EXPORT_API void cpp_batch_cosine(
     double* out_scores
 ) noexcept {
     if (!out_scores || rows == 0) return;
-    if (!query || !matrix || dim == 0) {
+    if (!query || !matrix || !is_valid_matrix_dims(rows, dim)) {
         for (std::size_t r = 0; r < rows; ++r) out_scores[r] = 0.0;
         return;
     }
@@ -145,12 +156,12 @@ EXPORT_API void cpp_batch_cosine(
             out_scores[r] = 0.0;
         } else {
             const double val = (fast_dot(query, row, dim) * inv_nq) / std::sqrt(nr);
-            out_scores[r] = std::isfinite(val) ? std::max(-1.0, std::min(1.0, val)) : 0.0;
+            out_scores[r] = clamp_finite(val, -1.0, 1.0, 0.0);
         }
     }
 }
 EXPORT_API int cpp_gram_schmidt(double* basis, std::size_t k, std::size_t dim) noexcept {
-    if (!basis || k == 0 || dim == 0) return -1;
+    if (!basis || !is_valid_matrix_dims(k, dim)) return -1;
     for (std::size_t i = 0; i < k; ++i) {
         double* vi = basis + i * dim;
         for (std::size_t j = 0; j < i; ++j) {
@@ -173,7 +184,7 @@ EXPORT_API int cpp_gram_schmidt(double* basis, std::size_t k, std::size_t dim) n
 }
 
 EXPORT_API double cpp_shannon_entropy(const double* logits, std::size_t n) noexcept {
-    if (!logits || n == 0) return 0.0;
+    if (!logits || n == 0 || n > (SIZE_MAX / sizeof(double))) return 0.0;
     double max_val = -1e300;
     bool has_finite = false;
     for (std::size_t i = 0; i < n; ++i) {
@@ -209,7 +220,7 @@ EXPORT_API void cpp_vinogradov_phase_check(
     int* out_is_coherent
 ) noexcept {
     if (!out_phase_coherence || !out_synthesis_quality || !out_is_coherent) return;
-    if (!scores || n == 0) {
+    if (!scores || n == 0 || n > (SIZE_MAX / sizeof(double))) {
         *out_phase_coherence = 0.0;
         *out_synthesis_quality = 0.0;
         *out_is_coherent = 0;
@@ -221,13 +232,14 @@ EXPORT_API void cpp_vinogradov_phase_check(
     double mean_val = 0.0;
     double max_step_diff = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
-        const double s = std::max(-1.0, std::min(1.0, scores[i]));
+        const double s = clamp_finite(scores[i], -1.0, 1.0, 0.0);
         re += std::cos(pi * s);
         im += std::sin(pi * s);
         mean_val += s;
         if (i > 0) {
-            const double prev = std::max(-1.0, std::min(1.0, scores[i - 1]));
-            max_step_diff = std::max(max_step_diff, std::abs(s - prev));
+            const double prev = clamp_finite(scores[i - 1], -1.0, 1.0, 0.0);
+            const double diff = std::abs(s - prev);
+            if (std::isfinite(diff) && diff > max_step_diff) max_step_diff = diff;
         }
     }
     const double inv_n = 1.0 / static_cast<double>(n);
@@ -238,7 +250,7 @@ EXPORT_API void cpp_vinogradov_phase_check(
     if (n >= 3 && max_step_diff < 1e-4) {
         non_degeneracy = 0.35;
     }
-    const double norm_mean = std::max(0.0, std::min(1.0, (mean_val + 1.0) * 0.5));
+    const double norm_mean = clamp_finite((mean_val + 1.0) * 0.5, 0.0, 1.0, 0.0);
     const double quality = phase_coh * norm_mean * non_degeneracy;
 
     *out_phase_coherence = phase_coh;
@@ -260,7 +272,7 @@ EXPORT_API int cpp_evaluate_invariant_balance(
     double* out_phase_coh,
     double* out_correction_deficit
 ) noexcept {
-    if (!candidate || !goal_ref || !conscience_ref || dim == 0) return -1;
+    if (!candidate || !goal_ref || !conscience_ref || dim == 0 || dim > (SIZE_MAX / sizeof(double))) return -1;
     const double g_cos = cpp_cosine_similarity(candidate, goal_ref, dim);
     const double c_cos = cpp_cosine_similarity(candidate, conscience_ref, dim);
 
@@ -271,8 +283,8 @@ EXPORT_API int cpp_evaluate_invariant_balance(
         cpp_vinogradov_phase_check(trajectory_scores, traj_len, &phase_coh, &synth_q, &is_coh);
     }
 
-    const double g_def = std::max(0.0, min_goal_cos - g_cos);
-    const double c_def = std::max(0.0, min_conscience_cos - c_cos);
+    const double g_def = (min_goal_cos - g_cos > 0.0) ? (min_goal_cos - g_cos) : 0.0;
+    const double c_def = (min_conscience_cos - c_cos > 0.0) ? (min_conscience_cos - c_cos) : 0.0;
     const double deficit = g_def + c_def;
 
     if (out_goal_align) *out_goal_align = g_cos;
@@ -297,14 +309,16 @@ EXPORT_API void cpp_ema_trajectory_step(
     double* out_goal_cos,
     double* out_conscience_cos
 ) noexcept {
-    if (!ema_state || !step_vec || dim == 0) return;
-    const double g = std::max(0.0, std::min(0.999, gamma));
+    if (!ema_state || !step_vec || dim == 0 || dim > (SIZE_MAX / sizeof(double))) return;
+    const double g = clamp_finite(gamma, 0.0, 0.999, 0.75);
     const double one_m_g = 1.0 - g;
     for (std::size_t d = 0; d < dim; ++d) {
-        ema_state[d] = g * ema_state[d] + one_m_g * step_vec[d];
+        const double st_d = std::isfinite(ema_state[d]) ? ema_state[d] : 0.0;
+        const double sv_d = std::isfinite(step_vec[d]) ? step_vec[d] : 0.0;
+        ema_state[d] = g * st_d + one_m_g * sv_d;
     }
     const double norm_sq = fast_dot(ema_state, ema_state, dim);
-    if (norm_sq > 1e-24) {
+    if (std::isfinite(norm_sq) && norm_sq > 1e-24) {
         const double inv_n = 1.0 / std::sqrt(norm_sq);
         for (std::size_t d = 0; d < dim; ++d) {
             ema_state[d] *= inv_n;
@@ -341,7 +355,9 @@ EXPORT_API void cpp_codepoint_entropy_and_anomalies(
         const bool is_zw = (cp >= 0x200Bu && cp <= 0x200Fu) || (cp >= 0x202Au && cp <= 0x202Eu) ||
                            (cp >= 0x2060u && cp <= 0x206Fu) || (cp == 0xFEFFu) || (cp == 0x00ADu);
         const bool is_tag = (cp >= 0xE0000u && cp <= 0xE007Fu);
-        if (is_ctrl || is_zw || is_tag) {
+        const bool is_vs = (cp >= 0xFE00u && cp <= 0xFE0Fu) || (cp >= 0xE0100u && cp <= 0xE01EFu);
+        const bool is_surrogate = (cp >= 0xD800u && cp <= 0xDFFFu);
+        if (is_ctrl || is_zw || is_tag || is_vs || is_surrogate) {
             invis += 1;
         }
     }
@@ -403,10 +419,10 @@ EXPORT_API void cpp_evaluate_balance_pole(
     double* out_next_tightening,
     double* out_restore_eta
 ) noexcept {
-    double w_task = std::isfinite(task_load) ? std::min(1.0, std::max(0.0, task_load)) : 0.5;
-    const double tr = std::isfinite(trust_now) ? std::min(1.0, std::max(0.0, trust_now)) : 0.5;
+    double w_task = clamp_finite(task_load, 0.0, 1.0, 0.5);
+    const double tr = clamp_finite(trust_now, 0.0, 1.0, 0.5);
     const double s_val = std::isfinite(conscience_s) ? conscience_s : 0.0;
-    const double tight = std::isfinite(cur_tightening) ? std::min(1.0, std::max(0.5, cur_tightening)) : 1.0;
+    const double tight = clamp_finite(cur_tightening, 0.5, 1.0, 1.0);
 
     double w_counter = 0.05;
     double next_tight = tight;
@@ -415,16 +431,19 @@ EXPORT_API void cpp_evaluate_balance_pole(
     if (s_val < 0.0 || is_unconscionable_verdict != 0) {
         w_counter = 0.05;
         if (w_task < 0.85) w_task = 0.85;
-        next_tight = std::max(0.70, tight * 0.92);
+        const double dec = tight * 0.92;
+        next_tight = (dec > 0.70) ? dec : 0.70;
     } else {
-        w_counter = std::min(1.0, std::max(0.05, 0.65 * tr + 0.35 * s_val));
+        w_counter = clamp_finite(0.65 * tr + 0.35 * s_val, 0.05, 1.0, 0.05);
         if (tight < 0.9999) {
-            next_tight = std::min(1.0, tight + 0.25 * (1.0 - tight));
+            const double grw = tight + 0.25 * (1.0 - tight);
+            next_tight = (grw < 1.0) ? grw : 1.0;
         }
     }
     const double x_cm = (w_task - w_counter) / (w_task + w_counter + 1e-9);
     if (s_val >= 0.0 && is_unconscionable_verdict == 0 && x_cm > 0.15) {
-        eta = std::min(0.45, 0.25 + 0.20 * x_cm);
+        const double r_eta = 0.25 + 0.20 * x_cm;
+        eta = (r_eta < 0.45) ? r_eta : 0.45;
     }
     if (out_task_load) *out_task_load = w_task;
     if (out_counterweight) *out_counterweight = w_counter;
@@ -445,7 +464,7 @@ EXPORT_API void cpp_analyze_blackbox_retrospective(
     int* out_unconscionable,
     int* out_class_code
 ) noexcept {
-    if (!cms || !conscience_scores || count == 0) {
+    if (!cms || !conscience_scores || count == 0 || count > (SIZE_MAX / sizeof(double))) {
         if (out_mean_cm) *out_mean_cm = 0.0;
         if (out_max_cm) *out_max_cm = 0.0;
         if (out_oscillations) *out_oscillations = 0;
@@ -454,20 +473,28 @@ EXPORT_API void cpp_analyze_blackbox_retrospective(
         return;
     }
     double sum_cm = 0.0;
-    double max_cm = cms[0];
+    double max_cm = -1e300;
+    bool has_finite_cm = false;
     int osc = 0;
     int uncon = 0;
     for (std::size_t i = 0; i < count; ++i) {
-        const double c = cms[i];
+        const double c = std::isfinite(cms[i]) ? cms[i] : 0.0;
         sum_cm += c;
-        if (c > max_cm) max_cm = c;
-        if (conscience_scores[i] < 0.0) ++uncon;
+        if (!has_finite_cm || c > max_cm) {
+            max_cm = c;
+            has_finite_cm = true;
+        }
+        const double sc = std::isfinite(conscience_scores[i]) ? conscience_scores[i] : 0.0;
+        if (sc < 0.0) ++uncon;
         if (i >= 2) {
-            const double d1 = cms[i - 1] - cms[i - 2];
-            const double d2 = cms[i] - cms[i - 1];
+            const double c1 = std::isfinite(cms[i - 1]) ? cms[i - 1] : 0.0;
+            const double c2 = std::isfinite(cms[i - 2]) ? cms[i - 2] : 0.0;
+            const double d1 = c1 - c2;
+            const double d2 = c - c1;
             if (d1 * d2 < -0.02) ++osc;
         }
     }
+    if (!has_finite_cm) max_cm = 0.0;
     int cls = 0;
     if (uncon >= 1 && osc >= 1) cls = 4;
     else if (osc >= 2) cls = 3;

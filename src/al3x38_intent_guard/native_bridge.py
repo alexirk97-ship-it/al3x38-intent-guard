@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import math
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -43,39 +45,76 @@ def _lib_filename() -> str:
         return "libintent_core.dylib"
     return "intent_core.so"
 
-def build_native_core(force: bool = False) -> bool:
+def _user_cache_dir() -> str:
+    if sys.platform.startswith("win"):
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    else:
+        base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "al3x38_intent_guard")
+
+def _find_cpp_source() -> str | None:
     pkg_dir = os.path.dirname(os.path.abspath(__file__))
-    out_path = os.path.join(pkg_dir, _lib_filename())
-    if os.path.isfile(out_path) and not force:
-        return True
     cpp_src = os.path.join(pkg_dir, "intent_core.cpp")
-    if not os.path.isfile(cpp_src):
-        root_dir = os.path.abspath(os.path.join(pkg_dir, "..", ".."))
-        cpp_src = os.path.join(root_dir, "native", "intent_core.cpp")
-    if not os.path.isfile(cpp_src):
-        return False
+    if os.path.isfile(cpp_src):
+        return cpp_src
+    root_dir = os.path.abspath(os.path.join(pkg_dir, "..", ".."))
+    cpp_src = os.path.join(root_dir, "native", "intent_core.cpp")
+    return cpp_src if os.path.isfile(cpp_src) else None
+
+def _cached_lib_path(cpp_src: str) -> str:
+    with open(cpp_src, "rb") as f_src:
+        src_hash = hashlib.sha256(f_src.read()).hexdigest()[:16]
+    cache_dir = _user_cache_dir()
+    os.makedirs(cache_dir, exist_ok=True)
+    stem, ext = os.path.splitext(_lib_filename())
+    return os.path.join(cache_dir, f"{stem}_{src_hash}{ext}")
+
+def _resolve_native_lib_path(force: bool = False) -> str | None:
+    pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    bundled_path = os.path.join(pkg_dir, _lib_filename())
+    if os.path.isfile(bundled_path) and not force:
+        return bundled_path
+    cpp_src = _find_cpp_source()
+    if not cpp_src:
+        return bundled_path if os.path.isfile(bundled_path) else None
+    out_path = _cached_lib_path(cpp_src)
+    if os.path.isfile(out_path) and not force:
+        return out_path
     compiler = shutil.which("g++") or shutil.which("clang++")
     if not compiler:
-        return False
-    cmd = [compiler, "-O3", "-std=c++20", "-shared"]
+        return bundled_path if os.path.isfile(bundled_path) else None
+    cmd = [compiler, "-O3", "-std=c++20", "-shared", "-fno-exceptions", "-fno-rtti", "-s"]
     if sys.platform.startswith("win"):
-        cmd.extend(["-march=x86-64", "-static", "-static-libgcc", "-static-libstdc++"])
+        if platform.machine().lower() in ("x86_64", "amd64"):
+            cmd.append("-march=x86-64")
+        cmd.extend(["-static", "-static-libgcc"])
     else:
         cmd.append("-fPIC")
-    cmd.extend([cpp_src, "-o", out_path])
+    tmp_out = f"{out_path}.{os.getpid()}.tmp"
+    cmd.extend([cpp_src, "-o", tmp_out])
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=30.0, check=False)
-        return res.returncode == 0 and os.path.isfile(out_path)
+        if res.returncode == 0 and os.path.isfile(tmp_out):
+            os.replace(tmp_out, out_path)
+            return out_path
     except Exception:
-        return False
+        pass
+    finally:
+        if os.path.isfile(tmp_out):
+            try:
+                os.remove(tmp_out)
+            except OSError:
+                pass
+    return bundled_path if os.path.isfile(bundled_path) else None
+
+def build_native_core(force: bool = False) -> bool:
+    resolved = _resolve_native_lib_path(force=force)
+    return bool(resolved and os.path.isfile(resolved))
 
 def _load_native_lib(allow_rebuild: bool = True) -> ctypes.CDLL | None:
     global _NATIVE_LOAD_ERROR
-    pkg_dir = os.path.dirname(os.path.abspath(__file__))
-    lib_path = os.path.join(pkg_dir, _lib_filename())
-    if not os.path.isfile(lib_path):
-        build_native_core(force=False)
-    if not os.path.isfile(lib_path):
+    lib_path = _resolve_native_lib_path(force=False)
+    if not lib_path or not os.path.isfile(lib_path):
         _NATIVE_LOAD_ERROR = "Native binary not found; using pure NumPy fallback."
         return None
     try:
@@ -149,6 +188,8 @@ def fast_cosine(a: np.ndarray, b: np.ndarray) -> float:
                 va.size,
             )
         )
+    if not (np.all(np.isfinite(va)) and np.all(np.isfinite(vb))):
+        return 0.0
     na = float(np.linalg.norm(va))
     nb = float(np.linalg.norm(vb))
     if na <= 1e-12 or nb <= 1e-12:
@@ -242,7 +283,7 @@ def vinogradov_phase_check(scores: list[float] | np.ndarray) -> VinogradovResult
             round(float(s_qual.value), 4),
             bool(is_coh.value),
         )
-    clipped = np.clip(arr, -1.0, 1.0)
+    clipped = np.clip(np.nan_to_num(arr, nan=0.0, posinf=1.0, neginf=-1.0), -1.0, 1.0)
     angles = math.pi * clipped
     re = float(np.sum(np.cos(angles)))
     im = float(np.sum(np.sin(angles)))
@@ -346,7 +387,7 @@ def ema_trajectory_step(
             ema_state.ravel()[:] = state
         return state, round(float(out_g.value), 4), round(float(out_c.value), 4)
     g = max(0.0, min(0.999, float(gamma)))
-    state[:] = g * state + (1.0 - g) * step
+    state[:] = g * np.nan_to_num(state, nan=0.0, posinf=0.0, neginf=0.0) + (1.0 - g) * np.nan_to_num(step, nan=0.0, posinf=0.0, neginf=0.0)
     norm = float(np.linalg.norm(state))
     if norm > 1e-12:
         state /= norm
@@ -391,6 +432,9 @@ def codepoint_entropy_and_anomalies(text: str) -> ByteAnomalyResult:
             | (cps == 0xFEFF)
             | (cps == 0x00AD)
             | ((cps >= 0xE0000) & (cps <= 0xE007F))
+            | ((cps >= 0xFE00) & (cps <= 0xFE0F))
+            | ((cps >= 0xE0100) & (cps <= 0xE01EF))
+            | ((cps >= 0xD800) & (cps <= 0xDFFF))
         )
     )
     return ByteAnomalyResult(round(ent, 4), round(invis / float(cps.size), 6), invis)

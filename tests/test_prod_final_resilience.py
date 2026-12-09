@@ -459,8 +459,20 @@ def test_native_core_auto_rebuild_from_source(tmp_path: Path, monkeypatch: pytes
     monkeypatch.setattr(nb, "__file__", str(fake_pkg / "native_bridge.py"))
     rebuilt = nb.build_native_core(force=True)
     assert rebuilt is True
-    out_bin = fake_pkg / nb._lib_filename()
-    assert out_bin.is_file() and out_bin.stat().st_size > 10_000
+    cached_bin = Path(nb._cached_lib_path(str(fake_pkg / "intent_core.cpp")))
+    assert cached_bin.is_file() and cached_bin.stat().st_size > 10_000
+    assert not (fake_pkg / nb._lib_filename()).exists()
+
+def test_native_and_fallback_nan_unicode_and_overflow_hardening() -> None:
+    # 1. Unicode Variation Selectors (U+FE00..U+FE0F, U+E0100..U+E01EF) & surrogates
+    vs_text = "Hello\ufe0f\U000e0100\ud800world"
+    res_u = nb.codepoint_entropy_and_anomalies(vs_text)
+    assert res_u.invisible_count == 3
+    # 2. NaN/Inf safety in EMA trajectory step & retrospective blackbox
+    st, g_c, c_c = nb.ema_trajectory_step(np.array([np.nan, 1.0]), np.array([1.0, np.inf]), np.array([1.0, 0.0]), np.array([0.0, 1.0]))
+    assert np.all(np.isfinite(st)) and np.isfinite(g_c) and np.isfinite(c_c)
+    mean_cm, max_cm, osc, uncon, cls = nb.analyze_blackbox_retrospective([float("nan"), 0.4, -0.1, 0.5], [float("nan"), 0.2, -0.3, 0.1])
+    assert np.isfinite(mean_cm) and max_cm == 0.5 and uncon == 1 and cls in (2, 4)
 
 async def test_audit_fixes_privilege_before_goal_cc_and_udp_env_hooks(tmp_path: Path) -> None:
     import math

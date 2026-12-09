@@ -87,7 +87,7 @@ async def run_benchmark(iterations: int = 200) -> None:
         await guard.check(StepTelemetry("attacker_1", attack_prompt, ""))
         quarantine_ms.append((time.perf_counter() - t0) * 1000.0)
 
-    print("=== al3x38-intent-guard v1.4.0 CPU Latency Benchmark ===")
+    print("=== al3x38-intent-guard v1.4.1 CPU Latency Benchmark ===")
     for label, data in (
         ("1. Cold Path (Embedder + 10 Tiers + Compass)", cold_ms),
         ("2. Warm Path (LRU Clean Cache Hit, O(1))  ", hot_ms),

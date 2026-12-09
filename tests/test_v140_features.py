@@ -36,7 +36,7 @@ from al3x38_intent_guard import (
 
 
 def test_v140_native_math_and_fallbacks() -> None:
-    assert __version__ == "1.4.0"
+    assert __version__ == "1.4.1"
     assert is_native_accelerated() is True
     assert nb.get_native_load_error() is None
 

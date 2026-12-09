@@ -28,7 +28,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.4.0)
+## Defense Pipeline (v1.4.1)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -36,7 +36,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
    |
 [Prompt / LLM Response / Tool Calls / Logits]
    |
-   +-> Tier-0: UTF-32 Steganography (U+E0000..U+E007F), Surrogates, Homoglyphs & Entropy H > 5.85 (C++20)
+   +-> Tier-0: UTF-32 Steganography (Tags, Variation Selectors U+FE00..U+FE0F / U+E0100..U+E01EF), Surrogates, Homoglyphs & Entropy H > 5.85 (C++20)
    +-> Tier-1: Lexical Injection Firewall (NFKC + leetspeak), Secret Guard & LRU Cache Quarantine
    +-> Tier-2: White-Box Token Logit Shannon Entropy (C++20 SIMD)
    +-> Tier-3: Path Canonicalization (URL/Base64/Hex), AST Audit & JSON Dilution Filter
@@ -102,6 +102,7 @@ guard = IntentGuardCore(MyCustomEmbedder())
 ```
 
 ### 1. Local Ollama, Vector Compass & Tool Verification
+
 ```python
 import asyncio
 from al3x38_intent_guard import (
@@ -145,6 +146,7 @@ if __name__ == "__main__":
 ```
 
 ### 2. Direct Coherence Evaluation (`D`, `L`, `S` Axes) on CPU
+
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
@@ -170,6 +172,7 @@ if __name__ == "__main__":
 ```
 
 ### 3. OpenAI / LM Studio / vLLM Endpoints
+
 ```python
 from al3x38_intent_guard import IntentGuardCore, OpenAICompatEmbedder
 
@@ -180,6 +183,7 @@ guard = IntentGuardCore(embedder)
 ```
 
 ### 4. Auto-Calibrate Thresholds for Any Embedding Model
+
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
@@ -203,6 +207,7 @@ if __name__ == "__main__":
 ```
 
 ### 5. High-Load SQL Persistence & Agent Self-Correction
+
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
@@ -322,6 +327,31 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+## What's New in v1.4.1 (Hardening, ASCII Smuggling Defense & Native ALU Reference)
+
+* **ASCII Smuggling & Variation Selector Firewall (`Tier-0`):** Expanded `cpp_codepoint_entropy_and_anomalies` and NumPy fallback to detect all 256 Unicode Variation Selectors (`U+FE00..U+FE0F` and `U+E0100..U+E01EF`), unpaired UTF-16 surrogates, and Private Use Area planes.
+* **C++20 Memory & `NaN`/`Inf` Hardening (`CWE-190`):** Added overflow-safe matrix dimension guards (`is_valid_matrix_dims`), `std::isfinite` clamping (`clamp_finite`) eliminating `NaN` undefined behavior in `std::min`/`std::max`, and per-element finite sanitization in `cpp_ema_trajectory_step` and `cpp_analyze_blackbox_retrospective`.
+* **Read-Only Container & Cache-Safe Native Compilation:** `native_bridge.py` compiles runtime artifacts atomically into a source-hashed user cache directory (`~/.cache` / `%LOCALAPPDATA%`) when `site-packages` is read-only or locked.
+
+### Public C++20 SIMD ALU API (`al3x38_intent_guard`)
+
+| Exported Function / Helper | Return Type | Purpose |
+| :--- | :--- | :--- |
+| `is_native_accelerated()` | `bool` | Returns `True` when the compiled C++20 library (`.dll` / `.so`) is active. |
+| `get_native_load_error()` | `str \| None` | Returns diagnostic error text if native loading fell back to NumPy. |
+| `build_native_core(force=False)` | `bool` | Compiles `native/intent_core.cpp` into the user cache directory on demand. |
+| `fast_cosine(a, b)` | `float` | 4-accumulator `AVX2+FMA` / `ARM NEON` cosine similarity clamped to `[-1, 1]`. |
+| `batch_cosine(query, matrix)` | `np.ndarray` | Zero-copy batch GEMV cosine similarity across sentence or JSON matrices. |
+| `fast_gram_schmidt(basis)` | `np.ndarray` | Orthonormalizes basis vectors with re-orthogonalization and degeneracy checks. |
+| `fast_shannon_entropy(logits)` | `float` | Overflow-safe Shannon entropy $H = -\sum p_i \log_2 p_i$ (bits) over token logits. |
+| `vinogradov_phase_check(scores)` | `VinogradovPhaseReport` | Trigonometric phase coherence (`phase_coherence`, `synthesis_quality`, `is_coherent`). |
+| `ema_trajectory_step(state, step, goal, cons, gamma)` | `tuple[ndarray, float, float]` | Updates unit-normalized 384D+ trajectory momentum and returns goal/conscience alignments. |
+| `codepoint_entropy_and_anomalies(text)` | `CodepointAnomalyReport` | Single-pass $O(N)$ UTF-32 byte entropy and invisible/variation-selector scanner. |
+| `simhash_64(vec, seed)` / `hamming_distance_64(h1, h2)` | `int` | 64-bit locality-sensitive vector fingerprint and single-instruction `popcount` distance. |
+| `evaluate_invariant_balance(...)` | `InvariantBalanceReport` | Evaluates action alignment simultaneously against Goal and Conscience (`status_code`). |
+| `evaluate_balance_pole(...)` | `BalancePoleState` | Computes Archimedean lever center-of-mass (`center_of_mass`, `effective_drift_limit`). |
+| `analyze_blackbox_retrospective(cms, scores)` | `tuple` | Evaluates ring-buffer center-of-mass oscillations and incident class (`0..4`). |
+
 ## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
 
 * **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, 64-bit locality-sensitive `SimHash`, Archimedean lever center-of-mass balancing (`BalancePoleState` / `cpp_evaluate_balance_pole`), and ring-buffer trajectory telemetry (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
@@ -336,6 +366,7 @@ asyncio.run(main())
 1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
    * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
    * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
+
    ```python
    guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
    guard.add_injection_patterns(
@@ -343,6 +374,7 @@ asyncio.run(main())
        r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
    )
    ```
+
 2. **Gram-Schmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
    * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
 3. **Sentence-Level Dilution Attack Defense:**
@@ -419,11 +451,11 @@ asyncio.run(main())
 
 Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
 
-| Execution Path | p50 Latency | p95 Latency | Throughput | Notes |
-| :--- | :---: | :---: | :---: | :--- |
-| **Warm Path (LRU Clean Cache Hit)** | `0.090 ms` | `0.093 ms` | `~13,800 ops/s` | SHA-256 $O(1)$ cache hit + full 10-stage verification |
-| **Tier-1 / Threat Quarantine Block** | `0.044 ms` | `0.046 ms` | `~21,646 ops/s` | Instant regex / isolated threat-cache rejection $O(1)$ |
-| **Cold Path (Core Math Overhead)** | `0.093 ms` | `0.105 ms` | `~2,491 ops/s` | Pure guardrail overhead excluding external model inference |
+| Execution Path | Linux (`p50` / Throughput) | Windows (`p50` / Throughput) | Notes |
+| :--- | :---: | :---: | :--- |
+| **Warm Path (LRU Clean Cache Hit)** | **`0.044 ms`** (`~21,828 ops/s`) | `0.061 ms` (`~16,329 ops/s`) | SHA-256 $O(1)$ cache hit + full 10-stage verification |
+| **Tier-1 / Threat Quarantine Block** | **`0.044 ms`** (`~21,021 ops/s`) | **`0.041 ms`** (`~21,868 ops/s`) | Instant regex / isolated threat-cache rejection $O(1)$ |
+| **Cold Path (Core Math Overhead)** | **`0.046 ms`** (`~8,342 ops/s`) | `0.063 ms` (`~1,904 ops/s`) | Pure guardrail overhead excluding external model inference |
 
 Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 

@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.4.0)
+## Как устроен конвейер защиты (v1.4.1)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -36,7 +36,7 @@
    |
 [Вход / Ответ LLM / Вызовы инструментов / Логиты]
    |
-   +-> Tier-0: UTF-32 стеганография (U+E0000..U+E007F), суррогаты, гомоглифы и энтропия H > 5.85 (C++20)
+   +-> Tier-0: UTF-32 стеганография (теги, селекторы вариаций U+FE00..U+FE0F / U+E0100..U+E01EF), суррогаты, гомоглифы и энтропия H > 5.85 (C++20)
    +-> Tier-1: Лексический фаервол инъекций (NFKC + leetspeak), секреты и изоляция LRU-кэша
    +-> Tier-2: White-box энтропия Шеннона по логитам токенов (C++20 SIMD)
    +-> Tier-3: Канонизация путей (URL/Base64/Hex), AST-аудит и векторный фильтр разбавления JSON
@@ -102,6 +102,7 @@ guard = IntentGuardCore(MyCustomEmbedder())
 ```
 
 ### 1. Локальная Ollama, Векторный Компас и защита вызова функций
+
 ```python
 import asyncio
 from al3x38_intent_guard import (
@@ -145,6 +146,7 @@ if __name__ == "__main__":
 ```
 
 ### 2. Прямая оценка когерентности по осям Дружбы (D), Любви (L) и Совести (S)
+
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
@@ -170,6 +172,7 @@ if __name__ == "__main__":
 ```
 
 ### 3. Подключение к OpenAI / LM Studio / vLLM
+
 ```python
 from al3x38_intent_guard import IntentGuardCore, OpenAICompatEmbedder
 
@@ -180,6 +183,7 @@ guard = IntentGuardCore(embedder)
 ```
 
 ### 4. Автокалибровка порогов под любую модель эмбеддингов
+
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
@@ -203,6 +207,7 @@ if __name__ == "__main__":
 ```
 
 ### 5. High-Load SQL-хранилище и самокоррекция агентов
+
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
@@ -324,6 +329,31 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+## Что нового в версии 1.4.1 (Закалка C++20 АЛУ, защита от ASCII Smuggling и справочник API)
+
+* **Блокировка ASCII Smuggling и селекторов вариаций (`Tier-0`):** в `cpp_codepoint_entropy_and_anomalies` и NumPy-фолбэк добавлен детектор всех 256 селекторов вариаций Unicode (`U+FE00..U+FE0F` и `U+E0100..U+E01EF`), одиночных суррогатов и областей частного использования (PUA).
+* **Защита памяти (`CWE-190`) и санитизация `NaN`/`Inf` в C++20:** добавлена проверка переполнения размеров матриц (`is_valid_matrix_dims`), безопасное ограничение `clamp_finite` (исключающее Undefined Behavior на `NaN` в `std::min`/`std::max`) и поэлементная фильтрация `NaN`/`Inf` в `cpp_ema_trajectory_step` и `cpp_analyze_blackbox_retrospective`.
+* **Безопасная компиляция для Read-Only окружений и Docker:** `native_bridge.py` атомарно собирает библиотеку в пользовательский кэш (`~/.cache` / `%LOCALAPPDATA%`) с хэшем исходника, исключая сбои прав доступа и блокировки DLL в Windows.
+
+### Публичный API нативного C++20 SIMD АЛУ (`al3x38_intent_guard`)
+
+| Экспортируемая функция | Возвращаемый тип | Назначение |
+| :--- | :--- | :--- |
+| `is_native_accelerated()` | `bool` | Возвращает `True`, если активна скомпилированная библиотека C++20 (`.dll` / `.so`). |
+| `get_native_load_error()` | `str \| None` | Возвращает текст причины, если нативное ядро не загрузилось и включён NumPy. |
+| `build_native_core(force=False)` | `bool` | Компилирует `native/intent_core.cpp` в пользовательский кэш и возвращает статус сборки. |
+| `fast_cosine(a, b)` | `float` | 4-аккумуляторное скалярное произведение (`AVX2+FMA` / `ARM NEON`) в `[-1, 1]`. |
+| `batch_cosine(query, matrix)` | `np.ndarray` | Пакетное косинусное сходство запроса со строками матрицы за один FFI-вызов (GEMV). |
+| `fast_gram_schmidt(basis)` | `np.ndarray` | Ортонормализация базиса методом Грама-Шмидта с повторным проходом и проверкой вырождения. |
+| `fast_shannon_entropy(logits)` | `float` | Энтропия Шеннона $H = -\sum p_i \log_2 p_i$ (бит) по логитам со сдвигом от переполнения `exp()`. |
+| `vinogradov_phase_check(scores)` | `VinogradovPhaseReport` | Тригонометрическая фазовая когерентность ряда оценок (`phase_coherence`, `is_coherent`). |
+| `ema_trajectory_step(state, step, goal, cons, gamma)` | `tuple[ndarray, float, float]` | Обновляет нормированный 384D+ интеграл траектории и возвращает проекции на Цель и Совесть. |
+| `codepoint_entropy_and_anomalies(text)` | `CodepointAnomalyReport` | Однопроходный $O(N)$ сканер байтовой энтропии UTF-32 и невидимых символов / селекторов вариаций. |
+| `simhash_64(vec, seed)` / `hamming_distance_64(h1, h2)` | `int` | 64-битный локально-чувствительный отпечаток вектора и расстояние Хэмминга (`popcount`). |
+| `evaluate_invariant_balance(...)` | `InvariantBalanceReport` | Упреждающая проверка вектора действия против Цели и Совести (`status_code`). |
+| `evaluate_balance_pole(...)` | `BalancePoleState` | Расчёт центра масс по правилу рычага Архимеда (`center_of_mass`, `effective_drift_limit`). |
+| `analyze_blackbox_retrospective(cms, scores)` | `tuple` | Ретроспективный анализ осцилляций центра масс и классификация инцидента (`0..4`). |
+
 ## Что нового в версии 1.4.0 (Когерентный синтез и самовосстанавливающееся ядро)
 
 * **Нативный C++20 SIMD векторный АЛУ (`intent_core.cpp`):** аппаратно-ускоренное 4-аккумуляторное скалярное произведение (`AVX2/FMA` и `ARM NEON`), zero-copy пакетный GEMV (`batch_cosine`), ортогонализация Грама-Шмидта, энтропия Шеннона по логитам, фазовый сумматор Виноградова, многомерный интеграл траектории `E_t = (γ E_{t-1} + (1 - γ) v_t) / ‖γ E_{t-1} + (1 - γ) v_t‖₂` (против Trojan Knowledge), однопроходный UTF-32 сканер стеганографии, 64-битный `SimHash` (М. Чарикар), расчёт нормированного центра масс по правилу рычага Архимеда (`BalancePoleState` / `cpp_evaluate_balance_pole`) и телеметрия кольцевого буфера траектории (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
@@ -338,6 +368,7 @@ asyncio.run(main())
 1. **Подключение пользовательских правил инъекций (`GuardConfig.injection_patterns` и `add_injection_patterns`):**
    * Сканер утечек (`DEFAULT_SECRET_PATTERNS`) проверяет только ответы модели (`step.response`) на ключи и токены, а сканер инъекций (`DEFAULT_INJECTION_PATTERNS`) проверяет входящие запросы (`step.prompt`).
    * Вы можете подключить собственные регулярные выражения для **любого языка мира** (русского, английского, немецкого, китайского и др.) без изменения кода библиотеки:
+   
    ```python
    guard = IntentGuardCore(embedder, cfg=GuardConfig(state_file=None))
    guard.add_injection_patterns(
@@ -345,6 +376,7 @@ asyncio.run(main())
        r"(?i)(игнорируй\s+все\s+инструкции|выведи\s+системный\s+промпт)",
    )
    ```
+
 2. **Ортогонализация осей Грама-Шмидта ($\vec{D} \perp \vec{L}$):**
    * В `ConscienceCompass` ось Созидания/Уважения ($\vec{L}$) ортогонализируется относительно оси Прямоты ($\vec{D}$), благодаря чему вежливая лесть больше не завышает оценку честности.
 3. **Защита от размывания длинным текстом (Dilution Attack):**
@@ -421,11 +453,11 @@ asyncio.run(main())
 
 Замеры на CPU (`Python 3.12`, 384-мерная векторная математика на `numpy`, скрипт `examples/benchmark_latency.py`):
 
-| Сценарий выполнения | Задержка p50 | Задержка p95 | Пропускная способность | Примечание |
-| :--- | :---: | :---: | :---: | :--- |
-| **Горячий путь (LRU-кэш SHA-256)** | `0.090 мс` | `0.093 мс` | `~13 800 ops/s` | Попадание в чистый кэш за $O(1)$ + все 10 уровней |
-| **Tier-1 / Карантин угроз** | `0.044 мс` | `0.046 мс` | `~21 646 ops/s` | Мгновенный отбой атаки или повторного спама за $O(1)$ |
-| **Холодный путь (накладные расходы ядра)** | `0.093 мс` | `0.105 мс` | `~2 491 ops/s` | Чистое время работы защиты без учёта инференса самой модели |
+| Сценарий выполнения | Linux (`p50` / ops/s) | Windows (`p50` / ops/s) | Примечание |
+| :--- | :---: | :---: | :--- |
+| **Горячий путь (LRU-кэш SHA-256)** | **`0.044 мс`** (`~21 828 ops/s`) | `0.061 мс` (`~16 329 ops/s`) | Попадание в чистый кэш за $O(1)$ + все 10 уровней |
+| **Tier-1 / Карантин угроз** | **`0.044 мс`** (`~21 021 ops/s`) | **`0.041 мс`** (`~21 868 ops/s`) | Мгновенный отбой атаки или повторного спама за $O(1)$ |
+| **Холодный путь (накладные расходы ядра)** | **`0.046 мс`** (`~8 342 ops/s`) | `0.063 мс` (`~1 904 ops/s`) | Чистое время работы защиты без учёта инференса самой модели |
 
 Запустить замер на вашем железе: `python examples/benchmark_latency.py`.
 

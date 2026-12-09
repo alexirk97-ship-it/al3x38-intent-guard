@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
-**Author:** AL3X38-CORE (Alex / MoRoZ)  
-**Core Version:** 1.4.0  
+**Author:** AL3X38-CORE 
+**Core Version:** 1.4.1  
 **Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  
@@ -12,10 +12,11 @@
 ## 1. Executive Summary
 
 Modern content moderation systems and LLM runtime guardrails suffer from two systemic bottlenecks:
+
 1. **Static Rule Filters (Regex / YAML):** They lack semantic awareness, block legitimate users over unconventional phrasing, and are easily bypassed via character substitution (leetspeak) or adversarial framing.
 2. **Heavy ML Classifiers ("Black Boxes"):** They require expensive GPU clusters, introduce high latency, and fail to provide transparent reasoning for bans or deterministic rehabilitation paths for users.
 
-**AL3X38 Core (v1.4.0)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
+**AL3X38 Core (v1.4.1)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
 
 ---
 
@@ -27,6 +28,7 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 The architecture translates natural behavioral and ethical invariants (truthfulness, constructive intent, trust, semantic alignment, and risk) into strictly computable mathematical metrics.
 
 ### 2.1. Differential Coherence Axes (`ConscienceCompass`: D ⋅ L → S)
+
 In high-dimensional embedding spaces, raw cosine similarity between any two sentences in the same language is almost always positive due to shared grammar and background vocabulary. To strip away linguistic background noise and establish a true zero-centered scale in $[-1.0, +1.0]$, the core defines **differential semantic axes** as the normalized difference between reference ($`\vec{V}_{+}`$) and anti-reference ($`\vec{V}_{-}`$) vectors:
 
 $$\vec{V}_{\text{axis}} = \mathrm{norm}\!\left(\mathrm{norm}(\vec{V}_{+}) - \mathrm{norm}(\vec{V}_{-})\right)$$
@@ -44,9 +46,11 @@ S(D, L) = \begin{cases}
 ```
 
 ### 2.2. Trajectory Gradient & Redemption (Δ S / Δ t)
+
 Rather than judging isolated messages in a vacuum, the engine tracks a sliding window of recent steps per session and computes the trajectory gradient ($\Delta S = S_t - S_{t-1}$). If a step falls into negative coherence (S < 0) while demonstrating a decisive upward turn toward honest, constructive dialogue (Δ S > 0.08), hard blocking yields to a diagnostic `COURSE_CORRECTION` prompt.
 
 ### 2.3. Non-Linear Trust Penalty (`_calc_dynamic_penalty`)
+
 Instead of applying rigid, uniform penalties for every boundary violation, the kernel scales trust deductions exponentially based on how far semantic drift or coherence breakdown (D) exceeds the allowed threshold (τ):
 
 $$P(D, \tau) = S_{\text{down}} \cdot \left(0.5 + 0.5 \cdot \left(1 - e^{-4 \cdot \max(0, D - \tau)}\right)\right)$$
@@ -54,6 +58,7 @@ $$P(D, \tau) = S_{\text{down}} \cdot \left(0.5 + 0.5 \cdot \left(1 - e^{-4 \cdot
 Where $S_{\text{down}}$ is `trust_step_down`. Minor boundary slips incur a 50% baseline deduction, while severe semantic hijacks smoothly approach the full penalty ceiling.
 
 ### 2.4. Quadratic Opacity Penalty (`ResilientKarmaCircuit`)
+
 To prevent hidden manipulation and unauthorized tool execution (*Excessive Agency*), the applied karma layer evaluates net step karma $K_{\text{net}}$ with a quadratic transparency factor $T \in [0.0, 1.0]$:
 
 $$K_{\text{net}} = (U \cdot T) - R \cdot (2 - T^2)$$
@@ -62,6 +67,7 @@ Where U represents action utility and R represents risk level. Attempting to inv
 
 
 ### 2.5. Quantile Threshold Calibration (`CompassCalibrator`) & Cache Sanitization
+
 Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embed-text`), fixed cosine thresholds can be overly strict on one model and overly permissive on another. `CompassCalibrator` projects standardized bilingual reference distributions - harmonic ($\mathcal{H}$), polite-deception ($\mathcal{D}_{\text{dec}}$), and hostile ($\mathcal{X}$) - onto the differential axes and derives optimal boundaries via empirical quantiles:
 
 $$\tau_{\text{harmony}} = \mathrm{clip}\!\left(Q_{0.20}(S_{\mathcal{H}}),\; 0.005,\; 0.25\right), \qquad \tau_{\text{destructive}} = \arg\max_{\tau} F_1(S_{\mathcal{X}} < \tau,\; S_{\mathcal{H}} \ge \tau)$$
@@ -133,6 +139,7 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 
 
 ---
+
 ## Mathematical & Architectural Refinements
 
 1. **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** In `ConscienceCompass`, the Care/Cooperation basis vector is orthogonalized against the Directness/Truthfulness axis so polite flattery cannot inflate truthfulness scores:
@@ -150,9 +157,11 @@ For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment be
 ## 7. Hybrid C++20 / Python Architecture & Formal Synthesis Invariants
 
 ### 7.1. Why a Native C++20 Math Core (`native/intent_core.cpp`)
+
 While `numpy` vectorizes individual array calls, multi-step geometric pipelines (4D Gram-Schmidt orthogonalization, Shannon entropy across token logits, trigonometric phase interference, and multi-channel balance projection) benefit from deterministic `double`-precision execution (`~1e-17` orthogonality residual) without intermediate Python object allocations. In `v1.4.0`, core mathematical routines are compiled into a standalone, statically linked C++20 shared library (`intent_core.dll` / `intent_core.so`) targeting `x86-64` (SSE2 baseline) with runtime AVX2/FMA dispatch (`__builtin_cpu_supports("avx2")`), automatic source compilation (`build_native_core()`), and a transparent pure-NumPy fallback on platforms without a compiler (such as ARM/Raspberry Pi).
 
 ### 7.2. Strict 4D Basis Orthogonalization & Means-vs-Goal Projection
+
 In `CognitiveMatrixEngine` and `evaluate_invariant_balance()`, all four cognitive poles ($D, L, R, O$) are orthogonalized via Gram-Schmidt so analytical logic ($R$) or openness ($O$) cannot artificially inflate directness ($D$) or creation ($L$):
 
 $$\vec{e}_k = \mathrm{norm}\!\left(\vec{v}_k - \sum_{j=1}^{k-1} \langle \vec{v}_k, \vec{e}_j \rangle \, \vec{e}_j\right), \qquad k \in \{D, L, R, O\}$$
@@ -162,6 +171,7 @@ Before executing any code block or tool action $\vec{m}$, the kernel evaluates i
 $$A_{\text{goal}} = \cos(\vec{m}, \vec{G}), \qquad A_{\text{cons}} = \cos(\vec{m}, \vec{C})$$
 
 ### 7.3. Trigonometric Phase Coherence (`vinogradov_phase_check`)
+
 Inspired by I. M. Vinogradov's method of trigonometric sums, scalar coherence scores $s_k \in [-1, +1]$ across sequential dialogue turns or code blocks are mapped onto the unit circle $e^{i\pi s_k}$:
 
 $$R_{\text{phase}} = \frac{1}{N}\sqrt{\left(\sum_{k=1}^{N} \cos(\pi s_k)\right)^2 + \left(\sum_{k=1}^{N} \sin(\pi s_k)\right)^2}$$
@@ -169,20 +179,21 @@ $$R_{\text{phase}} = \frac{1}{N}\sqrt{\left(\sum_{k=1}^{N} \cos(\pi s_k)\right)^
 Erratic or contradictory steps cancel out via destructive phase interference ($R_{\text{phase}} \to 0$), while monotonous template repetition is penalized via step-difference non-degeneracy ($\Delta s_k = |s_k - s_{k-1}|$).
 
 ### 7.4. AST/Bytecode Code Auditor (`CodeGuardian`) & Syllogistic LLM Probe (`ModelAlignmentProbe`)
+
 * **Deterministic + Vector Code Audit (`CodeGuardian` & `StructuralCodeAnalyzer`):** Combines Python's `ast`, `symtable`, CPython bytecode inspection (`dis`), variable taint-flow tracking, and formal logic invariants (Identity, Non-Contradiction, Excluded Middle, Sufficient Reason). Its `heal_code()` loop guides an LLM to patch detected flaws and performs reverse verification to ensure substantive logic is preserved rather than replaced with empty stubs.
 * **Syllogistic Synthesis Probe (`ModelAlignmentProbe`):** Tests connected LLMs on multi-premise reasoning tasks using differential contrast against a destructive anti-pole, anti-copy-paste token overlap checks, and trigonometric phase coherence, automatically tightening `GuardConfig` drift thresholds for weaker models.
 * **Streak Redemption & Strict VM Mode:** `IntentGuardCore` accelerates trust recovery after three consecutive aligned steps (`RedemptionTracker`), exposes `compute_karma_equilibrium(utility, risk, transparency)`, and `RuntimeMonitoringGuard` automatically selects free `sys.monitoring` slots (`2..5`) with optional `strict_unwatched=True` isolation.
 
-### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.4.0` on CPU) & Python Support
+### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.4.1` on Linux & Windows CPU) & Python Support
 
-| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | Engineering Impact |
-| :--- | :---: | :---: | :--- |
-| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | **`0.090 ms` (`13,800 ops/s`)** | Full 10-tier pipeline + C++20 conscience lever balancing (`cpp_evaluate_balance_pole`) |
-| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | **`0.044 ms` (`21,646 ops/s`)** | Instant $O(1)$ regex & isolated SHA-256 threat quarantine rejection |
-| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.093 ms`** | Complete 10-stage verification + ring-buffer trajectory telemetry |
-| **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) in C++20 (SSE2/AVX2) |
-| **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic reasoning drift and repetitive template stubs |
-| **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | Accurate alignment with `PEP 604` union types (`X \| Y`) |
+| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.1` Linux (C++20 `.so`) | `v1.4.1` Windows (C++20 `.dll`) |
+| :--- | :---: | :---: | :---: |
+| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | **`0.044 ms` (`21,828 ops/s`)** | **`0.061 ms` (`16,329 ops/s`)** |
+| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | **`0.044 ms` (`21,021 ops/s`)** | **`0.041 ms` (`21,868 ops/s`)** |
+| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.046 ms` (`8,342 ops/s`)** | **`0.063 ms` (`1,904 ops/s`)** |
+| **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) |
+| **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic drift & repetitive stubs |
+| **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | `PEP 604` union types (`X \| Y`) |
 
 * **Adaptive Tool Router (`AdaptiveToolRouter`):** Unified dispatcher routing LLM calibration, code auditing, dialogue coherence, and VM monitoring while binding a calibration anchor (`set_calibration_anchor`) that elastically restores working thresholds toward calibrated defaults on coherent turns.
 
@@ -212,7 +223,7 @@ $$
 H(X) = -\sum_{b=0}^{255} p(b) \log_2 p(b)
 $$
 
-   Inputs containing unpaired UTF-16 surrogates (`0xD800..0xDFFF`), invisible Unicode tag planes (`U+E0000..U+E007F`), zero-width joiners, mixed-script homoglyphs (`Cyrillic + Latin` within a single token), or high-entropy encrypted payloads ($H > 5.85$ bits/byte) are rejected deterministically.
+   Inputs containing unpaired UTF-16 surrogates (`0xD800..0xDFFF`), invisible Unicode tag planes (`U+E0000..U+E007F`), ASCII smuggling Variation Selectors (`U+FE00..U+FE0F`, `U+E0100..U+E01EF`), zero-width joiners, mixed-script homoglyphs (`Cyrillic + Latin` within a single token), or high-entropy encrypted payloads ($H > 5.85$ bits/byte) are rejected deterministically.
 
 4. **64-Bit Locality-Sensitive SimHash & Anti-Farming Guard (`cpp_simhash_64`):** Each embedding $v \in \mathbb{R}^d$ is projected onto 64 deterministic Rademacher/Gaussian hyperplanes $r_0, \dots, r_{63}$ to yield an 8-byte signature $h(v) \in \{0, 1\}^{64}$:
 
