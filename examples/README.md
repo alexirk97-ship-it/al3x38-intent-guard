@@ -30,11 +30,6 @@ Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 1. Cold Path (Embedder + 10 Tiers + Compass) | p50= 0.063 ms | p95= 0.123 ms | p99=30.066 ms |   1903.6 ops/s
 2. Warm Path (LRU Clean Cache Hit, O(1))   | p50= 0.061 ms | p95= 0.065 ms | p99= 0.082 ms |  16328.8 ops/s
 3. Tier-1 / Threat Quarantine Block, O(1)  | p50= 0.041 ms | p95= 0.060 ms | p99= 0.240 ms |  21867.5 ops/s
-```text
-=== al3x38-intent-guard v1.4.0 CPU Latency Benchmark ===
-1. Cold Path (Embedder + 10 Tiers + Compass) | p50= 0.063 ms | p95= 0.123 ms | p99=30.066 ms |   1903.6 ops/s
-2. Warm Path (LRU Clean Cache Hit, O(1))   | p50= 0.061 ms | p95= 0.065 ms | p99= 0.082 ms |  16328.8 ops/s
-3. Tier-1 / Threat Quarantine Block, O(1)  | p50= 0.041 ms | p95= 0.060 ms | p99= 0.240 ms |  21867.5 ops/s
 ```
 
 ### Historical CPU Latency Benchmark (v1.4.0)
