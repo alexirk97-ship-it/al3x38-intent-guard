@@ -96,7 +96,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ---
 
-## 3. Ten-Stage Verification Pipeline (`Tier-0` to `Tier-9`, v1.4.0)
+## 3. Ten-Stage Verification Pipeline (`Tier-0` to `Tier-9`, v1.4.1)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
