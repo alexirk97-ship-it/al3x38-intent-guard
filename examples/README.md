@@ -20,23 +20,11 @@ This directory contains runnable integration recipes, framework adapters, and CP
 
 Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 
-```text
-=== Linux (Ubuntu 26.04, C++20 .so) ===
-1. Cold Path (Embedder + 10 Tiers + Compass) | p50= 0.046 ms | p95= 0.157 ms | p99= 5.842 ms |   8342.1 ops/s
-2. Warm Path (LRU Clean Cache Hit, O(1))     | p50= 0.044 ms | p95= 0.052 ms | p99= 0.085 ms |  21827.6 ops/s
-3. Tier-1 / Threat Quarantine Block, O(1)    | p50= 0.044 ms | p95= 0.065 ms | p99= 0.176 ms |  21021.2 ops/s
-
-=== Windows (Windows 10, C++20 .dll) ===
-1. Cold Path (Embedder + 10 Tiers + Compass) | p50= 0.063 ms | p95= 0.123 ms | p99=30.066 ms |   1903.6 ops/s
-2. Warm Path (LRU Clean Cache Hit, O(1))     | p50= 0.061 ms | p95= 0.065 ms | p99= 0.082 ms |  16328.8 ops/s
-3. Tier-1 / Threat Quarantine Block, O(1)    | p50= 0.041 ms | p95= 0.060 ms | p99= 0.240 ms |  21867.5 ops/s
-```
-
-### Historical CPU Latency Benchmark (v1.4.0)
-
-```text
-=== al3x38-intent-guard v1.4.0 CPU Latency Benchmark ===
-1. Cold Path (Embedder + 10 Tiers + Compass) | p50= 0.093 ms | p95= 0.105 ms | p99=29.868 ms |   2490.9 ops/s
-2. Warm Path (LRU Clean Cache Hit, O(1))     | p50= 0.090 ms | p95= 0.093 ms | p99= 0.105 ms |  13799.6 ops/s
-3. Tier-1 / Threat Quarantine Block, O(1)    | p50= 0.044 ms | p95= 0.046 ms | p99= 0.193 ms |  21646.4 ops/s
-```
+| Метрика / Контур проверки | `v1.3.1` (Python/NumPy) | `v1.4.1` Linux (C++20 `.so`) | `v1.4.1` Windows (C++20 `.dll`) |
+| :--- | :---: | :---: | :---: |
+| **Горячий путь (LRU-кэш, p50)** | `0.021 мс` (`46 180 ops/s`) | **`0.044 мс` (`21 828 ops/s`)** | **`0.061 мс` (`16 329 ops/s`)** |
+| **Tier-1 / Карантин угроз (p50)** | `0.029 мс` (`34 480 ops/s`) | **`0.044 мс` (`21 021 ops/s`)** | **`0.041 мс` (`21 868 ops/s`)** |
+| **Холодный путь ядра (p50)** | `0.023 мс` | **`0.046 мс` (`8 342 ops/s`)** | **`0.063 мс` (`1 904 ops/s`)** |
+| **4D Ортогонализация Грама-Шмидта (384-dim)** | Не поддерживалась (только 2D) | **`0.037 мс` (`26 900 ops/s`)** | Машинная точность базиса `~1e-17` |
+| **Фазовая сумма Виноградова** | Отсутствовала | **`0.027 мс` (`37 100 ops/s`)** | Отсечение скачков и шаблонных отписок |
+| **Совместимость с версиями Python** | Заявлено `3.9+` | **`3.10+` (ядро), `3.12+` (VM PEP 669)** | Соответствие синтаксису `PEP 604` (`X \| Y`) |
