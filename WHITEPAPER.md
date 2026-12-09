@@ -186,14 +186,14 @@ Erratic or contradictory steps cancel out via destructive phase interference ($R
 
 ### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.4.1` on Linux & Windows CPU) & Python Support
 
-| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.1` Linux (C++20 `.so`) | `v1.4.1` Windows (C++20 `.dll`) |
-| :--- | :---: | :---: | :---: |
-| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | **`0.044 ms` (`21,828 ops/s`)** | **`0.061 ms` (`16,329 ops/s`)** |
-| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | **`0.044 ms` (`21,021 ops/s`)** | **`0.041 ms` (`21,868 ops/s`)** |
-| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | **`0.046 ms` (`8,342 ops/s`)** | **`0.063 ms` (`1,904 ops/s`)** |
-| **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) |
-| **Vinogradov Phase Coherence** | Not available | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic drift & repetitive stubs |
-| **Supported Python Runtimes** | Listed `3.9+` | **`3.10+` (core), `3.12+` (PEP 669 VM)** | `PEP 604` union types (`X \| Y`) |
+| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | `v1.4.1` Linux (C++20 `.so`) | `v1.4.1` Windows (C++20 `.dll`) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | `0.090 ms` (`13,800 ops/s`) | **`0.044 ms` (`21,828 ops/s`)** | **`0.061 ms` (`16,329 ops/s`)** |
+| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | `0.044 ms` (`21,646 ops/s`) | **`0.044 ms` (`21,021 ops/s`)** | **`0.041 ms` (`21,868 ops/s`)** |
+| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | `0.093 ms` (`2,491 ops/s`) | **`0.046 ms` (`8,342 ops/s`)** | **`0.063 ms` (`1,904 ops/s`)** |
+| **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | `0.037 ms` (`26,900 ops/s`) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) |
+| **Vinogradov Phase Coherence** | Not available | `0.027 ms` (`37,100 ops/s`) | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic drift & repetitive stubs |
+| **Supported Python Runtimes** | Listed `3.9+` | `3.10+` / `3.12+` (`PEP 669`) | **`3.10+` (core), `3.12+` (PEP 669 VM)** | `PEP 604` union types (`X \| Y`) |
 
 * **Adaptive Tool Router (`AdaptiveToolRouter`):** Unified dispatcher routing LLM calibration, code auditing, dialogue coherence, and VM monitoring while binding a calibration anchor (`set_calibration_anchor`) that elastically restores working thresholds toward calibrated defaults on coherent turns.
 
