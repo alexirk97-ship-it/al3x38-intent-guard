@@ -88,9 +88,11 @@ async def test_01_full_widget_buttons_help_drivers_lists_and_prompt_result(tmp_p
 
             # 3. GUI cards Toplevel test
             try:
-                import os, sys, tkinter  # noqa: F401
-        if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
-            raise ImportError('no_display')
+                import os
+                import sys
+                import tkinter  # noqa: F401
+                if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
+                    raise ImportError('no_display')
                 has_tk = True
             except ImportError:
                 has_tk = False
@@ -251,9 +253,11 @@ async def test_04_production_widget_limits_resize_and_state_persistence(tmp_path
 
         # 4. Проверяем ресайз окна <Configure> и историю уведомлений на Windows
         try:
-            import os, sys, tkinter  # noqa: F401
-        if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
-            raise ImportError('no_display')
+            import os
+            import sys
+            import tkinter  # noqa: F401
+            if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
+                raise ImportError('no_display')
             has_tk = True
         except ImportError:
             has_tk = False
