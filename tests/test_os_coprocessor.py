@@ -179,10 +179,14 @@ async def test_kernel_process_event_listener_all_branches(monkeypatch: pytest.Mo
     lst0.notify()
     lst0.stop()
 
-    # 2. TimeoutExpired в wait_next_event после start()
+    # 2. TimeoutExpired в wait_next_event после start() (с изолированным парой сокетов без шума ядра)
+    import socket as _sock
+    s_a, s_b = _sock.socketpair()
     loop = asyncio.get_running_loop()
     lst1 = KernelProcessEventListener()
-    lst1.start(loop)
+    lst1._sock = s_a
+    lst1._active = True
+    loop.add_reader(s_a.fileno(), lst1._on_readable)
     assert await lst1.wait_next_event(0.02) is False
     lst1.stop(loop)
 

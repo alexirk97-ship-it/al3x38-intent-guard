@@ -88,8 +88,6 @@ async def test_01_full_widget_buttons_help_drivers_lists_and_prompt_result(tmp_p
 
             # 3. GUI cards Toplevel test
             try:
-                import os
-                import sys
                 import tkinter  # noqa: F401
                 if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
                     raise ImportError('no_display')
@@ -253,8 +251,6 @@ async def test_04_production_widget_limits_resize_and_state_persistence(tmp_path
 
         # 4. Проверяем ресайз окна <Configure> и историю уведомлений на Windows
         try:
-            import os
-            import sys
             import tkinter  # noqa: F401
             if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
                 raise ImportError('no_display')
@@ -301,7 +297,6 @@ async def test_04_production_widget_limits_resize_and_state_persistence(tmp_path
     finally:
         await srv.stop()
 async def test_05_redis_state_store_crud_ttl_and_resilient_failover(monkeypatch: pytest.MonkeyPatch) -> None:
-    import sys
     import types
 
     from al3x38_intent_guard import RedisStateStore, ResilientStateStore, SQLStateStore
@@ -357,7 +352,6 @@ async def test_06_hardening_walrus_taint_pathlike_import_nan_fallback_and_ledger
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import builtins
-    import sys
     import warnings
 
     import numpy as np
@@ -421,7 +415,6 @@ async def test_07_edge_cases_ledger_cap_walrus_clean_bytes_import_and_nan_query(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import stat
-    import sys
     import warnings
 
     import numpy as np
