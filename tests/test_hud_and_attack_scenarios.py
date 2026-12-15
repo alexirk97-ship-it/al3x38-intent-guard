@@ -1,3 +1,4 @@
+import os
 """End-to-end tests for HUD widget buttons, Russian Help, SHA-256 driver audit, black/white lists, prompt vector evaluation, DDoS & attacks."""
 from __future__ import annotations
 
