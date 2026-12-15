@@ -169,7 +169,6 @@ async def test_coprocessor_policy_hot_reload_prompt_and_moderator_penalties(tmp_
 
 async def test_kernel_process_event_listener_all_branches(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
-    import socket
 
     from al3x38_intent_guard import KernelProcessEventListener
 
