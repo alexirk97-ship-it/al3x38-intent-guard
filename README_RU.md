@@ -400,7 +400,6 @@ asyncio.run(main())
    * Отслеживает плотность скольжения вдоль порога (`Boundary Grazing`). При обнаружении прицельного подбора границ (`attacker_precision >= 0.72`) ядро включает детерминированный сдвиг порога на базе `BLAKE2b(session_id:step)`, ломая градиентный поиск атакующему при 100% воспроизводимости логов.
 3. **Имплозивная самодиагностика и рекурсивное сжатие к неподвижной точке эталона (`self_diagnose_and_heal()`):**
    * Проверяет машинную точность C++20 SIMD / NumPy АЛУ (`< 1e-12`), целостность VM-хуков периметра, ортогональность осей (`D ⊥ L`) и рекурсивно сжимает дрейфующие пороги обратно к эталонному якорю (`drift <= 1e-9`).
-
 4. **Автономный системный сопроцессор ОС (`OSCoprocessor`, `PolicyWatcher`, `CoprocessorIPCServer` и `systemd`):**
    * Автоматически связывает локальную GPU/CPU нейросеть (`FastEmbed` / `Ollama`), облачный резервный API, хранилище БД (`SQLStateStore` / `ResilientStateStore`) и автокалибровку порогов через `OSCoprocessor.from_auto(...)`.
    * Удерживает ресурсы процессов на уровне ядра ОС через **Win32 Job Objects** (`AssignProcessToJobObject`, `JOB_OBJECT_LIMIT_PROCESS_MEMORY`) в Windows и **`cgroups v2`** (`/sys/fs/cgroup`), приоритет `nice` и `oom_score_adj` в Linux, сохраняя неприкосновенность системных служб (`csrss.exe`, `lsass.exe`, `TrustedInstaller.exe`, `MsMpEng.exe`, `SecurityHealthService.exe`, `systemd`, `sshd`).
