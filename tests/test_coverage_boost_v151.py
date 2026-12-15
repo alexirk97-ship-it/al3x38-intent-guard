@@ -150,7 +150,11 @@ async def test_coprocessor_drivers_lists_and_runtime_audit_branches(tmp_path: Pa
 
 async def test_desktop_widget_clipboard_listbox_selection_and_actions(tmp_path: Path) -> None:
     try:
+        import os
+        import sys
         import tkinter  # noqa: F401
+        if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
+            raise ImportError('no_display')
     except ImportError:
         pytest.skip("tkinter not available in headless environment")
 
@@ -339,7 +343,11 @@ async def test_boost_os_coprocessor_and_widget_dialog_branches(
 
     # 2. desktop_widget.py: ветки _on_lists удаление из белого/чёрного, _on_kill без угроз, _on_wl пустого, _on_bl, _on_stop и singleton-подъём окон
     try:
+        import os
+        import sys
         import tkinter  # noqa: F401
+        if sys.platform != 'win32' and not os.environ.get('DISPLAY') and not os.environ.get('WAYLAND_DISPLAY'):
+            raise ImportError('no_display')
     except ImportError:
         pytest.skip("tkinter not available")
 
