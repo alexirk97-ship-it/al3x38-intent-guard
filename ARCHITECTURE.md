@@ -26,7 +26,6 @@ Like an operating system microkernel or a processor ALU, the core engine contain
 
 ---
 
-
 ### 2.1. OS Privilege Ring Analogy & Linux + C++20 AI OS Coprocessor Architecture
 
 Paired with a Linux microkernel or container runtime, `al3x38-intent-guard` acts as a deterministic mathematical coprocessor and execution hypervisor for an AI Operating System:
@@ -86,7 +85,6 @@ All applied intelligence connects to the core through minimal, dependency-free i
 * **Dual-Contour Anti-Flood Cache (`LRUEmbedderCache`):** Separates vectors into a clean LRU store (`512` slots) and an isolated threat quarantine store (`128` slots) indexed by `SHA-256`. Repeated spam/DDoS prompts resolve in $O(1)$ without hitting the neural embedder or evicting legitimate conversation anchors.
 * **Gray-Zone Arbitrator (`gray_zone_judge`):** Optional async callback invoked exclusively when semantic drift falls inside the borderline corridor (`gray_zone_min_drift .. max_semantic_drift`).
 * **Stream Interceptor (`verify_stream`):** Token-level sliding window validator that halts streaming generation mid-flight upon secret leak or semantic drift, rewarding session trust strictly once upon full, clean completion.
-
 
 ## 5. High-Load Persistence & 4D Cognitive Decision Matrix
 
@@ -183,4 +181,4 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 1. **DeterministicHashEmbedder vs. Neural Embedders:** The built-in 384D n-gram `DeterministicHashEmbedder` provides zero-dependency lexical and structural anomaly screening for air-gapped hosts, whereas deep semantic paraphrasing and cross-lingual synonym alignment require connecting a neural embedder (`OfflineFastEmbedder`, `OllamaLocalEmbedder`, or `OpenAICompatEmbedder`).
 2. **Headless Environments:** `al3x38-guard widget` dynamically checks for `tkinter` (`python3-tk`) and degrades gracefully with a JSON diagnostic hint on headless Linux servers.
 3. **Event-Driven Process Interception (`KernelProcessEventListener`):** On Linux hosts with `CAP_NET_ADMIN` / `root`, the daemon subscribes to kernel `AF_NETLINK` (`NETLINK_CONNECTOR` `PROC_EVENT_EXEC`) to wake immediately on process creation with `poll_interval_sec` (`2.0s`) as a fallback heartbeat.
-4. **Hypervisor Trust Boundary (KVM / Hyper-V):** `al3x38-intent-guard` governs CPython VM execution and OS user-space/cgroup containment; it complementsrather than replaceshardware virtualization (`KVM`, `Hyper-V`, `Firecracker`) when defending against hostile Ring-0 kernel rootkits bypassing Secure Boot.
+4. **Hypervisor Trust Boundary (KVM / Hyper-V):** `al3x38-intent-guard` governs CPython VM execution and OS user-space/cgroup containment; it complements  rather than replaces  hardware virtualization (`KVM`, `Hyper-V`, `Firecracker`) when defending against hostile Ring-0 kernel rootkits bypassing Secure Boot.

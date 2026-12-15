@@ -112,7 +112,6 @@ from al3x38_intent_guard import (
     parse_ollama_payload,
 )
 
-
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
     guard = IntentGuardCore(embedder)
@@ -140,7 +139,6 @@ async def main():
     if verdict != ActionVerdict.ALLOW:
         print(f"Выполнение остановлено [{verdict.value}]: {reason}")
 
-
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -150,7 +148,6 @@ if __name__ == "__main__":
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
-
 
 async def main():
     embedder = OfflineFastEmbedder(
@@ -165,7 +162,6 @@ async def main():
     print(
         f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
     )
-
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -188,7 +184,6 @@ guard = IntentGuardCore(embedder)
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
 
-
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
 
@@ -201,7 +196,6 @@ async def main():
     # Запускаем щит с уже настроенной конфигурацией
     guard = IntentGuardCore(embedder, cfg=report.config)
 
-
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -211,7 +205,6 @@ if __name__ == "__main__":
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
-
 
 async def main():
     store = SQLStateStore.from_sqlite("cluster_guard.db")
@@ -229,7 +222,6 @@ async def main():
     print("Опора:", guide.dominant_axis, "| Слепая зона:", guide.blind_spot_axis)
     print("Ориентир для LLM:", guide.steering_hint)
 
-
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -243,7 +235,6 @@ import asyncio
 from al3x38_intent_guard import GuardConfig, IntentGuardCore, OllamaLocalEmbedder
 from al3x38_intent_guard.embedders import LRUEmbedderCache
 
-
 async def main():
     cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
     cfg = GuardConfig(
@@ -256,7 +247,6 @@ async def main():
 
     # Освободить чистый кэш векторов при нехватке ОЗУ (карантин угроз остаётся защищённым)
     cache.clear(include_threats=False)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -434,8 +424,8 @@ asyncio.run(main())
 | `guard.start_watchdog(interval_sec)` | Запускает фоновый цикл самодиагностики и ремонта коннекторов (в дополнение к `GuardConfig.auto_heal_interval`). |
 | `OSCoprocessor.from_auto(...)` | Системный сопроцессор для Windows и Linux: автоподключение GPU/CPU локальной нейросети + внешнего API + БД + автокалибровки, телеметрия CPU/RAM, контроль драйверов по SHA-256, `PEP 578` сетевой периметр и транзакционный откат. |
 | `al3x38-guard install / daemon / doctor` | CLI и демон ОС: генерация `policy.toml` (Hot-Reload, чёрные/белые списки, якорь `system_prompt`), репутационный модератор процессов и локальная шина IPC. |
+| `KernelProcessEventListener` | Событийный перехватчик процессов Linux (`AF_NETLINK` `PROC_EVENT_EXEC`) с откатом на поллинг при отсутствии `root`. |
 | `al3x38-guard-hud` | Настраиваемый виджет рабочего стола (`tkinter`, 0 МБ зависимостей): телеметрия железа, активный промпт-вектор, оштрафованные процессы, рекомендации на завершение и откат в один клик. |
-
 
 ### Настройка политики блокировки модулей (`GuardConfig.blocked_modules`)
 
@@ -592,7 +582,6 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 * **Архитектурные инварианты:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/ARCHITECTURE.md
 * **Техническая спецификация Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Техническая спецификация Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md
-
 
 ## Лицензия
 

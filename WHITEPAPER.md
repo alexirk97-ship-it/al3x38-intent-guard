@@ -20,7 +20,6 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 
 ---
 
-
 **Scope & Operational Boundaries (AI OS Coprocessor Model):** The C++20 SIMD Vector Security ALU governs intent geometry, information entropy, differential conscience equilibrium, and CPython VM execution isolation in `< 0.1 ms` on standard CPUs (serving as a deterministic security coprocessor alongside Linux for AI OS deployments). For deep factual verification or multi-hop domain reasoning in borderline cases, the kernel provides the pluggable `gray_zone_judge` extension slot for external NLI cross-encoders or LLM arbiters.
 
 ## 2. Mathematical Foundation
@@ -65,7 +64,6 @@ $$K_{\text{net}} = (U \cdot T) - R \cdot (2 - T^2)$$
 
 Where U represents action utility and R represents risk level. Attempting to invoke a privileged operation with low transparency (T < 0.9) triggers an immediate ethical default (`TERMINATED`), halting execution before any resources are compromised.
 
-
 ### 2.5. Quantile Threshold Calibration (`CompassCalibrator`) & Cache Sanitization
 
 Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embed-text`), fixed cosine thresholds can be overly strict on one model and overly permissive on another. `CompassCalibrator` projects standardized bilingual reference distributions - harmonic ($\mathcal{H}$), polite-deception ($\mathcal{D}_{\text{dec}}$), and hostile ($\mathcal{X}$) - onto the differential axes and derives optimal boundaries via empirical quantiles:
@@ -73,7 +71,6 @@ Because embedding models vary in angular density (e.g., `bge-m3` vs. `nomic-embe
 $$\tau_{\text{harmony}} = \mathrm{clip}\!\left(Q_{0.20}(S_{\mathcal{H}}),\; 0.005,\; 0.25\right), \qquad \tau_{\text{destructive}} = \arg\max_{\tau} F_1(S_{\mathcal{X}} < \tau,\; S_{\mathcal{H}} \ge \tau)$$
 
 To neutralize automated spam-bot floods without cache pollution, `LRUEmbedderCache` partitions RAM into a clean store ($512$ slots) and an isolated threat quarantine store ($128$ slots) indexed strictly by `SHA-256` digest: repeated attack payloads resolve in $O(1)$ with zero neural inference overhead while never evicting legitimate dialogue vectors.
-
 
 ### 2.6. 4D Cognitive Decision Matrix & Mutual Agent Calibration
 
@@ -86,7 +83,6 @@ $$
  (~250 bytes, serializable to JSON, SQL, or encrypted `.core` files).
 
 Before emitting a response, an agent runs `self_reflect_draft()` to verify its own coherence gradient ($\nabla S \ge 0$). During interaction, `analyze_perspective()` detects the interlocutor's blind spot and outputs a structural steering hint for mutual calibration.
-
 
 ### 2.7. Stereoscopic Bilingual Geometry: Analytical Precision & Holistic Imagery
 
@@ -125,7 +121,6 @@ The reference Python implementation (`al3x38-intent-guard`) is optimized for low
 * **Built-in SQL & Sharded High-Load Layer:** `IntentGuardCore` ships with a `256`-shard loop-safe lock pool (`ShardedLockPool`) and pluggable `StateStore` backends (`JsonFileStateStore` with debounce flush and `SQLStateStore` supporting SQLite WAL, **MySQL**, and **PostgreSQL** via DB-API 2.0).
 * **High-Frequency Compute:** Core mathematical routines (`_cos_dist`, `_calc_entropy`, `_calc_dynamic_penalty`, `ConscienceCompass`) have zero heavy framework dependencies and can be compiled as native microservices in **Go** or **Rust** for sub-millisecond throughput.
 
-
 ## Runtime Memory & Path Traversal Invariants
 
 - **Explicit Session Eviction (`evict_session`):** Host orchestrators can evict idle sessions from active RAM without losing persisted trust, cognitive profiles, or session goals in `StateStore`.
@@ -136,7 +131,6 @@ The reference Python implementation (`al3x38-intent-guard`) is optimized for low
 ## 6. Interpreter-Level Runtime Guard
 
 For Python 3.12+ runtimes, RuntimeMonitoringGuard enforces semantic alignment below the Python application layer by combining **PEP 669 (sys.monitoring)** bytecode callbacks (tool_id=2) with **PEP 578 (sys.addaudithook)** C-level hooks, blocking unauthorized file mutations, subprocess execution, and network exfiltration even when invoked outside JSON tool wrappers.
-
 
 ---
 
@@ -260,3 +254,9 @@ L_{\text{hidden}} = \mathrm{clamp}_{[0, 1]}\!\left(\frac{\sqrt{\frac{1}{d}\sum_{
 3. **Implosive Self-Diagnosis & Banach Contraction (`self_diagnose_and_heal`):** Recursively contracts drifted thresholds $T(\theta) = \theta_{\text{anchor}} + \lambda(\theta - \theta_{\text{anchor}})$ ($\lambda \in (0, 1)$, convergence $\le 10^{-9}$) after verifying C++20 ALU orthogonality ($< 10^{-12}$), `ImportShield` (`PEP 451` + `PEP 578` `ctypes.dlopen`), and differential basis orthogonality ($\vec{D} \perp \vec{L}$).
 4. **Self-Healing Storage & Neural Connectors (`ResilientStateStore`, `ResilientEmbedder`):** Provides automatic DB-API 2.0 auto-discovery (`SQLStateStore.from_dsn` for SQLite, PostgreSQL, and MySQL), transient fault failover to local memory/disk stores with dirty-set synchronization upon `probe_and_repair()`, and periodic background contraction via `auto_heal_interval` and `start_watchdog()`.
 5. **OS-Level Security Coprocessor, Kernel Containment & Operator HUD (`OSCoprocessor`, `desktop_widget.py`):** Extends the mathematical microkernel into an autonomous OS daemon (`al3x38-guard`) with Win32 Job Objects and Linux `cgroups v2` containment, SHA-256 kernel driver verification (`.sys` / `.ko`), `PEP 578` network port blocking, transactional rollback, persistent operator state (`runtime_state.json` for system prompt vector, white/black lists, driver hashes, and dynamic CPU/RAM thresholds), a Linux `systemd` service unit (`deploy/al3x38-intent-guard.service`), and a zero-dependency bilingual (`RU / EN`) `tkinter` HUD console.
+
+### 7.9. Operational Boundaries, Event-Driven Netlink & Hypervisor Trust Model
+
+* **Offline vs. Neural Embedders:** The built-in 384D n-gram `DeterministicHashEmbedder` provides zero-dependency structural and lexical screening in air-gapped environments, while deep semantic paraphrasing is enabled by attaching a neural embedder (`OfflineFastEmbedder`, `OllamaLocalEmbedder`, or `OpenAICompatEmbedder`).
+* **Event-Driven Process Wakeup (`KernelProcessEventListener`):** On Linux hosts with `CAP_NET_ADMIN` / `root`, the daemon subscribes to kernel `AF_NETLINK` (`NETLINK_CONNECTOR` `PROC_EVENT_EXEC`) to wake immediately on process creation, falling back cleanly to `poll_interval_sec` in unprivileged user mode.
+* **Hardware Hypervisor Boundary:** `al3x38-intent-guard` enforces CPython VM (`PEP 669`/`578`) and OS scheduler/cgroup containment; against unsigned Ring-0 kernel rootkits bypassing Secure Boot, it operates as the behavioral hypervisor inside a hardware-isolated VM (`KVM`, `Hyper-V`, `Firecracker`).
