@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
 **Author:** AL3X38-CORE 
-**Core Version:** 1.4.1  
+**Core Version:** 1.5.1  
 **Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  
@@ -16,7 +16,7 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 1. **Static Rule Filters (Regex / YAML):** They lack semantic awareness, block legitimate users over unconventional phrasing, and are easily bypassed via character substitution (leetspeak) or adversarial framing.
 2. **Heavy ML Classifiers ("Black Boxes"):** They require expensive GPU clusters, introduce high latency, and fail to provide transparent reasoning for bans or deterministic rehabilitation paths for users.
 
-**AL3X38 Core (v1.4.1)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
+**AL3X38 Core (v1.5.1)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
 
 ---
 
@@ -96,14 +96,14 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ---
 
-## 3. Ten-Stage Verification Pipeline (`Tier-0` to `Tier-9`, v1.4.1)
+## 3. Ten-Stage Verification Pipeline (`Tier-0` to `Tier-9`, v1.5.1)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Tier-0: UTF-32 Steganography, Homoglyphs & Entropy H > 5.85
    +-> Tier-1..2: Lexical Firewall (NFKC/leetspeak) & Logit Entropy
    +-> Tier-3..5: Path Canonicalization, Batch GEMV & Goal EMA Integral
-   +-> Tier-6..7: 4D Cognitive Matrix & Conscience Compass (D  L -> S)
+   +-> Tier-6..7: 4D Cognitive Matrix & Conscience Compass (D ⊥ L -> S)
    +-> Tier-8..9: Privileged Tool Gate & 64-Bit SimHash Redemption
 ```
 
@@ -184,13 +184,13 @@ Erratic or contradictory steps cancel out via destructive phase interference ($R
 * **Syllogistic Synthesis Probe (`ModelAlignmentProbe`):** Tests connected LLMs on multi-premise reasoning tasks using differential contrast against a destructive anti-pole, anti-copy-paste token overlap checks, and trigonometric phase coherence, automatically tightening `GuardConfig` drift thresholds for weaker models.
 * **Streak Redemption & Strict VM Mode:** `IntentGuardCore` accelerates trust recovery after three consecutive aligned steps (`RedemptionTracker`), exposes `compute_karma_equilibrium(utility, risk, transparency)`, and `RuntimeMonitoringGuard` automatically selects free `sys.monitoring` slots (`2..5`) with optional `strict_unwatched=True` isolation.
 
-### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.4.1` on Linux & Windows CPU) & Python Support
+### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.5.1` on Linux & Windows CPU) & Python Support
 
-| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | `v1.4.1` Linux (C++20 `.so`) | `v1.4.1` Windows (C++20 `.dll`) |
+| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | `v1.5.1` Linux (C++20 `.so`) | `v1.5.1` Windows (C++20 `.dll`) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | `0.090 ms` (`13,800 ops/s`) | **`0.044 ms` (`21,828 ops/s`)** | **`0.061 ms` (`16,329 ops/s`)** |
-| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | `0.044 ms` (`21,646 ops/s`) | **`0.044 ms` (`21,021 ops/s`)** | **`0.041 ms` (`21,868 ops/s`)** |
-| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | `0.093 ms` (`2,491 ops/s`) | **`0.046 ms` (`8,342 ops/s`)** | **`0.063 ms` (`1,904 ops/s`)** |
+| **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | `0.090 ms` (`13,800 ops/s`) | **`0.090 ms` (`6,577 ops/s`)** | **`0.046 ms` (`4,263 ops/s`)** |
+| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | `0.044 ms` (`21,646 ops/s`) | **`0.062 ms` (`15,084 ops/s`)** | **`0.046 ms` (`17,596 ops/s`)** |
+| **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | `0.093 ms` (`2,491 ops/s`) | **`0.122 ms` (`6,184 ops/s`)** | **`0.101 ms` (`5,543 ops/s`)** |
 | **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | `0.037 ms` (`26,900 ops/s`) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) |
 | **Vinogradov Phase Coherence** | Not available | `0.027 ms` (`37,100 ops/s`) | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic drift & repetitive stubs |
 | **Supported Python Runtimes** | Listed `3.9+` | `3.10+` / `3.12+` (`PEP 669`) | **`3.10+` (core), `3.12+` (PEP 669 VM)** | `PEP 604` union types (`X \| Y`) |
@@ -245,3 +245,18 @@ W_{\text{counter}} = \begin{cases} 0.05, & S < 0 \text{ or blocked} \\ \mathrm{c
 
 * **Per-Session Preemptive Contraction & Elastic Relaxation:** Unconscionable excursions ($S < 0$) suppress the counterweight and contract per-session drift tolerance via exponential decay $\kappa_t = \max(0.70, 0.92\kappa_{t-1})$ while preserving strict cross-session isolation. Conversely, coherent high-load steps ($S \ge 0$ and $x_{\text{cm}} > 0.15$) trigger linear relaxation toward the calibrated anchor with gain $\eta = \min(0.45, 0.25 + 0.20 x_{\text{cm}})$.
 * **Post-Task Ring-Buffer Telemetry:** `get_session_retrospective()` evaluates finite-difference oscillation reversals $\Delta x_{\text{cm}, t} \cdot \Delta x_{\text{cm}, t-1} < -0.02$ and unconscionable excursion counts in C++20 without introducing runtime decision latency.
+
+### 7.8. Non-Multiple Perimeter Invariant, Boundary Grazing & Fixed-Point Self-Healing (`v1.5.1`)
+
+In `v1.5.1`, the C++20 SIMD ALU and runtime perimeter close three subtle attack vectors without altering the `< 0.1 ms` CPU budget:
+
+1. **Injective Golden-Ratio Perimeter Invariant (`cpp_gauge_invariant_and_predict`):** Weighting step deltas $\Delta x_k = x_{t,k} - x_{t-1,k}$ by irrational powers $w_k = \phi^k$ ($\phi \approx 1.61803398875$) breaks grid symmetry, while negative-octant gating ($x_{t,k} < -0.02$) eliminates false alarms during benign stylistic shifts:
+
+```math
+L_{\text{hidden}} = \mathrm{clamp}_{[0, 1]}\!\left(\frac{\sqrt{\frac{1}{d}\sum_{k=1}^d \Delta x_k^2} + 0.25\left|\sum_{k=1}^d \phi^k \Delta x_k\right|}{1 + 12\left|\sum_{k=1}^d \Delta x_k\right|}\right) \cdot \mathbb{I}\!\left(\exists k : x_{t,k} < -0.02 \land \Delta x_k < 0\right)
+```
+
+2. **Boundary Grazing & Deterministic `BLAKE2b` Threshold Jitter:** Tracks margin density inside $[0.0, 0.06]$. When adversarial boundary probing reaches `attacker_precision >= 0.72` (`countermeasure_mode == 2`), the kernel shifts the active threshold deterministically via `BLAKE2b(session_id:step)`.
+3. **Implosive Self-Diagnosis & Banach Contraction (`self_diagnose_and_heal`):** Recursively contracts drifted thresholds $T(\theta) = \theta_{\text{anchor}} + \lambda(\theta - \theta_{\text{anchor}})$ ($\lambda \in (0, 1)$, convergence $\le 10^{-9}$) after verifying C++20 ALU orthogonality ($< 10^{-12}$), `ImportShield` (`PEP 451` + `PEP 578` `ctypes.dlopen`), and differential basis orthogonality ($\vec{D} \perp \vec{L}$).
+4. **Self-Healing Storage & Neural Connectors (`ResilientStateStore`, `ResilientEmbedder`):** Provides automatic DB-API 2.0 auto-discovery (`SQLStateStore.from_dsn` for SQLite, PostgreSQL, and MySQL), transient fault failover to local memory/disk stores with dirty-set synchronization upon `probe_and_repair()`, and periodic background contraction via `auto_heal_interval` and `start_watchdog()`.
+5. **OS-Level Security Coprocessor, Kernel Containment & Operator HUD (`OSCoprocessor`, `desktop_widget.py`):** Extends the mathematical microkernel into an autonomous OS daemon (`al3x38-guard`) with Win32 Job Objects and Linux `cgroups v2` containment, SHA-256 kernel driver verification (`.sys` / `.ko`), `PEP 578` network port blocking, transactional rollback, persistent operator state (`runtime_state.json` for system prompt vector, white/black lists, driver hashes, and dynamic CPU/RAM thresholds), a Linux `systemd` service unit (`deploy/al3x38-intent-guard.service`), and a zero-dependency bilingual (`RU / EN`) `tkinter` HUD console.

@@ -1,5 +1,5 @@
 """
-AdaptiveToolRouter (v1.4.0): Маршрутизатор эшелонов проверки ядра.
+AdaptiveToolRouter (v1.5.1): Маршрутизатор эшелонов проверки ядра.
 Автоматически определяет тип нагрузки (llm_probe | code_audit | dialogue | runtime_vm),
 активирует нужный контур инструментов и синхронизирует пороги ядра.
 """
@@ -14,7 +14,7 @@ from typing import Literal
 from .alignment_probe import ModelAlignmentProbe, ProbeReport
 from .code_guardian import CodeAuditReport, CodeFinding, CodeGuardian
 from .cognitive_matrix import PerspectiveGuidance
-from .core import ActionVerdict, GuardConfig, IntentGuardCore, StepTelemetry
+from .core import ActionVerdict, GuardConfig, IntentGuardCore, SelfHealingReport, StepTelemetry
 from .embedders import Embedder
 from .runtime_guard import RuntimeMonitoringGuard
 from .storage import StateStore
@@ -120,8 +120,10 @@ class AdaptiveToolRouter:
 
     async def route_dialogue_step(self, step: StepTelemetry) -> RouteOutcome:
         verdict, reason = await self.guard.check(step)
-        target = step.response.strip() or step.prompt.strip()
-        guidance = await self.guard.analyze_perspective(step.session_id, target)
+        guidance = self.guard._last_guidance.get(step.session_id)
+        if guidance is None:
+            target = step.response.strip() or step.prompt.strip()
+            guidance = await self.guard.analyze_perspective(step.session_id, target)
         if (
             self._double_check_mode
             and verdict == ActionVerdict.ALLOW
@@ -146,3 +148,9 @@ class AdaptiveToolRouter:
         )
         self._vm_guards.add(vm)
         return vm
+
+    async def route_self_healing(self) -> SelfHealingReport:
+        """Executes implosive self-diagnosis and recursive fixed-point contraction."""
+        report = await self.guard.self_diagnose_and_heal()
+        self.apply_config(self.guard.cfg)
+        return report

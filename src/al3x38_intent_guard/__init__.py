@@ -31,20 +31,30 @@ from .core import (
     GuardConfig,
     IntentGuardCore,
     RetrospectiveReport,
+    SelfHealingReport,
     StepTelemetry,
     ToolInvocation,
 )
 from .embedders import (
+    DeterministicHashEmbedder,
     Embedder,
     EmbedderError,
     LRUEmbedderCache,
     OfflineFastEmbedder,
     OllamaLocalEmbedder,
     OpenAICompatEmbedder,
+    ResilientEmbedder,
 )
+from .import_shield import (
+    ImportShield,
+    install_import_shield,
+    is_blocked_module,
+)
+from .ipc_bus import CoprocessorIPCServer, send_ipc_command
 from .native_bridge import (
     BalanceResult,
     ByteAnomalyResult,
+    PerimeterGaugeReport,
     VinogradovResult,
     batch_cosine,
     build_native_core,
@@ -54,16 +64,27 @@ from .native_bridge import (
     fast_cosine,
     fast_gram_schmidt,
     fast_shannon_entropy,
+    gauge_invariant_and_predict,
     get_native_load_error,
     hamming_distance_64,
     is_native_accelerated,
     simhash_64,
     vinogradov_phase_check,
 )
+from .os_coprocessor import (
+    CoprocessorDecision,
+    CoprocessorTransaction,
+    DriverAuditEntry,
+    KernelProcessEventListener,
+    OSCoprocessor,
+    OSTelemetrySnapshot,
+    ProcessReputationEntry,
+)
 from .parsers import (
     parse_ollama_payload,
     parse_openai_payload,
 )
+from .policy_engine import CoprocessorPolicy, PolicyWatcher
 from .router import (
     AdaptiveToolRouter,
     RouteKind,
@@ -73,12 +94,14 @@ from .runtime_guard import RuntimeMonitoringGuard, WatchContext
 from .storage import (
     JsonFileStateStore,
     MemoryStateStore,
+    RedisStateStore,
+    ResilientStateStore,
     ShardedLockPool,
     SQLStateStore,
     StateStore,
 )
 
-__version__ = "1.4.1"
+__version__ = "1.5.1"
 
 __all__ = [
     "DEFAULT_INJECTION_PATTERNS",
@@ -101,12 +124,27 @@ __all__ = [
     "Embedder",
     "EmbedderError",
     "GuardConfig",
+    "ImportShield",
     "IntentGuardCore",
+    "PerimeterGaugeReport",
     "RetrospectiveReport",
+    "SelfHealingReport",
     "JsonFileStateStore",
     "LRUEmbedderCache",
     "MemoryStateStore",
+    "RedisStateStore",
     "ModelAlignmentProbe",
+    "CoprocessorDecision",
+    "CoprocessorTransaction",
+    "DriverAuditEntry",
+    "KernelProcessEventListener",
+    "CoprocessorIPCServer",
+    "CoprocessorPolicy",
+    "send_ipc_command",
+    "OSCoprocessor",
+    "PolicyWatcher",
+    "ProcessReputationEntry",
+    "OSTelemetrySnapshot",
     "OfflineFastEmbedder",
     "OllamaLocalEmbedder",
     "OpenAICompatEmbedder",
@@ -115,6 +153,9 @@ __all__ = [
     "RouteKind",
     "RouteOutcome",
     "RuntimeMonitoringGuard",
+    "DeterministicHashEmbedder",
+    "ResilientEmbedder",
+    "ResilientStateStore",
     "SQLStateStore",
     "ShardedLockPool",
     "StateStore",
@@ -133,8 +174,11 @@ __all__ = [
     "fast_cosine",
     "fast_gram_schmidt",
     "fast_shannon_entropy",
+    "gauge_invariant_and_predict",
     "get_native_load_error",
     "hamming_distance_64",
+    "install_import_shield",
+    "is_blocked_module",
     "is_native_accelerated",
     "parse_ollama_payload",
     "parse_openai_payload",

@@ -5,10 +5,11 @@ import hashlib
 import json
 import os
 import threading
+import time
 import urllib.error
 import urllib.request
 from collections import OrderedDict
-from typing import Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -93,8 +94,22 @@ class LRUEmbedderCache:
                 self._inflight.pop(key, None)
             if not fut.done():
                 fut.set_exception(exc)
+            fut.exception()
             raise
 
+
+    async def probe_and_repair(self) -> bool:
+        """Delegates health probing to the underlying embedder and flushes stale fallback vectors on recovery."""
+        probe_fn = getattr(self.backend, "probe_and_repair", None)
+        if callable(probe_fn):
+            ok = bool(await probe_fn())
+            if ok:
+                with self._lock:
+                    for _v in self.__dict__.values():
+                        if isinstance(_v, dict):
+                            _v.clear()
+            return ok
+        return True
 
 class OpenAICompatEmbedder:
     """Адаптер для OpenAI API, LM Studio, vLLM, LocalAI и совместимых прокси."""
@@ -176,6 +191,8 @@ class OllamaLocalEmbedder:
         return await asyncio.to_thread(_fetch)
 
 
+_MODEL_SINGLETON_POOL: dict[tuple[str, str | None], Any] = {}
+
 class OfflineFastEmbedder:
     """Автономный офлайн-драйвер на базе ONNX (требует pip install al3x38-intent-guard[offline])."""
 
@@ -196,17 +213,32 @@ class OfflineFastEmbedder:
         if local_files_only:
             os.environ["HF_HUB_OFFLINE"] = "1"
 
+        resolved_cache = cache_dir or os.environ.get("FASTEMBED_CACHE_PATH")
+        if not resolved_cache:
+            for cand in (os.path.join(os.getcwd(), "models_cache"), os.path.abspath(os.path.join(os.getcwd(), "..", "models_cache"))):
+                if os.path.isdir(cand):
+                    resolved_cache = cand
+                    break
+
         kwargs = {"model_name": model_name}
-        if cache_dir:
-            kwargs["cache_dir"] = cache_dir
+        if resolved_cache:
+            kwargs["cache_dir"] = resolved_cache
         if local_files_only:
             kwargs["local_files_only"] = True  # type: ignore[assignment]
 
-        try:
-            self._engine = TextEmbedding(**kwargs)  # type: ignore[arg-type]
-        except TypeError:
-            kwargs.pop("local_files_only", None)
-            self._engine = TextEmbedding(**kwargs)  # type: ignore[arg-type]
+        pool_key = (model_name, resolved_cache)
+        if pool_key in _MODEL_SINGLETON_POOL:
+            self._engine = _MODEL_SINGLETON_POOL[pool_key]
+        else:
+            try:
+                eng = TextEmbedding(**kwargs)  # type: ignore[arg-type]
+            except TypeError:
+                kwargs.pop("local_files_only", None)
+                eng = TextEmbedding(**kwargs)  # type: ignore[arg-type]
+            if len(_MODEL_SINGLETON_POOL) >= 2:
+                _MODEL_SINGLETON_POOL.clear()
+            _MODEL_SINGLETON_POOL[pool_key] = eng
+            self._engine = eng
 
     async def get_vector(self, text: str) -> np.ndarray:
         def _run() -> np.ndarray:
@@ -214,3 +246,66 @@ class OfflineFastEmbedder:
             return np.array(vec, dtype=np.float64)
 
         return await asyncio.to_thread(_run)
+class ResilientEmbedder:
+    """Failover embedder wrapper with automatic primary recovery after cooldown."""
+
+    def __init__(
+        self,
+        primary: Embedder,
+        fallback: Embedder,
+        cooldown_sec: float = 15.0,
+    ) -> None:
+        self.primary = primary
+        self.fallback = fallback
+        self.cooldown_sec = max(0.0, float(cooldown_sec))
+        self.degraded: bool = False
+        self._degraded_since: float = 0.0
+
+    async def get_vector(self, text: str) -> np.ndarray:
+        now = time.monotonic()
+        if not self.degraded or (now - self._degraded_since) >= self.cooldown_sec:
+            try:
+                vec = await self.primary.get_vector(text)
+                self.degraded = False
+                return vec
+            except Exception:
+                self.degraded = True
+                self._degraded_since = now
+        return await self.fallback.get_vector(text)
+
+    async def probe_and_repair(self) -> bool:
+        """Probes the primary embedder and restores active routing if healthy."""
+        try:
+            vec = await self.primary.get_vector("health_probe")
+            if vec is not None and np.asarray(vec).size > 0 and np.all(np.isfinite(vec)):
+                self.degraded = False
+                return True
+        except Exception:
+            self.degraded = True
+            self._degraded_since = time.monotonic()
+        return False
+class DeterministicHashEmbedder:
+    """Zero-dependency subword n-gram LSH projector (384D) for air-gapped CPU operation and failover."""
+
+    def __init__(self, dim: int = 384) -> None:
+        self.dim = max(64, int(dim))
+
+    async def get_vector(self, text: str) -> np.ndarray:
+        vec = np.zeros(self.dim, dtype=np.float64)
+        s = f" {text.strip().lower()} "
+        if len(s) < 3:
+            vec[0] = 1.0
+            return vec
+        for n in (3, 4, 5):
+            for i in range(max(0, len(s) - n + 1)):
+                gram = s[i : i + n].encode("utf-8", errors="ignore")
+                h = int.from_bytes(hashlib.blake2b(gram, digest_size=8).digest(), "little")
+                idx = h % self.dim
+                sign = 1.0 if ((h >> 63) & 1) == 0 else -1.0
+                vec[idx] += sign
+        norm = float(np.linalg.norm(vec))
+        if norm > 1e-12:
+            vec /= norm
+        else:
+            vec[0] = 1.0
+        return vec

@@ -1,0 +1,193 @@
+"""Declarative policy.toml engine with Hot-Reload, black/white lists, and prompt-vector anchoring."""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+try:
+    import tomllib  # Python 3.11+
+except ImportError:  # pragma: no cover
+    tomllib = None  # type: ignore[assignment]
+
+DEFAULT_POLICY_TOML = """# AL3X38 Intent Guard OS Co-Processor Policy (Hot-Reloaded automatically)
+
+[general]
+mode = "observe"              # "observe" (audit & recommendations) or "enforce" (active containment)
+poll_interval_sec = 2.0
+auto_heal_interval = 256
+db_dsn = ""                   # e.g. "sqlite:///coprocessor.db", "postgresql://...", "mysql://...", "redis://..."
+
+[intent]
+system_prompt = "Maintain OS stability, protect kernel drivers, and execute only authorized local tasks."
+max_semantic_drift = 0.48
+min_harmony_threshold = 0.04
+
+[hardware_limits]
+cpu_throttle_threshold = 0.85
+ram_throttle_threshold = 0.88
+thermal_throttle_c = 82.0
+self_ram_limit_mb = 768.0
+process_ram_limit_mb = 4096.0
+
+[whitelist]
+processes = ["explorer.exe", "dwm.exe", "code.exe", "python.exe", "pythonw.exe", "bash", "zsh"]
+paths = []
+hosts = ["127.0.0.1", "localhost"]
+ports = [80, 443]
+driver_sha256 = {}
+
+[blacklist]
+processes = []
+executables = []
+hosts = []
+ports = []
+python_modules = []
+module_aliases = {}
+
+[connectors]
+api_base_url = ""             # Optional OpenAI/Ollama/vLLM endpoint e.g. "http://127.0.0"
+api_key = "local-key"
+api_model = "text-embedding-3-small"
+
+[widget]
+enabled = true
+opacity = 0.92
+always_on_top = true
+refresh_ms = 1500
+"""
+
+@dataclass
+class CoprocessorPolicy:
+    """Validated runtime policy loaded from policy.toml or JSON."""
+    mode: Literal["observe", "enforce"] = "observe"
+    poll_interval_sec: float = 2.0
+    auto_heal_interval: int = 256
+    db_dsn: str = ""
+    system_prompt: str = "Maintain OS stability, protect kernel drivers, and execute only authorized local tasks."
+    max_semantic_drift: float = 0.48
+    min_harmony_threshold: float = 0.04
+    cpu_throttle_threshold: float = 0.85
+    ram_throttle_threshold: float = 0.88
+    thermal_throttle_c: float = 82.0
+    self_ram_limit_mb: float = 768.0
+    process_ram_limit_mb: float = 4096.0
+    whitelist_processes: tuple[str, ...] = ()
+    whitelist_paths: tuple[str, ...] = ()
+    whitelist_hosts: tuple[str, ...] = ("127.0.0.1", "localhost")
+    whitelist_ports: tuple[int, ...] = (80, 443)
+    driver_sha256: dict[str, str] = field(default_factory=dict)
+    blacklist_processes: tuple[str, ...] = ()
+    blacklist_executables: tuple[str, ...] = ()
+    blacklist_hosts: tuple[str, ...] = ()
+    blacklist_ports: tuple[int, ...] = ()
+    blocked_modules: tuple[str, ...] = ()
+    blocked_module_aliases: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    api_base_url: str = ""
+    api_key: str = "local-key"
+    api_model: str = "text-embedding-3-small"
+    widget_enabled: bool = True
+    widget_opacity: float = 0.92
+    widget_always_on_top: bool = True
+    widget_refresh_ms: int = 1500
+
+    @classmethod
+    def from_dict(cls, raw: dict[str, Any]) -> CoprocessorPolicy:
+        gen = raw.get("general", {}) if isinstance(raw.get("general"), dict) else {}
+        it = raw.get("intent", {}) if isinstance(raw.get("intent"), dict) else {}
+        hw = raw.get("hardware_limits", {}) if isinstance(raw.get("hardware_limits"), dict) else {}
+        wl = raw.get("whitelist", {}) if isinstance(raw.get("whitelist"), dict) else {}
+        bl = raw.get("blacklist", {}) if isinstance(raw.get("blacklist"), dict) else {}
+        cn = raw.get("connectors", {}) if isinstance(raw.get("connectors"), dict) else {}
+        wg = raw.get("widget", {}) if isinstance(raw.get("widget"), dict) else {}
+
+        mode_raw = str(gen.get("mode", "observe")).strip().lower()
+        mode: Literal["observe", "enforce"] = "enforce" if mode_raw == "enforce" else "observe"
+
+        raw_aliases = bl.get("module_aliases", {})
+        aliases: dict[str, tuple[str, ...]] = {}
+        if isinstance(raw_aliases, dict):
+            for k, v in raw_aliases.items():
+                if isinstance(v, (list, tuple)):
+                    aliases[str(k)] = tuple(str(x) for x in v)
+
+        raw_drv = wl.get("driver_sha256", {})
+        drv_hashes = {str(k): str(v) for k, v in raw_drv.items()} if isinstance(raw_drv, dict) else {}
+
+        return cls(
+            mode=mode,
+            poll_interval_sec=max(0.2, float(gen.get("poll_interval_sec", 2.0))),
+            auto_heal_interval=max(1, int(gen.get("auto_heal_interval", 256))),
+            db_dsn=str(gen.get("db_dsn", "")).strip(),
+            system_prompt=str(it.get("system_prompt", cls.system_prompt)).strip(),
+            max_semantic_drift=float(it.get("max_semantic_drift", 0.48)),
+            min_harmony_threshold=float(it.get("min_harmony_threshold", 0.04)),
+            cpu_throttle_threshold=float(hw.get("cpu_throttle_threshold", 0.85)),
+            ram_throttle_threshold=float(hw.get("ram_throttle_threshold", 0.88)),
+            thermal_throttle_c=float(hw.get("thermal_throttle_c", 82.0)),
+            self_ram_limit_mb=max(32.0, float(hw.get("self_ram_limit_mb", 768.0))),
+            process_ram_limit_mb=max(64.0, float(hw.get("process_ram_limit_mb", 4096.0))),
+            whitelist_processes=tuple(str(x).lower() for x in wl.get("processes", ())),
+            whitelist_paths=tuple(str(x) for x in wl.get("paths", ())),
+            whitelist_hosts=tuple(str(x).lower() for x in wl.get("hosts", ("127.0.0.1", "localhost"))),
+            whitelist_ports=tuple(int(x) for x in wl.get("ports", (80, 443))),
+            driver_sha256=drv_hashes,
+            blacklist_processes=tuple(str(x).lower() for x in bl.get("processes", ())),
+            blacklist_executables=tuple(str(x).lower() for x in bl.get("executables", ())),
+            blacklist_hosts=tuple(str(x).lower() for x in bl.get("hosts", ())),
+            blacklist_ports=tuple(int(x) for x in bl.get("ports", ())),
+            blocked_modules=tuple(str(x) for x in bl.get("python_modules", ())),
+            blocked_module_aliases=aliases,
+            api_base_url=str(cn.get("api_base_url", "")).strip(),
+            api_key=str(cn.get("api_key", "local-key")).strip(),
+            api_model=str(cn.get("api_model", "text-embedding-3-small")).strip(),
+            widget_enabled=bool(wg.get("enabled", True)),
+            widget_opacity=max(0.3, min(1.0, float(wg.get("opacity", 0.92)))),
+            widget_always_on_top=bool(wg.get("always_on_top", True)),
+            widget_refresh_ms=max(250, int(wg.get("refresh_ms", 1500))),
+        )
+
+class PolicyWatcher:
+    """Watches policy.toml on disk and hot-reloads changes atomically on mtime delta."""
+
+    def __init__(self, policy_path: str | Path, create_default: bool = True) -> None:
+        self.path = Path(policy_path)
+        self._last_mtime_ns: int = -1
+        self.current: CoprocessorPolicy = CoprocessorPolicy()
+        if create_default and not self.path.exists():
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(DEFAULT_POLICY_TOML, encoding="utf-8")
+        if self.path.exists():
+            self._last_mtime_ns = -1
+            self.reload_if_changed()
+
+    def reload_if_changed(self) -> bool:
+        if not self.path.is_file():
+            return False
+        st = self.path.stat()
+        if st.st_mtime_ns == self._last_mtime_ns:
+            return False
+        raw_text = self.path.read_text(encoding="utf-8")
+        if self.path.suffix.lower() == ".json":
+            parsed = json.loads(raw_text)
+        elif tomllib is not None:
+            parsed = tomllib.loads(raw_text)
+        else:  # pragma: no cover
+            parsed = json.loads(raw_text)
+        if isinstance(parsed, dict):
+            self.current = CoprocessorPolicy.from_dict(parsed)
+            self._last_mtime_ns = st.st_mtime_ns
+            return True
+        return False
+
+    def save_default(self, overwrite: bool = False) -> Path:
+        if overwrite or not self.path.exists():
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            if self.path.suffix.lower() == ".json":
+                self.path.write_text(json.dumps({"general": {"mode": "observe"}}, indent=2), encoding="utf-8")
+            else:
+                self.path.write_text(DEFAULT_POLICY_TOML, encoding="utf-8")
+            self._last_mtime_ns = -1
+            self.reload_if_changed()
+        return self.path

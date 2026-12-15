@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .core import ActionVerdict, IntentGuardCore, StepTelemetry, ToolInvocation
+from .import_shield import ImportShield, install_import_shield
 
 _current_session: contextvars.ContextVar[str] = contextvars.ContextVar(
     "ig_rt_session", default="default"
@@ -95,16 +96,23 @@ class RuntimeMonitoringGuard:
         enable_audit_hook: bool = True,
         check_timeout: float = 5.0,
         strict_unwatched: bool = False,
+        strict_pep669: bool = True,
     ) -> None:
-        self._verify_runtime_support()
+        if strict_pep669:
+            self._verify_runtime_support()
 
         self.guard = guard
         self.loop = loop
-        self.tool_id = tool_id if tool_id is not None else self._find_free_tool_id()
+        self._has_pep669: bool = sys.version_info >= (3, 12) and hasattr(sys, "monitoring")
+        self.tool_id = (
+            tool_id
+            if tool_id is not None
+            else (self._find_free_tool_id() if self._has_pep669 else self.DEFAULT_TOOL_ID)
+        )
         self.enable_audit_hook = enable_audit_hook
         self.check_timeout = check_timeout
         self.strict_unwatched = strict_unwatched
-        self._mon: Any = getattr(sys, "monitoring")  # noqa: B009
+        self._mon: Any = getattr(sys, "monitoring", None)
         self._installed = False
 
         default_targets: dict[Callable[..., Any], str] = {
@@ -137,21 +145,26 @@ class RuntimeMonitoringGuard:
         if sys.version_info < (3, 12):
             raise RuntimeError("RuntimeMonitoringGuard requires Python 3.12 or newer.")
 
-    def install(self) -> None:
-        """Registers the monitoring tool ID and activates bytecode & audit hooks."""
+    def install(self, blocked_modules: tuple[str, ...] | None = None) -> None:
+        """Registers PEP 669 bytecode monitoring (3.12+), PEP 578 C-audit hooks (3.10+), and ImportShield."""
         if self._installed:
             return
 
-        self._mon.use_tool_id(self.tool_id, "al3x38-intent-guard")
-        try:
-            self._mon.set_events(self.tool_id, self._mon.events.CALL)
-            self._mon.register_callback(
-                self.tool_id, self._mon.events.CALL, self._on_py_call
-            )
-        except Exception:
-            self._mon.free_tool_id(self.tool_id)
-            raise
-        if self.enable_audit_hook:
+        effective_blocked = blocked_modules if blocked_modules is not None else self.guard.cfg.blocked_modules
+        if effective_blocked and not any(isinstance(f, ImportShield) for f in sys.meta_path):
+            install_import_shield(effective_blocked, aliases=self.guard.cfg.blocked_module_aliases)
+
+        if self._has_pep669 and self._mon is not None:
+            self._mon.use_tool_id(self.tool_id, "al3x38-intent-guard")
+            try:
+                self._mon.set_events(self.tool_id, self._mon.events.CALL)
+                self._mon.register_callback(
+                    self.tool_id, self._mon.events.CALL, self._on_py_call
+                )
+            except Exception:
+                self._mon.free_tool_id(self.tool_id)
+                raise
+        if self.enable_audit_hook or not self._has_pep669:
             RuntimeMonitoringGuard._active_audit_guard = self
             if not RuntimeMonitoringGuard._audit_registered:
                 sys.addaudithook(RuntimeMonitoringGuard._dispatch_audit_event)
@@ -164,9 +177,10 @@ class RuntimeMonitoringGuard:
         if not self._installed:
             return
 
-        self._mon.set_events(self.tool_id, self._mon.events.NO_EVENTS)
-        self._mon.register_callback(self.tool_id, self._mon.events.CALL, None)
-        self._mon.free_tool_id(self.tool_id)
+        if self._has_pep669 and self._mon is not None:
+            self._mon.set_events(self.tool_id, self._mon.events.NO_EVENTS)
+            self._mon.register_callback(self.tool_id, self._mon.events.CALL, None)
+            self._mon.free_tool_id(self.tool_id)
         self._installed = False
 
     def __enter__(self) -> RuntimeMonitoringGuard:  # noqa: PYI034

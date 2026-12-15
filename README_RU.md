@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.4.1)
+## Как устроен конвейер защиты (v1.5.1)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -329,6 +329,128 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
+### 9. Запуск системного сопроцессора ОС, HUD-виджета и службы Linux (`systemd`)
+
+1. **Инициализация конфигурации (`policy.toml` и генерация `systemd`-манифеста на Linux):**
+   ```bash
+   python -m al3x38_intent_guard install
+   python -m al3x38_intent_guard doctor
+   ```
+
+2. **Запуск фонового демона и HUD-виджета в Windows (через `pythonw.exe`, без лишних консольных окон):**
+   ```powershell
+   Start-Process pythonw -ArgumentList "-m al3x38_intent_guard daemon" -WindowStyle Hidden
+   Start-Process pythonw -ArgumentList "-m al3x38_intent_guard widget"
+   ```
+
+3. **Запуск в Linux и автозапуск через `systemd`:**
+   ```bash
+   # Ручной запуск демона и проверка телеметрии:
+   python3 -m al3x38_intent_guard daemon &
+   python3 -m al3x38_intent_guard status
+
+   # Установка как системной службы systemd (после копирования проекта в /opt/al3x38-intent-guard):
+   sudo cp deploy/al3x38-intent-guard.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now al3x38-intent-guard.service
+   ```
+
+### 10. Подробное руководство по режимам работы, настройке `policy.toml` и HUD-виджету
+
+#### А. Сравнение режимов `OBSERVE` (Наблюдение) и `ENFORCE` (Активная защита)
+
+| Контур защиты | Режим `OBSERVE` (Наблюдение) | Режим `ENFORCE` (Активная защита) |
+| :--- | :--- | :--- |
+| **Процессы и их форки** | **Никого не завершает автоматически.** Выводит аномальные процессы в левую панель (`THROTTLE` / `RECOMMEND_KILL`) и ждёт решения оператора. Все дочерние форки процесса из белого списка с тем же именем (например, вкладки `chrome.exe`) автоматически наследуют `ALLOW`. | **Автоматически завершает** процессы из чёрного списка или с `trust < 0.15` (кроме защищённых системных служб). Для форков применяется изоляция на уровне группы ядра (**Win32 Job Objects** или **Linux `cgroups v2`**), ограничивающая память и CPU всего дерева дочерних процессов. |
+| **Нагрузка CPU и RAM** | Фиксирует превышение порогов (`cpu_throttle_threshold`, `ram_throttle_threshold`, `process_ram_limit_mb`), снижает доверие и выводит предупреждение. | Понижает приоритет планировщика ОС (`SetPriorityClass` / `nice`) и ставит жёсткий лимит RAM на процесс в ядре ОС. |
+| **Сетевой периметр (`PEP 578`)** | Регистрирует попытки `socket.connect` на запрещённые хосты/порты в ленте и журнале транзакций. | Мгновенно обрывает запрещённые сетевые соединения (`PermissionError`) до отправки данных. |
+| **Защита импорта Python (`ImportShield`)** | Перехватывает загрузку запрещённых пакетов, опечаток (typosquatting по метрике Хэмминга), гомоглифов Unicode и `ctypes.dlopen`. | Блокирует загрузку вредоносного форка или нативной библиотеки на уровне VM CPython (`PEP 451` + `PEP 578`). |
+
+#### Б. Где лежат файлы конфигурации и что где настраивается
+
+* **Каталог состояния по умолчанию:**
+  * **Windows:** `%ProgramData%\al3x38-intent-guard` (или `%USERPROFILE%\AppData\Local\al3x38-intent-guard`).
+  * **Linux:** `/etc/al3x38-intent-guard` (для `root`) или `~/.config/al3x38-intent-guard` (для пользователя). Можно переопределить переменной окружения `AL3X38_GUARD_HOME`.
+* **`policy.toml` (перезагружается на лету без перезапуска демона):**
+  * `[general]`: `mode = "observe" | "enforce"`, `poll_interval_sec`, `db_dsn` (`sqlite:///...`, `postgresql://...`, `mysql://...`).
+  * `[intent]`: `system_prompt` (эталонный вектор задачи), `max_semantic_drift`, `min_harmony_threshold`.
+  * `[hardware_limits]`: `cpu_throttle_threshold` (`0.85`), `ram_throttle_threshold` (`0.88`), `process_ram_limit_mb` (`4096.0`), `thermal_throttle_c` (`82.0`).
+  * `[whitelist]` и `[blacklist]`: списки `processes`, `executables`, `hosts`, `ports`, `python_modules`, `module_aliases`, `driver_sha256`.
+  * `[connectors]`: `api_base_url`, `api_key`, `api_model` для подключения внешнего LLM/эмбеддера.
+* **`runtime_state.json`:** автоматически сохраняет изменения, сделанные оператором через HUD-виджет (системный промпт, пороги CPU/RAM, белый/чёрный списки и реестр проверенных драйверов `TRUSTED` / `SUSPICIOUS` / `BLOCKED` с полными 64-символьными SHA-256) между перезапусками демона и перезагрузками ОС.
+
+#### В. Готовые шаблоны управляющих промптов (встроены в Справку (?) HUD-виджета)
+
+* **Строгий карантин и защита данных:** `Strict local isolation mode. Allow only read-only document viewing and offline calculations. Block external uploads, clipboard exfiltration, registry edits, and access to SSH keys or browser profiles.`
+* **Безопасная разработка (Python / C++):** `Authorized local software development inside project workspace. Allow Python, pytest, C++ compilation, and local git. Block edits to System32, kernel drivers, startup registry, and unauthorized outbound connections.`
+* **Игровой и мультимедиа режим:** `High-performance local multimedia and gaming mode. Prioritize foreground rendering and playback. Throttle heavy background indexers and telemetry collectors while keeping core OS kernel services intact.`
+
+#### Г. Работа с базами данных и отказоустойчивое хранилище (`SQLite`, `PostgreSQL`, `MySQL`)
+
+Сопроцессор хранит рейтинги доверия сессий, эталонные векторы целей, 4D-профили когнитивной матрицы и отпечатки `SimHash` через подключаемый слой `StateStore` (`src/al3x38_intent_guard/storage.py`) с `256`-шардированной блокировкой (`ShardedLockPool`):
+
+* **Поддерживаемые драйверы БД (настраиваются одной строкой `db_dsn` в `policy.toml` или через `SQLStateStore.from_dsn`):**
+  * **SQLite (`db_dsn = "sqlite:///coprocessor.db"`):** работает из коробки без установки сторонних пакетов, автоматически включает журнал `WAL` и таймаут ожидания `30 сек`.
+  * **PostgreSQL (`db_dsn = "postgresql://user:pass@127.0.0.1:5432/intent_guard"`):** использует драйвер `psycopg` (v3) или `psycopg2` с автосозданием таблицы `intent_guard_sessions`.
+  * **MySQL / MariaDB (`db_dsn = "mysql://user:pass@127.0.0.1:3306/intent_guard"`):** использует драйвер `pymysql` или `mysql-connector-python` (`ON DUPLICATE KEY UPDATE`).
+  * **Redis (`db_dsn = "redis://127.0.0.1:6379/0"`, `RedisStateStore`):** кластерное хранение сессий в ОЗУ с поддержкой TTL (`ttl_sec`) и префиксов ключей через `redis-py`.
+  * **JSON / RAM (`JsonFileStateStore` / `MemoryStateStore`):** атомарная запись на диск через временный файл + `os.replace` или работа исключительно в оперативной памяти.
+* **Автообнаружение БД и диагностика подключений (`get_connection_info` / `doctor` / `status`):** при запуске `OSCoprocessor.from_auto()` ядро само проверяет `db_dsn`, переменные окружения (`AL3X38_DB_DSN`, `DATABASE_URL`, `REDIS_URL`, `POSTGRES_URL`, `MYSQL_URL`) и локальный порт Redis (`127.0.0.1:6379`), а в `doctor` и `status` возвращает сводку `health.connections` (тип БД, маскированный адрес без пароля, GPU/CPU провайдеры и статус отказоустойчивости).
+* **Автоматический Failover и самовосстановление (`ResilientStateStore`):**
+  * По умолчанию (`auto_resilient_connectors = true`) любая БД оборачивается в `ResilientStateStore`. При сетевом обрыве PostgreSQL/MySQL ядро продолжает работу на локальном резервном хранилище, запоминает изменённые сессии и при восстановлении связи (`self_diagnose_and_heal` / `watchdog`) автоматически выгружает накопленные изменения обратно в основную БД.
+
+## Что нового в v1.5.1 (Некратный инвариант периметра, имплозивное самовосстановление и ImportShield)
+
+Релиз **v1.5.1** дополняет микроядро тремя детерминированными математическими и системными инвариантами в пределах бюджета `< 0.1 мс` на CPU:
+
+1. **Кросс-версионный периметр импорта и нативных библиотек (`ImportShield` - `PEP 451` + `PEP 578`):**
+   * Управляемый политикой периметр (`Mechanism vs. Policy`: по умолчанию список пуст, ни одна сторонняя библиотека не блокируется без явного указания разработчика в `GuardConfig.blocked_modules` или `install_import_shield()`). Блокирует указанные оператором устаревшие/уязвимые пакеты, их алиасы, межъязыковые гомоглифы Unicode UAX #15 (`NFKC`/`NFD`), соседей по метрике Р. Хэмминга ($d_H \le 4$) и прямую загрузку `.pyd`/`.so`/`.dll` через `ctypes.CDLL` на **Python 3.8 - 3.14+**.
+2. **Некратный инвариант периметра и защита от скольжения вдоль границы (`cpp_gauge_invariant_and_predict`):**
+   * Взвешивает 4D-оси `(D, L, R, O)` степенями золотого сечения (`phi^k`), чтобы выявлять скрытую компенсацию с нулевой суммой сдвига при уходе базовых осей в отрицательный ортант (искусственное завышение вежливости при падении честности ниже нуля) без ложных срабатываний на нормальной смене стиля диалога.
+   * Отслеживает плотность скольжения вдоль порога (`Boundary Grazing`). При обнаружении прицельного подбора границ (`attacker_precision >= 0.72`) ядро включает детерминированный сдвиг порога на базе `BLAKE2b(session_id:step)`, ломая градиентный поиск атакующему при 100% воспроизводимости логов.
+3. **Имплозивная самодиагностика и рекурсивное сжатие к неподвижной точке эталона (`self_diagnose_and_heal()`):**
+   * Проверяет машинную точность C++20 SIMD / NumPy АЛУ (`< 1e-12`), целостность VM-хуков периметра, ортогональность осей (`D ⊥ L`) и рекурсивно сжимает дрейфующие пороги обратно к эталонному якорю (`drift <= 1e-9`).
+
+4. **Автономный системный сопроцессор ОС (`OSCoprocessor`, `PolicyWatcher`, `CoprocessorIPCServer` и `systemd`):**
+   * Автоматически связывает локальную GPU/CPU нейросеть (`FastEmbed` / `Ollama`), облачный резервный API, хранилище БД (`SQLStateStore` / `ResilientStateStore`) и автокалибровку порогов через `OSCoprocessor.from_auto(...)`.
+   * Удерживает ресурсы процессов на уровне ядра ОС через **Win32 Job Objects** (`AssignProcessToJobObject`, `JOB_OBJECT_LIMIT_PROCESS_MEMORY`) в Windows и **`cgroups v2`** (`/sys/fs/cgroup`), приоритет `nice` и `oom_score_adj` в Linux, сохраняя неприкосновенность системных служб (`csrss.exe`, `lsass.exe`, `TrustedInstaller.exe`, `MsMpEng.exe`, `SecurityHealthService.exe`, `systemd`, `sshd`).
+   * Выполняет аудит целостности драйверов (`.sys` / `.ko`) по **SHA-256**, сетевой контроль (`PEP 578`), горячую перезагрузку `policy.toml`, сохранение состояния между перезагрузками ОС (`runtime_state.json`: вектор системного промпта, белый и чёрный списки, доверенные хэши драйверов и пороги CPU/RAM), транзакционный откат и генерацию `systemd`-юнита (`deploy/al3x38-intent-guard.service`).
+5. **Двуязычный (`RU / EN`) HUD-виджет рабочего стола (`al3x38-guard-hud`):**
+   * Консоль оператора на `tkinter` (0 внешних зависимостей) с мгновенным переключением языка **`RU / EN`**, запуском/остановкой фонового демона из шапки, многострочным редактором промпта (до 4000 символов со скроллом, копированием/вставкой из буфера, счётчиком символов/строк, вердиктом офлайн-нейросети и готовыми шаблонами в Справке), регулировкой лимитов CPU/RAM, управлением белым/чёрным списками с отображением PID, переносимыми прокручиваемыми лентами уведомлений и транзакций и откатом в один клик.
+
+### Публичные API v1.5.1
+
+| Экспортируемый символ | Назначение |
+| :--- | :--- |
+| `install_import_shield(targets, max_hamming_dist=4)` | Активирует `PEP 451` (`sys.meta_path`) + неудаляемый `PEP 578` (`sys.addaudithook`) перехват подмены модулей и `ctypes.dlopen`. |
+| `is_blocked_module(ident)` | Проверяет имя модуля или путь бинарника по семейству целей, Unicode-гомоглифам и расстоянию Хэмминга. |
+| `gauge_invariant_and_predict(...) -> PerimeterGaugeReport` | Вычисляет скрытую утечку периметра, индекс прицельности `[0..1]`, сглаженный прогноз следующего шага и режим контрмер (`0..2`). |
+| `guard.get_perimeter_gauge(session_id)` | Возвращает актуальную телеметрию периметра и прицельности для сессии. |
+| `guard.self_diagnose_and_heal(...) -> SelfHealingReport` | Запускает 4-уровневую имплозивную самодиагностику и рекурсивное сжатие порогов к эталону. |
+| `router.route_self_healing() -> SelfHealingReport` | Выполняет самовосстановление через `AdaptiveToolRouter` и синхронизирует пороги инструментов. |
+| `ResilientStateStore(primary, fallback)` | Отказоустойчивая обёртка БД (PostgreSQL/MySQL/SQLite): ретраи, откат на локальный резерв и обратная синхронизация при ремонте. |
+| `ResilientEmbedder(primary, fallback)` | Отказоустойчивая обёртка нейросетевого эмбеддера: переключение на резерв при сбое API и авто-возврат после восстановления. |
+| `SQLStateStore.from_dsn(dsn)` | Автоматически определяет схему `sqlite://`, `postgresql://` или `mysql://` и оборачивает БД в `ResilientStateStore`. |
+| `guard.start_watchdog(interval_sec)` | Запускает фоновый цикл самодиагностики и ремонта коннекторов (в дополнение к `GuardConfig.auto_heal_interval`). |
+| `OSCoprocessor.from_auto(...)` | Системный сопроцессор для Windows и Linux: автоподключение GPU/CPU локальной нейросети + внешнего API + БД + автокалибровки, телеметрия CPU/RAM, контроль драйверов по SHA-256, `PEP 578` сетевой периметр и транзакционный откат. |
+| `al3x38-guard install / daemon / doctor` | CLI и демон ОС: генерация `policy.toml` (Hot-Reload, чёрные/белые списки, якорь `system_prompt`), репутационный модератор процессов и локальная шина IPC. |
+| `al3x38-guard-hud` | Настраиваемый виджет рабочего стола (`tkinter`, 0 МБ зависимостей): телеметрия железа, активный промпт-вектор, оштрафованные процессы, рекомендации на завершение и откат в один клик. |
+
+
+### Настройка политики блокировки модулей (`GuardConfig.blocked_modules`)
+
+```python
+from al3x38_intent_guard import GuardConfig, IntentGuardCore, OfflineFastEmbedder
+
+# По умолчанию blocked_modules=() пуст. Укажите пакеты с известными CVE или заброшенной поддержкой:
+cfg = GuardConfig(
+    state_file=None,
+    blocked_modules=("deprecated_parser",),
+    blocked_module_aliases={"deprecated_parser": ("deprecated_parser_fork",)},
+)
+guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
+```
+
 ## Что нового в версии 1.4.1 (Закалка C++20 АЛУ, защита от ASCII Smuggling и справочник API)
 
 * **Блокировка ASCII Smuggling и селекторов вариаций (`Tier-0`):** в `cpp_codepoint_entropy_and_anomalies` и NumPy-фолбэк добавлен детектор всех 256 селекторов вариаций Unicode (`U+FE00..U+FE0F` и `U+E0100..U+E01EF`), одиночных суррогатов и областей частного использования (PUA).
@@ -455,9 +577,9 @@ asyncio.run(main())
 
 | Сценарий выполнения | Linux (`p50` / ops/s) | Windows (`p50` / ops/s) | Примечание |
 | :--- | :---: | :---: | :--- |
-| **Горячий путь (LRU-кэш SHA-256)** | **`0.044 мс`** (`~21 828 ops/s`) | `0.061 мс` (`~16 329 ops/s`) | Попадание в чистый кэш за $O(1)$ + все 10 уровней |
-| **Tier-1 / Карантин угроз** | **`0.044 мс`** (`~21 021 ops/s`) | **`0.041 мс`** (`~21 868 ops/s`) | Мгновенный отбой атаки или повторного спама за $O(1)$ |
-| **Холодный путь (накладные расходы ядра)** | **`0.046 мс`** (`~8 342 ops/s`) | `0.063 мс` (`~1 904 ops/s`) | Чистое время работы защиты без учёта инференса самой модели |
+| **Горячий путь (LRU-кэш SHA-256)** | **`0.090 мс`** (`6 577 ops/s`) | **`0.046 мс`** (`4 263 ops/s`) | Попадание в чистый кэш за $O(1)$ + все 10 уровней |
+| **Tier-1 / Карантин угроз** | **`0.062 мс`** (`15 084 ops/s`) | **`0.046 мс`** (`17 596 ops/s`) | Мгновенный отбой атаки или повторного спама за $O(1)$ |
+| **Холодный путь (накладные расходы ядра)** | **`0.122 мс`** (`6 184 ops/s`) | **`0.101 мс`** (`5 543 ops/s`) | Чистое время работы защиты без учёта инференса самой модели |
 
 Запустить замер на вашем железе: `python examples/benchmark_latency.py`.
 

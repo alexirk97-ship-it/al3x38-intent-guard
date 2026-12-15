@@ -1,0 +1,34 @@
+[Unit]
+Description=AL3X38 Intent Guard Autonomous OS Security Coprocessor
+Documentation=https://github.com
+After=network.target local-fs.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/al3x38-intent-guard
+Environment="PYTHONPATH=/opt/al3x38-intent-guard/src"
+Environment="FASTEMBED_CACHE_PATH=/var/cache/al3x38-intent-guard/models"
+Environment="PYTHONUNBUFFERED=1"
+ExecStartPre=/usr/bin/mkdir -p /var/lib/al3x38-intent-guard /var/cache/al3x38-intent-guard/models
+ExecStart=/opt/al3x38-intent-guard/.venv/bin/python -m al3x38_intent_guard --home /var/lib/al3x38-intent-guard daemon
+ExecStop=/opt/al3x38-intent-guard/.venv/bin/python -m al3x38_intent_guard --home /var/lib/al3x38-intent-guard stop
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+# Приоритет планировщика ядра и защита самого сопроцессора от OOM-killer
+Nice=-10
+OOMScoreAdjust=-900
+LimitNOFILE=65535
+MemoryMax=512M
+
+# Базовая изоляция файловой системы при сохранении доступа к cgroups v2 и /proc
+ProtectHome=read-only
+PrivateTmp=true
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

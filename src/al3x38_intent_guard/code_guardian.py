@@ -1,5 +1,5 @@
 """
-CodeGuardian (v1.4.0): Детерминированный AST/Bytecode Data-Flow рентген
+CodeGuardian (v1.5.1): Детерминированный AST/Bytecode Data-Flow рентген
 и векторный аудитор непротиворечивости кода (законы логики Виноградова-Кузьмина
 и алгебра совести Лефевра) с циклом самоисправления до эталона.
 """
@@ -268,6 +268,9 @@ class StructuralCodeAnalyzer:
             elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
                 if _collect_names(stmt.value) & tainted:
                     tainted |= _collect_target_roots(stmt.target)
+            elif isinstance(stmt, ast.NamedExpr):
+                if _collect_names(stmt.value) & tainted:
+                    tainted |= _collect_target_roots(stmt.target)
             elif isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call):
                 if isinstance(stmt.value.func, ast.Attribute) and stmt.value.func.attr in ("append", "extend", "insert", "update"):
                     arg_names: set[str] = set()
@@ -378,7 +381,7 @@ class StructuralCodeAnalyzer:
                 os.remove(tmp_path)
 
 class CodeGuardian:
-    """Сквозной векторно-логический аудитор всего полотна кода (v1.4.0)."""
+    """Сквозной векторно-логический аудитор всего полотна кода (v1.5.1)."""
 
     def __init__(
         self,

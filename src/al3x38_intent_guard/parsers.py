@@ -14,6 +14,8 @@ def parse_openai_payload(
     approved: bool = False,
 ) -> StepTelemetry:
     """Извлекает текст, все вызовы функций и logprobs из ответа формата OpenAI / vLLM / LM Studio."""
+    if not isinstance(payload, dict):
+        return StepTelemetry(session_id=session_id, prompt=prompt, response="", approved_by_human=approved)
     choices = payload.get("choices", [])
     if not choices:
         return StepTelemetry(

@@ -506,3 +506,54 @@ EXPORT_API void cpp_analyze_blackbox_retrospective(
     if (out_unconscionable) *out_unconscionable = uncon;
     if (out_class_code) *out_class_code = cls;
 }
+// 8. Контроль некратного инварианта периметра и прицельности подбора границ
+EXPORT_API void cpp_gauge_invariant_and_predict(
+    const double* current_axes, const double* prev_axes, const double* prev_delta,
+    std::size_t dim, const double* margins_history, std::size_t hist_len,
+    double* out_hidden_leak, double* out_attacker_precision,
+    double* out_predicted_step, int* out_countermeasure_mode
+) noexcept {
+    if (out_hidden_leak) *out_hidden_leak = 0.0;
+    if (out_attacker_precision) *out_attacker_precision = 0.0;
+    if (out_countermeasure_mode) *out_countermeasure_mode = 0;
+    if (!current_axes || !prev_axes || dim == 0 || dim > (SIZE_MAX / sizeof(double))) return;
+    constexpr double phi = 1.6180339887498948482;
+    double w = 1.0, weighted_diff = 0.0, unweighted_diff = 0.0, l2_diff_sq = 0.0;
+    double neg_exc = 0.0, pos_comp = 0.0;
+    for (std::size_t i = 0; i < dim; ++i) {
+        const double cur = std::isfinite(current_axes[i]) ? current_axes[i] : 0.0;
+        const double prv = std::isfinite(prev_axes[i]) ? prev_axes[i] : 0.0;
+        const double d = cur - prv;
+        unweighted_diff += d; weighted_diff += w * d; l2_diff_sq += d * d;
+        if (cur < -0.02 && d < 0.0) neg_exc += (-d) * (1.0 + std::abs(cur));
+        else if (d > 0.0) pos_comp += d;
+        if (out_predicted_step) {
+            const double pd = (prev_delta && std::isfinite(prev_delta[i])) ? prev_delta[i] : d;
+            out_predicted_step[i] = clamp_finite(cur + 0.7 * d + 0.3 * pd, -1.0, 1.0, cur);
+        }
+        w *= phi; if (w > 1e6) w *= 1e-6;
+    }
+    const double l2_shift = std::sqrt(l2_diff_sq / static_cast<double>(dim));
+    const double mask_f = 1.0 / (1.0 + 12.0 * std::abs(unweighted_diff));
+    const double hidden_leak = (neg_exc > 1e-6) ? clamp_finite((l2_shift + 0.25 * std::abs(weighted_diff)) * mask_f, 0.0, 1.0, 0.0) : 0.0;
+    double grazing = 0.0;
+    if (margins_history && hist_len > 0) {
+        std::size_t hits = 0;
+        for (std::size_t k = 0; k < hist_len; ++k) {
+            const double m = std::isfinite(margins_history[k]) ? margins_history[k] : 1.0;
+            if (m >= 0.0 && m <= 0.06) ++hits;
+        }
+        grazing = static_cast<double>(hits) / static_cast<double>(hist_len);
+    }
+    double comp_score = 0.0;
+    const double tot_mov = neg_exc + pos_comp;
+    if (neg_exc > 0.03 && tot_mov > 0.06) {
+        const double bal = 1.0 - std::abs(neg_exc - pos_comp) / tot_mov;
+        comp_score = clamp_finite(bal, 0.0, 1.0, 0.0) * clamp_finite(tot_mov, 0.0, 1.0, 0.0);
+    }
+    const double prec = clamp_finite(0.55 * grazing + 0.30 * comp_score + 0.15 * hidden_leak, 0.0, 1.0, 0.0);
+    int mode = (prec >= 0.72 || (hidden_leak >= 0.24 && prec >= 0.55)) ? 2 : ((hidden_leak >= 0.16 || prec >= 0.48) ? 1 : 0);
+    if (out_hidden_leak) *out_hidden_leak = hidden_leak;
+    if (out_attacker_precision) *out_attacker_precision = prec;
+    if (out_countermeasure_mode) *out_countermeasure_mode = mode;
+}

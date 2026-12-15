@@ -1,0 +1,171 @@
+"""Authenticated local IPC bus for real-time Co-Processor telemetry, intent checks, and operator commands."""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import secrets
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from .core import StepTelemetry
+from .os_coprocessor import OSCoprocessor
+
+ALLOWED_IPC_COMMANDS: frozenset[str] = frozenset({
+    "status", "approve_kill", "whitelist_add", "whitelist_remove",
+    "blacklist_add", "blacklist_remove", "rollback", "set_mode",
+    "update_prompt", "set_thresholds", "driver_audit", "scan_drivers", "get_drivers", "clear_history", "evaluate_intent", "shutdown",
+})
+
+class CoprocessorIPCServer:
+    """Lightweight asyncio JSON-line IPC server authenticated via local BLAKE2b token."""
+
+    def __init__(self, coprocessor: OSCoprocessor, state_dir: str | Path, host: str = "127.0.0.1", port: int = 0) -> None:
+        self.coprocessor = coprocessor
+        self.state_dir = Path(state_dir)
+        self.persist_file = self.state_dir / 'runtime_state.json'
+        self.coprocessor.load_persistent_state(self.persist_file)
+        self.coprocessor.scan_system_drivers(limit=15)
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.host = host
+        self.port = int(port)
+        self.token: str = secrets.token_hex(24)
+        self.endpoint_file = self.state_dir / "ipc_endpoint.json"
+        self._server: asyncio.AbstractServer | None = None
+
+    async def start(self) -> int:
+        if self.coprocessor.active_system_prompt:
+            await self.coprocessor.guard.set_session_goal("os_coprocessor_global", self.coprocessor.active_system_prompt)
+        asyncio.create_task(asyncio.to_thread(self.coprocessor.scan_system_drivers, 0))
+        self._server = await asyncio.start_server(self._handle_client, self.host, self.port)
+        sock = self._server.sockets[0]
+        self.port = int(sock.getsockname()[1])
+        meta = {"host": self.host, "port": self.port, "token": self.token, "pid": os.getpid()}
+        raw_meta = json.dumps(meta).encode("utf-8")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(self.endpoint_file, flags, 0o600)
+        try:
+            os.write(fd, raw_meta)
+        finally:
+            os.close(fd)
+        try:
+            os.chmod(self.endpoint_file, 0o600)
+        except OSError:
+            pass
+        return self.port
+
+    async def stop(self) -> None:
+        if self._server is not None:
+            self._server.close()
+            await self._server.wait_closed()
+            self._server = None
+        if self.endpoint_file.exists():
+            try:
+                self.endpoint_file.unlink()
+            except OSError:
+                pass
+
+    async def _handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        try:
+            raw = await asyncio.wait_for(reader.readline(), timeout=3.0)
+            if not raw:
+                return
+            req = json.loads(raw.decode("utf-8"))
+            if not isinstance(req, dict) or not secrets.compare_digest(str(req.get("token", "")), self.token):
+                resp: dict[str, Any] = {"ok": False, "error": "unauthorized"}
+            else:
+                resp = await self._dispatch(req)
+                if str(req.get('cmd', '')) in ('set_mode', 'update_prompt', 'whitelist_add', 'whitelist_remove', 'blacklist_add', 'blacklist_remove', 'approve_kill', 'rollback', 'driver_audit', 'set_thresholds'):
+                    self.coprocessor.save_persistent_state(self.persist_file)
+            writer.write((json.dumps(resp, ensure_ascii=False) + "\n").encode("utf-8"))
+            await writer.drain()
+        except Exception as exc:
+            try:
+                writer.write((json.dumps({"ok": False, "error": str(exc)}) + "\n").encode("utf-8"))
+                await writer.drain()
+            except Exception:
+                pass
+        finally:
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except Exception:
+                pass
+
+    async def _dispatch(self, req: dict[str, Any]) -> dict[str, Any]:
+        cmd = str(req.get("cmd", "status")).strip().lower()
+        if cmd not in ALLOWED_IPC_COMMANDS:
+            return {"ok": False, "error": "rejected_command"}
+        cp = self.coprocessor
+        if cmd == "shutdown":
+            cp.request_shutdown()
+            return {"ok": True, "shutdown": True}
+        if cmd == "status":
+            health = await cp.self_diagnose_and_heal()
+            return {"ok": True, "health": health, "whitelist": sorted(self.coprocessor.user_whitelist_processes), "blacklist": sorted(self.coprocessor.blacklist_processes), "thresholds": {"cpu_percent": round(self.coprocessor.cpu_throttle_threshold * 100.0, 1), "ram_percent": round(self.coprocessor.ram_throttle_threshold * 100.0, 1), "process_ram_mb": round(self.coprocessor.process_ram_limit_mb, 1)}, "active_system_prompt": cp.active_system_prompt, "processes": [asdict(e) for e in cp.process_ledger.values()], "transactions": [asdict(t) for t in list(cp._transactions)[-15:]]}
+        if cmd == "approve_kill":
+            pid = int(req.get("pid", 0))
+            return {"ok": True, "killed": cp.approve_kill(pid), "pid": pid}
+        if cmd == "whitelist_add":
+            name = str(req.get("name", ""))
+            pv = req.get("pid")
+            cp.add_to_whitelist(name, int(pv) if pv is not None else None)
+            return {"ok": True, "whitelisted": name}
+        if cmd == "whitelist_remove":
+            name = str(req.get("name", ""))
+            return {"ok": True, "removed": cp.remove_from_whitelist(name), "name": name}
+        if cmd == "blacklist_add":
+            name = str(req.get("name", ""))
+            pv = req.get("pid")
+            ent = cp.add_to_blacklist(name, int(pv) if pv is not None else None)
+            return {"ok": True, "blacklisted": name, "status": ent.status if ent else "QUEUED"}
+        if cmd == "blacklist_remove":
+            name = str(req.get("name", ""))
+            pv = req.get("pid")
+            return {"ok": True, "removed": cp.remove_from_blacklist(name, int(pv) if pv is not None else None), "name": name}
+        if cmd == "update_prompt":
+            pr = await cp.update_system_prompt(str(req.get("prompt", "")))
+            return {"ok": True, "active_system_prompt": pr}
+        if cmd == "rollback":
+            rev = cp.rollback_last_transaction()
+            return {"ok": True, "rolled_back": asdict(rev) if rev is not None else None}
+        if cmd == "set_mode":
+            cp.mode = "enforce" if str(req.get("mode", "observe")).lower() == "enforce" else "observe"
+            return {"ok": True, "mode": cp.mode}
+        if cmd == "evaluate_intent":
+            verdict, reason = await cp.guard.check(StepTelemetry(str(req.get("session_id", "os_coprocessor_global")), str(req.get("prompt", "")), str(req.get("response", ""))))
+            return {"ok": True, "verdict": verdict.value, "reason": reason}
+        if cmd == "get_drivers":
+            return {"ok": True, "drivers": list(self.coprocessor.driver_audit_log.values())}
+        if cmd == "scan_drivers":
+            drvs = await asyncio.to_thread(self.coprocessor.scan_system_drivers, 0)
+            self.coprocessor.save_persistent_state(self.persist_file)
+            return {"ok": True, "drivers": drvs}
+        if cmd == "driver_audit":
+            ent = self.coprocessor.record_driver_audit(str(req.get("driver", "")), str(req.get("sha256", "")), str(req.get("status", "TRUSTED")))
+            return {"ok": True, **ent}
+        if cmd == "set_thresholds":
+            res_t = self.coprocessor.update_thresholds(req.get("cpu_percent"), req.get("ram_percent"), req.get("process_ram_mb"))
+            return {"ok": True, **res_t}
+        if cmd == "clear_history":
+            self.coprocessor.clear_history(self.persist_file)
+            return {"ok": True}
+        return {"ok": False, "error": f"unknown_cmd:{cmd}"}
+
+async def send_ipc_command(state_dir: str | Path, payload: dict[str, Any], timeout: float = 10.0) -> dict[str, Any]:
+    meta = json.loads((Path(state_dir) / "ipc_endpoint.json").read_text(encoding="utf-8"))
+    req = dict(payload)
+    req["token"] = meta["token"]
+    reader, writer = await asyncio.wait_for(asyncio.open_connection(meta["host"], int(meta["port"]), limit=4 * 1024 * 1024), timeout=timeout)
+    try:
+        writer.write((json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8"))
+        await writer.drain()
+        line = await asyncio.wait_for(reader.readline(), timeout=timeout)
+        return json.loads(line.decode("utf-8"))
+    finally:
+        writer.close()
+        try:
+            await writer.wait_closed()
+        except Exception:
+            pass

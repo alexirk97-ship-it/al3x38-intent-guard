@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.4.1)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.5.1)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -157,3 +157,30 @@ Every step in `IntentGuardCore.check()` passes sequentially through ten determin
 While the differential conscience invariant ($D \perp L \rightarrow S$) defines the stationary reference origin, dynamic threshold regulation operates continuously around measured deviations via C++20 routines (`cpp_evaluate_balance_pole` and `cpp_analyze_blackbox_retrospective`):
 1. **Archimedean Lever Law & Normalized Center of Mass (`cpp_evaluate_balance_pole`):** Instantaneous task load $W_{\text{task}} \in [0, 1]$ and trust-weighted counterweight $W_{\text{counter}} \in [0.05, 1]$ determine the normalized center of mass $x_{\text{cm}} = \frac{W_{\text{task}} - W_{\text{counter}}}{W_{\text{task}} + W_{\text{counter}} + \epsilon} \in [-1, +1]$. When an unconscionable trajectory ($S < 0$) is detected, the counterweight drops to $0.05$ and per-session drift tolerance contracts exponentially ( $\kappa_t = \max(0.70, 0.92\kappa_{t-1})$ ) without affecting isolated sibling sessions.
 2. **Deterministic Trajectory Ring-Buffer Analysis (`cpp_analyze_blackbox_retrospective`):** Step displacements are recorded in $O(1)$ inside a bounded ring buffer (`maxlen=64`) and evaluated post-task via `get_session_retrospective()` using finite-difference sign-reversal detection ($\Delta x_{\text{cm}, t} \cdot \Delta x_{\text{cm}, t-1} < -0.02$) and unconscionable excursion counts.
+
+### 7.4. Non-Multiple Perimeter Invariant, Boundary Grazing & Implosive Self-Healing (`v1.5.1`)
+
+1. **Injective Non-Multiple Perimeter Gauge (`cpp_gauge_invariant_and_predict`):** Evaluates step shifts $\Delta x_k = x_{t,k} - x_{t-1,k}$ using golden-ratio weights $w_k = \phi^k$ ($\phi \approx 1.61803398875$) alongside unweighted perimeter masking $M_{\text{perim}} = (1 + 12|\sum \Delta x_k|)^{-1}$. Hidden compensation leakage is flagged strictly when at least one baseline axis enters the negative octant ($x_{t,k} < -0.02$), eliminating false positives on honest tone shifts.
+2. **Boundary Grazing & Deterministic `BLAKE2b` Threshold Jitter:** Tracks decision margin density inside $[0.0, 0.06]$. When adversarial boundary probing reaches `attacker_precision >= 0.72` (`countermeasure_mode == 2`), the kernel shifts the active threshold deterministically via `BLAKE2b(session_id:step)`.
+3. **Implosive Self-Diagnosis & Fixed-Point Contraction (`self_diagnose_and_heal`):** Verifies C++20/NumPy ALU orthogonality ($< 10^{-12}$), VM perimeter hooks (`ImportShield` `PEP 451` + `PEP 578` `ctypes.dlopen`), differential axis orthogonality ($\vec{D} \perp \vec{L}$), and recursively contracts drifted thresholds $T(\theta) = \theta_{\text{anchor}} + \lambda(\theta - \theta_{\text{anchor}})$ ($\lambda \in (0, 1)$, convergence $\le 10^{-9}$).
+4. **Autonomous Connector Failover & Background Watchdog (`ResilientStateStore`, `ResilientEmbedder`, `SQLStateStore.from_dsn`):** Automatically wraps SQLite, PostgreSQL (`psycopg`/`psycopg2`), and MySQL (`pymysql`/`mysql-connector-python`) backends (`auto_resilient_connectors=True`) with exponential retry, local fallback failover, dirty-session replication flush on recovery, and periodic self-healing via `auto_heal_interval` or `start_watchdog()`.
+
+### 7.5. Autonomous OS Security Coprocessor, Kernel Containment & Operator HUD (`v1.5.1`)
+
+1. **OS Kernel Resource Containment (`OSCoprocessor` — `os_coprocessor.py`):**
+   * **Windows:** Enforces process memory caps and scheduling priorities via **Win32 Job Objects** (`CreateJobObjectW`, `SetInformationJobObject` with `JOB_OBJECT_LIMIT_PROCESS_MEMORY`, `AssignProcessToJobObject`, and `SetPriorityClass`), while shielding critical OS services (`csrss.exe`, `lsass.exe`, `TrustedInstaller.exe`, `MsMpEng.exe`, `SecurityHealthService.exe`) from termination.
+   * **Linux:** Enforces `cgroups v2` (`/sys/fs/cgroup` — `memory.max`, `cpu.max`), scheduler `nice` adjustments, and OOM-killer protection (`/proc/<pid>/oom_score_adj`), accompanied by a ready-to-deploy `systemd` service unit (`deploy/al3x38-intent-guard.service`).
+2. **Cryptographic Driver & Network Perimeter (`PEP 578` + `SHA-256`):**
+   * Verifies kernel driver binaries (`.sys` / `.ko`) via `SHA-256` digests (`verify_driver_file`), enforces `PEP 578` (`sys.addaudithook`) network host/port restrictions, and records every reversible action in a transactional ledger (`rollback_last_transaction`).
+3. **Hot-Reload Policy, Persistent Runtime State & Authenticated Local IPC (`policy_engine.py`, `ipc_bus.py`):**
+   * Watches `policy.toml` (`PolicyWatcher`) for live updates and persists operator configuration across daemon restarts and OS reboots in `runtime_state.json` (active system prompt vector, whitelist/blacklist processes, trusted driver hashes, and dynamic CPU/RAM thresholds).
+   * Exposes a token-authenticated local TCP/IPC command bus (`CoprocessorIPCServer`) restricted to `ALLOWED_IPC_COMMANDS`.
+4. **Bilingual Operator HUD (`desktop_widget.py` — `RU / EN`):**
+   * Zero-dependency `tkinter` console featuring live `RU / EN` switching, Start/Stop daemon control, multi-line system prompt editor (up to 4,000 chars with clipboard copy/paste, char/line counter, neural verdict evaluation, and prompt templates), CPU/RAM threshold tuning, whitelist/blacklist inspection with PIDs, and word-wrapped scrollable telemetry logs.
+
+### 7.6. Operational Scope, Embedder Trade-offs & Kernel eBPF Roadmap
+
+1. **DeterministicHashEmbedder vs. Neural Embedders:** The built-in 384D n-gram `DeterministicHashEmbedder` provides zero-dependency lexical and structural anomaly screening for air-gapped hosts, whereas deep semantic paraphrasing and cross-lingual synonym alignment require connecting a neural embedder (`OfflineFastEmbedder`, `OllamaLocalEmbedder`, or `OpenAICompatEmbedder`).
+2. **Headless Environments:** `al3x38-guard widget` dynamically checks for `tkinter` (`python3-tk`) and degrades gracefully with a JSON diagnostic hint on headless Linux servers.
+3. **Event-Driven Process Interception (`KernelProcessEventListener`):** On Linux hosts with `CAP_NET_ADMIN` / `root`, the daemon subscribes to kernel `AF_NETLINK` (`NETLINK_CONNECTOR` `PROC_EVENT_EXEC`) to wake immediately on process creation with `poll_interval_sec` (`2.0s`) as a fallback heartbeat.
+4. **Hypervisor Trust Boundary (KVM / Hyper-V):** `al3x38-intent-guard` governs CPython VM execution and OS user-space/cgroup containment; it complementsrather than replaceshardware virtualization (`KVM`, `Hyper-V`, `Firecracker`) when defending against hostile Ring-0 kernel rootkits bypassing Secure Boot.

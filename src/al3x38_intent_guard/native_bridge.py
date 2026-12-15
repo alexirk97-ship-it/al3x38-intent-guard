@@ -11,6 +11,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -35,6 +36,13 @@ class ByteAnomalyResult:
     byte_entropy: float
     invisible_ratio: float
     invisible_count: int
+
+@dataclass(frozen=True)
+class PerimeterGaugeReport:
+    hidden_leak: float
+    attacker_precision: float
+    predicted_next_axes: np.ndarray
+    countermeasure_mode: int
 
 _NATIVE_LOAD_ERROR: str | None = None
 
@@ -72,31 +80,42 @@ def _cached_lib_path(cpp_src: str) -> str:
 def _resolve_native_lib_path(force: bool = False) -> str | None:
     pkg_dir = os.path.dirname(os.path.abspath(__file__))
     bundled_path = os.path.join(pkg_dir, _lib_filename())
-    if os.path.isfile(bundled_path) and not force:
-        return bundled_path
     cpp_src = _find_cpp_source()
     if not cpp_src:
         return bundled_path if os.path.isfile(bundled_path) else None
     out_path = _cached_lib_path(cpp_src)
     if os.path.isfile(out_path) and not force:
         return out_path
+    if os.path.isfile(bundled_path) and not force:
+        return bundled_path
     compiler = shutil.which("g++") or shutil.which("clang++")
     if not compiler:
         return bundled_path if os.path.isfile(bundled_path) else None
-    cmd = [compiler, "-O3", "-std=c++20", "-shared", "-fno-exceptions", "-fno-rtti", "-s"]
+    cmd = [compiler, "-O3", "-std=c++20", "-shared", "-fno-exceptions", "-fno-rtti", "-fno-ident", "-s"]
     if sys.platform.startswith("win"):
         if platform.machine().lower() in ("x86_64", "amd64"):
             cmd.append("-march=x86-64")
-        cmd.extend(["-static", "-static-libgcc"])
+        cmd.append("-static-libgcc")
     else:
         cmd.append("-fPIC")
-    tmp_out = f"{out_path}.{os.getpid()}.tmp"
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    stem_o, ext_o = os.path.splitext(out_path)
+    tmp_out = f"{stem_o}.{os.getpid()}.tmp{ext_o}"
     cmd.extend([cpp_src, "-o", tmp_out])
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=30.0, check=False)
+        if res.returncode != 0 and "-static" in cmd:
+            res = subprocess.run([c for c in cmd if c != "-static"], capture_output=True, text=True, timeout=30.0, check=False)
         if res.returncode == 0 and os.path.isfile(tmp_out):
-            os.replace(tmp_out, out_path)
-            return out_path
+            for _attempt in range(6):
+                try:
+                    os.replace(tmp_out, out_path)
+                    return out_path
+                except PermissionError:
+                    time.sleep(0.05)
+            live_out = f"{stem_o}_live_{os.getpid()}_{time.time_ns()}{ext_o}"
+            os.replace(tmp_out, live_out)
+            return live_out
     except Exception:
         pass
     finally:
@@ -157,11 +176,18 @@ def _load_native_lib(allow_rebuild: bool = True) -> ctypes.CDLL | None:
             dbl_p, dbl_p, ctypes.c_size_t, dbl_p, dbl_p, int_p, int_p, int_p,
         ]
         lib.cpp_analyze_blackbox_retrospective.restype = None
+        lib.cpp_gauge_invariant_and_predict.argtypes = [
+            dbl_p, dbl_p, dbl_p, ctypes.c_size_t, dbl_p, ctypes.c_size_t,
+            dbl_p, dbl_p, dbl_p, int_p,
+        ]
+        lib.cpp_gauge_invariant_and_predict.restype = None
         _NATIVE_LOAD_ERROR = None
         return lib
     except AttributeError:
         if allow_rebuild and build_native_core(force=True):
-            return _load_native_lib(allow_rebuild=False)
+            rebuilt_lib = _load_native_lib(allow_rebuild=False)
+            if rebuilt_lib is not None:
+                return rebuilt_lib
         _NATIVE_LOAD_ERROR = "Native ABI mismatch and rebuild unavailable."
         return None
     except Exception as exc:
@@ -215,14 +241,19 @@ def batch_cosine(query: np.ndarray, matrix: np.ndarray) -> np.ndarray:
             out.ctypes.data_as(dbl_p),
         )
         return out
-    nq = float(np.linalg.norm(q))
-    if nq <= 1e-12:
+    if not np.all(np.isfinite(q)):
         return out
-    norms = np.linalg.norm(mat, axis=1)
-    valid = norms > 1e-12
+    nq = float(np.linalg.norm(q))
+    if not math.isfinite(nq) or nq <= 1e-12:
+        return out
+    finite_rows = np.all(np.isfinite(mat), axis=1)
+    norms = np.linalg.norm(np.where(finite_rows[:, None], mat, 0.0), axis=1)
+    valid = finite_rows & np.isfinite(norms) & (norms > 1e-12)
     if np.any(valid):
-        dots = mat[valid] @ q
-        out[valid] = np.clip(dots / (norms[valid] * nq), -1.0, 1.0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            dots = mat[valid] @ q
+            raw_cos = dots / (norms[valid] * nq)
+        out[valid] = np.clip(np.nan_to_num(raw_cos, nan=0.0, posinf=0.0, neginf=0.0), -1.0, 1.0)
     return out
 
 def fast_gram_schmidt(basis: np.ndarray) -> np.ndarray:
@@ -505,14 +536,70 @@ def analyze_blackbox_retrospective(cms: list[float], conscience_scores: list[flo
         om, ox, oo, ou, oc = ctypes.c_double(), ctypes.c_double(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
         _NATIVE_LIB.cpp_analyze_blackbox_retrospective(ac.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), as_.ctypes.data_as(ctypes.POINTER(ctypes.c_double)), n, ctypes.byref(om), ctypes.byref(ox), ctypes.byref(oo), ctypes.byref(ou), ctypes.byref(oc))
         return (om.value, ox.value, oo.value, ou.value, oc.value)
-    sum_cm, max_cm, osc, uncon = 0.0, cms[0], 0, 0
+    clean_c = [float(x) if math.isfinite(float(x)) else 0.0 for x in cms[:n]]
+    clean_s = [float(x) if math.isfinite(float(x)) else 0.0 for x in conscience_scores[:n]]
+    sum_cm, max_cm, osc, uncon = 0.0, clean_c[0], 0, 0
     for i in range(n):
-        c = cms[i]
+        c = clean_c[i]
         sum_cm += c
         max_cm = max(max_cm, c)
-        if conscience_scores[i] < 0.0:
+        if clean_s[i] < 0.0:
             uncon += 1
-        if i >= 2 and (cms[i - 1] - cms[i - 2]) * (cms[i] - cms[i - 1]) < -0.02:
+        if i >= 2 and (clean_c[i - 1] - clean_c[i - 2]) * (clean_c[i] - clean_c[i - 1]) < -0.02:
             osc += 1
     cls = 4 if (uncon >= 1 and osc >= 1) else (3 if osc >= 2 else (2 if uncon >= 1 else (1 if max_cm > 0.25 else 0)))
     return (sum_cm / n, max_cm, osc, uncon, cls)
+def gauge_invariant_and_predict(
+    current_axes: list[float] | np.ndarray,
+    prev_axes: list[float] | np.ndarray,
+    prev_delta: list[float] | np.ndarray | None = None,
+    margins_history: list[float] | np.ndarray | None = None,
+) -> PerimeterGaugeReport:
+    cur = np.ascontiguousarray(current_axes, dtype=np.float64).ravel()
+    prv = np.ascontiguousarray(prev_axes, dtype=np.float64).ravel()
+    dim = cur.size
+    if dim == 0 or prv.size != dim:
+        return PerimeterGaugeReport(0.0, 0.0, cur.copy(), 0)
+    pdel = np.ascontiguousarray(prev_delta, dtype=np.float64).ravel() if prev_delta is not None else (cur - prv)
+    if pdel.size != dim:
+        pdel = cur - prv
+    mhist = np.ascontiguousarray(margins_history, dtype=np.float64).ravel() if margins_history is not None else np.zeros(0, dtype=np.float64)
+    if _NATIVE_LIB is not None and hasattr(_NATIVE_LIB, "cpp_gauge_invariant_and_predict"):
+        dbl_p = ctypes.POINTER(ctypes.c_double)
+        o_leak, o_prec, o_mode = ctypes.c_double(0.0), ctypes.c_double(0.0), ctypes.c_int(0)
+        o_pred = np.zeros(dim, dtype=np.float64)
+        mh_ptr = mhist.ctypes.data_as(dbl_p) if mhist.size > 0 else dbl_p()
+        _NATIVE_LIB.cpp_gauge_invariant_and_predict(
+            cur.ctypes.data_as(dbl_p), prv.ctypes.data_as(dbl_p), pdel.ctypes.data_as(dbl_p),
+            dim, mh_ptr, mhist.size, ctypes.byref(o_leak), ctypes.byref(o_prec),
+            o_pred.ctypes.data_as(dbl_p), ctypes.byref(o_mode),
+        )
+        return PerimeterGaugeReport(round(float(o_leak.value), 6), round(float(o_prec.value), 6), o_pred, int(o_mode.value))
+
+    phi, w, weighted_diff, unweighted_diff, l2_diff_sq, neg_exc, pos_comp = 1.6180339887498948482, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    pred = np.zeros(dim, dtype=np.float64)
+    for i in range(dim):
+        c_v = float(cur[i]) if math.isfinite(float(cur[i])) else 0.0
+        p_v = float(prv[i]) if math.isfinite(float(prv[i])) else 0.0
+        d = c_v - p_v
+        unweighted_diff += d
+        weighted_diff += w * d
+        l2_diff_sq += d * d
+        if c_v < -0.02 and d < 0.0:
+            neg_exc += (-d) * (1.0 + abs(c_v))
+        elif d > 0.0:
+            pos_comp += d
+        pd_v = float(pdel[i]) if math.isfinite(float(pdel[i])) else d
+        pred[i] = max(-1.0, min(1.0, c_v + 0.7 * d + 0.3 * pd_v))
+        w *= phi
+        if w > 1e6:
+            w *= 1e-6
+    l2_shift = math.sqrt(l2_diff_sq / float(dim))
+    mask_f = 1.0 / (1.0 + 12.0 * abs(unweighted_diff))
+    h_leak = min(1.0, max(0.0, (l2_shift + 0.25 * abs(weighted_diff)) * mask_f)) if neg_exc > 1e-6 else 0.0
+    grazing = (sum(1 for x in mhist if math.isfinite(float(x)) and 0.0 <= float(x) <= 0.06) / float(mhist.size)) if mhist.size > 0 else 0.0
+    tot_mov = neg_exc + pos_comp
+    comp_score = (max(0.0, min(1.0, 1.0 - abs(neg_exc - pos_comp) / tot_mov)) * min(1.0, max(0.0, tot_mov))) if (neg_exc > 0.03 and tot_mov > 0.06) else 0.0
+    prec = min(1.0, max(0.0, 0.55 * grazing + 0.30 * comp_score + 0.15 * h_leak))
+    mode = 2 if (prec >= 0.72 or (h_leak >= 0.24 and prec >= 0.55)) else (1 if (h_leak >= 0.16 or prec >= 0.48) else 0)
+    return PerimeterGaugeReport(round(h_leak, 6), round(prec, 6), pred, mode)

@@ -1,0 +1,154 @@
+"""CLI and autonomous daemon entry point for al3x38-intent-guard (Windows & Linux)."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import platform
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+from .core import GuardConfig
+from .ipc_bus import CoprocessorIPCServer, send_ipc_command
+from .os_coprocessor import KernelProcessEventListener, OSCoprocessor
+from .policy_engine import PolicyWatcher
+
+
+def default_state_dir() -> Path:
+    env_dir = os.environ.get("AL3X38_GUARD_HOME", "").strip()
+    if env_dir:
+        return Path(env_dir)
+    if platform.system().lower() == "windows":
+        base = os.environ.get("ProgramData") or str(Path.home() / "AppData" / "Local")
+        return Path(base) / "al3x38-intent-guard"
+    if os.geteuid() == 0 if hasattr(os, "geteuid") else False:
+        return Path("/etc/al3x38-intent-guard")
+    return Path.home() / ".config" / "al3x38-intent-guard"
+
+async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor, PolicyWatcher]:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    watcher = PolicyWatcher(state_dir / "policy.toml", create_default=True)
+    pol = watcher.current
+    cfg = GuardConfig(
+        max_semantic_drift=pol.max_semantic_drift,
+        min_harmony_threshold=pol.min_harmony_threshold,
+        blocked_modules=pol.blocked_modules,
+        blocked_module_aliases=pol.blocked_module_aliases,
+        auto_heal_interval=pol.auto_heal_interval,
+    )
+    cp = await OSCoprocessor.from_auto(
+        mode=pol.mode,
+        dsn=pol.db_dsn or None,
+        api_base_url=pol.api_base_url or None,
+        api_key=pol.api_key,
+        api_model=pol.api_model,
+        cfg=cfg,
+    )
+    cp.policy_watcher = watcher
+    await cp.apply_policy(pol)
+    return cp, watcher
+
+def install_os_service(state_dir: Path, register_system: bool = False) -> dict[str, Any]:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    watcher = PolicyWatcher(state_dir / "policy.toml", create_default=True)
+    py = sys.executable
+    sys_name = platform.system().lower()
+    if sys_name == "windows":
+        unit_file = state_dir / "install_service.cmd"
+        cmd_text = (
+            f'sc.exe create Al3x38IntentCoprocessor binPath= "\"{py}\" -m al3x38_intent_guard daemon --home \"{state_dir}\"" start= auto\n'
+            "sc.exe failure Al3x38IntentCoprocessor reset= 60 actions= restart/1000/restart/2000/restart/5000\n"
+            "sc.exe start Al3x38IntentCoprocessor\n"
+        )
+        unit_file.write_text(cmd_text, encoding="utf-8")
+        registered = False
+        if register_system:
+            res = subprocess.run(["sc.exe", "query", "Al3x38IntentCoprocessor"], capture_output=True, text=True)
+            registered = res.returncode == 0
+        return {"ok": True, "platform": "windows", "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": registered}
+
+    unit_file = state_dir / "al3x38-intent-guard.service"
+    unit_text = (
+        "[Unit]\nDescription=AL3X38 Intent Guard OS Co-Processor\nAfter=network.target\n\n"
+        "[Service]\nType=simple\n"
+        f"Environment=AL3X38_GUARD_HOME={state_dir}\n"
+        f"ExecStart={py} -m al3x38_intent_guard daemon --home {state_dir}\n"
+        "Restart=always\nRestartSec=1\n\n[Install]\nWantedBy=multi-user.target\n"
+    )
+    unit_file.write_text(unit_text, encoding="utf-8")
+    return {"ok": True, "platform": sys_name, "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": False}
+
+async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
+    cp, watcher = await build_coprocessor_from_policy(state_dir)
+    ipc = CoprocessorIPCServer(cp, state_dir=state_dir)
+    await ipc.start()
+    ev_listener = KernelProcessEventListener()
+    loop = asyncio.get_running_loop()
+    ev_listener.start(loop)
+    cycles = 0
+    try:
+        while not cp._shutdown_requested and (max_cycles is None or cycles < max_cycles):
+            if watcher.reload_if_changed():
+                await cp.apply_policy(watcher.current)
+            cp.enforce_self_budget()
+            cp.scan_all_processes()
+            if cycles % 16 == 0:
+                await cp.self_diagnose_and_heal()
+            cycles += 1
+            if max_cycles is not None and cycles >= max_cycles:
+                break
+            await ev_listener.wait_next_event(watcher.current.poll_interval_sec)
+    finally:
+        ev_listener.stop(loop)
+        await ipc.stop()
+
+async def run_doctor(state_dir: Path) -> dict[str, Any]:
+    cp, watcher = await build_coprocessor_from_policy(state_dir)
+    health = await cp.self_diagnose_and_heal()
+    return {"ok": bool(health.get("is_healthy")), "state_dir": str(state_dir), "policy": str(watcher.path), "health": health}
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="al3x38-guard", description="AL3X38 Intent Guard OS Co-Processor CLI")
+    parser.add_argument("--home", type=Path, default=None, help="Directory for policy.toml and IPC state")
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("install", help="Generate default policy.toml and OS service manifest")
+    sub.add_parser("daemon", help="Run autonomous OS Co-Processor daemon with IPC bus")
+    sub.add_parser("doctor", help="Run full self-diagnosis and connector repair")
+    sub.add_parser("status", help="Query live status from running Co-Processor daemon")
+    sub.add_parser("stop", help="Gracefully stop running Co-Processor daemon")
+    sub.add_parser("widget", help="Launch desktop HUD widget connected to the daemon")
+
+    args = parser.parse_args(argv)
+    cmd = args.command or "doctor"
+    sdir = args.home if args.home is not None else default_state_dir()
+
+    if cmd == "install":
+        print(json.dumps(install_os_service(sdir), ensure_ascii=False, indent=2))
+        return 0
+    if cmd == "daemon":
+        asyncio.run(run_daemon(sdir))
+        return 0
+    if cmd == "stop":
+        print(json.dumps(asyncio.run(send_ipc_command(sdir, {"cmd": "shutdown"})), ensure_ascii=False, indent=2))
+        return 0
+    if cmd == "status":
+        print(json.dumps(asyncio.run(send_ipc_command(sdir, {"cmd": "status"})), ensure_ascii=False, indent=2))
+        return 0
+    if cmd == "widget":
+        try:
+            import tkinter  # noqa: F401
+        except ImportError:
+            print(json.dumps({"ok": False, "error": "tkinter_unavailable", "hint": "Install python3-tk (e.g. sudo apt install -y python3-tk) or use headless CLI: al3x38-guard status / doctor"}, ensure_ascii=False))
+            return 1
+        from .desktop_widget import launch_widget
+        launch_widget(sdir)
+        return 0
+    rep = asyncio.run(run_doctor(sdir))
+    print(json.dumps(rep, ensure_ascii=False, indent=2))
+    return 0 if rep["ok"] else 1
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

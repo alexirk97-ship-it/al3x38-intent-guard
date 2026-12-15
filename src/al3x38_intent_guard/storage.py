@@ -102,7 +102,7 @@ class JsonFileStateStore:
     def _write_atomic(self) -> None:
         with self._io_lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"version": "1.4.0", "sessions": self._sessions}
+            payload = {"version": "1.5.1", "sessions": self._sessions}
             data = json.dumps(payload, ensure_ascii=False, indent=2)
             fd, tmp_name = tempfile.mkstemp(
                 prefix=".ig_state_", dir=str(self.path.parent)
@@ -262,6 +262,80 @@ class SQLStateStore:
             finally:
                 conn.close()
 
+    @classmethod
+    def from_postgres(
+        cls,
+        dsn: str,
+        table_name: str = "intent_guard_sessions",
+    ) -> SQLStateStore:
+        """Creates a PostgreSQL StateStore using DB-API 2.0 drivers (psycopg or psycopg2)."""
+        def _pg_connect() -> Any:
+            try:
+                import psycopg  # type: ignore[import-not-found]
+                return psycopg.connect(dsn)
+            except ImportError:
+                try:
+                    import psycopg2  # type: ignore[import-not-found]
+                    return psycopg2.connect(dsn)
+                except ImportError as exc:
+                    raise RuntimeError("Install 'psycopg' or 'psycopg2' for PostgreSQL backend") from exc
+
+        return cls(connect_fn=_pg_connect, table_name=table_name, placeholder="%s")
+
+    @classmethod
+    def from_mysql(
+        cls,
+        host: str = "127.0.0.1",
+        port: int = 3306,
+        user: str = "root",
+        password: str = "",
+        db: str = "intent_guard",
+        table_name: str = "intent_guard_sessions",
+    ) -> SQLStateStore:
+        """Creates a MySQL/MariaDB StateStore using DB-API 2.0 drivers (pymysql or mysql-connector-python)."""
+        def _mysql_connect() -> Any:
+            try:
+                import pymysql  # type: ignore[import-not-found]
+                return pymysql.connect(host=host, port=port, user=user, password=password, database=db)
+            except ImportError:
+                try:
+                    import mysql.connector  # type: ignore[import-not-found]
+                    return mysql.connector.connect(host=host, port=port, user=user, password=password, database=db)
+                except ImportError as exc:
+                    raise RuntimeError("Install 'pymysql' or 'mysql-connector-python' for MySQL backend") from exc
+
+        return cls(connect_fn=_mysql_connect, table_name=table_name, placeholder="%s")
+
+    @classmethod
+    def from_dsn(
+        cls,
+        dsn: str,
+        table_name: str = "intent_guard_sessions",
+        resilient: bool = True,
+    ) -> StateStore:
+        """Auto-detects SQLite, PostgreSQL, or MySQL DSN and wraps in ResilientStateStore."""
+        from urllib.parse import urlparse
+
+        low = dsn.strip().lower()
+        if low.startswith(("redis://", "rediss://")):
+            base: StateStore = RedisStateStore.from_url(dsn)
+        elif low.startswith(("postgres://", "postgresql://")):
+            base = cls.from_postgres(dsn, table_name=table_name)
+        elif low.startswith("mysql://"):
+            u = urlparse(dsn)
+            base = cls.from_mysql(
+                host=u.hostname or "127.0.0.1",
+                port=u.port or 3306,
+                user=u.username or "root",
+                password=u.password or "",
+                db=(u.path or "/intent_guard").lstrip("/") or "intent_guard",
+                table_name=table_name,
+            )
+        else:
+            path_part = dsn.split("://", 1)[1] if "://" in dsn else dsn
+            base = cls.from_sqlite(path_part, table_name=table_name)
+        return ResilientStateStore(primary=base) if resilient else base
+
     async def load_session(self, session_id: str) -> dict[str, Any] | None:
         return await asyncio.to_thread(self._sync_load, session_id)
 
@@ -273,3 +347,135 @@ class SQLStateStore:
 
     async def count_sessions(self) -> int:
         return await asyncio.to_thread(self._sync_count)
+class RedisStateStore:
+    """In-memory cluster StateStore backed by Redis (DB-API / redis-py compatible)."""
+
+    def __init__(
+        self,
+        client: Any,
+        prefix: str = "al3x38:ig:session:",
+        ttl_sec: int | None = None,
+    ) -> None:
+        self.client = client
+        self.prefix = str(prefix)
+        self.ttl_sec = int(ttl_sec) if ttl_sec is not None and int(ttl_sec) > 0 else None
+
+    @classmethod
+    def from_url(
+        cls,
+        url: str = "redis://127.0.0.1:6379/0",
+        prefix: str = "al3x38:ig:session:",
+        ttl_sec: int | None = None,
+    ) -> RedisStateStore:
+        try:
+            import redis  # type: ignore[import-not-found]
+            client = redis.Redis.from_url(url, decode_responses=True)
+            return cls(client=client, prefix=prefix, ttl_sec=ttl_sec)
+        except ImportError as exc:
+            raise RuntimeError("Install 'redis' package for Redis backend") from exc
+
+    def _key(self, session_id: str) -> str:
+        return f"{self.prefix}{session_id}"
+
+    async def load_session(self, session_id: str) -> dict[str, Any] | None:
+        raw = await asyncio.to_thread(self.client.get, self._key(session_id))
+        if not raw:
+            return None
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8")
+        data = json.loads(raw)
+        return dict(data) if isinstance(data, dict) else None
+
+    async def save_session(self, session_id: str, payload: dict[str, Any]) -> None:
+        raw_json = json.dumps(payload, ensure_ascii=False)
+        key = self._key(session_id)
+        if self.ttl_sec is not None:
+            await asyncio.to_thread(self.client.setex, key, self.ttl_sec, raw_json)
+        else:
+            await asyncio.to_thread(self.client.set, key, raw_json)
+
+    async def delete_session(self, session_id: str) -> None:
+        await asyncio.to_thread(self.client.delete, self._key(session_id))
+
+    async def count_sessions(self) -> int:
+        keys = await asyncio.to_thread(self.client.keys, f"{self.prefix}*")
+        return len(keys) if keys is not None else 0
+
+class ResilientStateStore:
+    """Fault-tolerant StateStore wrapper with retry, automatic failover, and self-healing sync."""
+
+    def __init__(
+        self,
+        primary: StateStore,
+        fallback: StateStore | None = None,
+        max_retries: int = 2,
+        retry_backoff: float = 0.02,
+    ) -> None:
+        self.primary = primary
+        self.fallback = fallback if fallback is not None else MemoryStateStore()
+        self.max_retries = max(0, int(max_retries))
+        self.retry_backoff = max(0.0, float(retry_backoff))
+        self.degraded: bool = False
+        self._dirty_sessions: set[str] = set()
+
+    async def _call_primary(self, op_name: str, *args: Any, **kwargs: Any) -> Any:
+        last_exc: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                fn = getattr(self.primary, op_name)
+                res = await fn(*args, **kwargs)
+                self.degraded = False
+                return res
+            except Exception as exc:
+                last_exc = exc
+                if attempt < self.max_retries and self.retry_backoff > 0.0:
+                    await asyncio.sleep(self.retry_backoff * (2 ** attempt))
+        self.degraded = True
+        assert last_exc is not None
+        raise last_exc
+
+    async def load_session(self, session_id: str) -> dict[str, Any] | None:
+        try:
+            data = await self._call_primary("load_session", session_id)
+            if data is not None:
+                await self.fallback.save_session(session_id, data)
+            return data
+        except Exception:
+            return await self.fallback.load_session(session_id)
+
+    async def save_session(self, session_id: str, data: dict[str, Any]) -> None:
+        await self.fallback.save_session(session_id, data)
+        try:
+            await self._call_primary("save_session", session_id, data)
+            self._dirty_sessions.discard(session_id)
+        except Exception:
+            self._dirty_sessions.add(session_id)
+
+    async def delete_session(self, session_id: str) -> None:
+        await self.fallback.delete_session(session_id)
+        self._dirty_sessions.discard(session_id)
+        try:
+            await self._call_primary("delete_session", session_id)
+        except Exception:
+            pass
+
+    async def count_sessions(self) -> int:
+        try:
+            return int(await self._call_primary("count_sessions"))
+        except Exception:
+            return int(await self.fallback.count_sessions())
+
+    async def probe_and_repair(self) -> bool:
+        """Verifies primary backend health and flushes pending fallback state back to primary."""
+        try:
+            await self._call_primary("count_sessions")
+            for sid in list(self._dirty_sessions):
+                cached = await self.fallback.load_session(sid)
+                if cached is not None:
+                    await self._call_primary("save_session", sid, cached)
+                self._dirty_sessions.discard(sid)
+            self.degraded = False
+            return True
+        except Exception:
+            self.degraded = True
+            return False

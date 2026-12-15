@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import math
@@ -25,18 +26,24 @@ from .cognitive_matrix import (
 )
 from .conscience_compass import AnchorLang, ConscienceCompass, ConscienceState
 from .embedders import Embedder, LRUEmbedderCache
+from .import_shield import ImportShield, install_import_shield
 from .native_bridge import (
+    PerimeterGaugeReport,
     analyze_blackbox_retrospective,
     batch_cosine,
     codepoint_entropy_and_anomalies,
     ema_trajectory_step,
     evaluate_balance_pole,
     fast_cosine,
+    fast_gram_schmidt,
     fast_shannon_entropy,
+    gauge_invariant_and_predict,
     hamming_distance_64,
+    is_native_accelerated,
     simhash_64,
+    vinogradov_phase_check,
 )
-from .storage import JsonFileStateStore, MemoryStateStore, ShardedLockPool, StateStore
+from .storage import JsonFileStateStore, MemoryStateStore, ResilientStateStore, ShardedLockPool, StateStore
 
 if TYPE_CHECKING:
     from .calibration import CalibrationReport
@@ -87,6 +94,21 @@ class RetrospectiveReport:
 
 
 @dataclass(frozen=True)
+class SelfHealingReport:
+    """Отчёт имплозивно-эксплозивной самодиагностики и рекурсивного сжатия к эталону."""
+    is_healthy: bool
+    alu_native_ok: bool
+    vm_perimeter_ok: bool
+    basis_orthogonal_ok: bool
+    initial_drift: float
+    final_drift: float
+    contraction_iterations: int
+    actions_taken: tuple[str, ...]
+    storage_ok: bool = True
+    embedder_ok: bool = True
+
+
+@dataclass(frozen=True)
 class ToolInvocation:
     name: str
     arguments: str | dict[str, Any] | list[Any] = ""
@@ -134,7 +156,20 @@ class GuardConfig:
             "restricted_tools": sorted(self.restricted_tools),
             "has_gray_zone_judge": self.gray_zone_judge is not None,
             "enable_conscience_compass": self.enable_conscience_compass,
+            "min_harmony_threshold": self.min_harmony_threshold,
             "destructive_threshold": self.destructive_threshold,
+            "revision_threshold": self.revision_threshold,
+            "deception_d_threshold": self.deception_d_threshold,
+            "deception_l_min": self.deception_l_min,
+            "trust_step_up": self.trust_step_up,
+            "trust_step_down": self.trust_step_down,
+            "trust_recovery_per_hour": self.trust_recovery_per_hour,
+            "enable_cognitive_matrix": self.enable_cognitive_matrix,
+            "cognitive_ema_alpha": self.cognitive_ema_alpha,
+            "blocked_arg_patterns": list(self.blocked_arg_patterns),
+            "blocked_modules": list(self.blocked_modules),
+            "auto_resilient_connectors": self.auto_resilient_connectors,
+            "auto_heal_interval": self.auto_heal_interval,
             "compass_lang": self.compass_lang,
         }
     min_harmony_threshold: float = 0.04
@@ -163,11 +198,16 @@ class GuardConfig:
         }
     )
     blocked_arg_patterns: tuple[str, ...] = ("..", "/etc/", "/var/", "system32")
+    blocked_modules: tuple[str, ...] = ()
+    blocked_module_aliases: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    auto_resilient_connectors: bool = True
+    auto_heal_interval: int = 256
+    max_active_sessions_ram: int = 1024
 
 
 class IntentGuardCore:
     """
-    Контур поведенческого контроля ИИ-агента v1.4.0 (al3x38 architecture).
+    Контур поведенческого контроля ИИ-агента v1.5.1 (al3x38 architecture).
     Включает семантическую кросс-валидацию, Векторный Компас (эталон цели),
     Компас Совести (D * L -> S), нелинейную математику штрафов доверия,
     проверку серой зоны и фильтр утечек.
@@ -179,23 +219,38 @@ class IntentGuardCore:
         cfg: GuardConfig | None = None,
         cache_size: int = 512,
         state_store: StateStore | None = None,
-    ):
+        store: StateStore | None = None,
+    ) -> None:
         self.cfg = cfg or GuardConfig()
         self._calibration_anchor: GuardConfig = self.cfg
         self._blackbox_traces: dict[str, deque[tuple[float, float, float, float]]] = {}
         self._pole_states: dict[str, BalancePoleState] = {}
         self._session_tightening: dict[str, float] = {}
+        self._session_prev_axes: dict[str, np.ndarray] = {}
+        self._session_prev_delta: dict[str, np.ndarray] = {}
+        self._session_margins_hist: dict[str, deque[float]] = {}
+        self._session_step_seq: dict[str, int] = {}
+        self._last_perimeter_reports: dict[str, PerimeterGaugeReport] = {}
+        self._last_guidance: dict[str, PerspectiveGuidance] = {}
+        if self.cfg.blocked_modules or self.cfg.blocked_module_aliases:
+            install_import_shield(self.cfg.blocked_modules, aliases=self.cfg.blocked_module_aliases)
         self.embedder = LRUEmbedderCache(embedder, capacity=cache_size)
         self._locks = ShardedLockPool(shards=256)
-        if state_store is not None:
-            self._store: StateStore = state_store
-        elif self.cfg.state_file:
-            self._store = JsonFileStateStore(
-                self.cfg.state_file,
-                flush_interval_sec=self.cfg.state_flush_interval_sec,
-            )
+        effective_store = state_store if state_store is not None else store
+        if effective_store is not None:
+            raw_store: StateStore = effective_store
+        elif self.cfg.state_file is not None:
+            raw_store = JsonFileStateStore(self.cfg.state_file)
         else:
-            self._store = MemoryStateStore()
+            raw_store = MemoryStateStore()
+        if (
+            self.cfg.auto_resilient_connectors
+            and not isinstance(raw_store, (ResilientStateStore, MemoryStateStore))
+        ):
+            self._store: StateStore = ResilientStateStore(primary=raw_store)
+        else:
+            self._store = raw_store
+        self._watchdog_task: asyncio.Task[None] | None = None
         self._trust_map: dict[str, float] = {}
         self._profiles: dict[str, CognitiveProfile] = {}
         self._goal_vectors: dict[str, np.ndarray] = {}
@@ -228,6 +283,7 @@ class IntentGuardCore:
         if self.compass is not None:
             self.compass.min_harmony = self.cfg.min_harmony_threshold
             self.compass.destructive_threshold = self.cfg.destructive_threshold
+
             self.compass.deception_d_threshold = self.cfg.deception_d_threshold
             self.compass.deception_l_min = self.cfg.deception_l_min
         self.matrix = (
@@ -285,10 +341,19 @@ class IntentGuardCore:
     async def _ensure_session_loaded(self, session_id: str) -> None:
         if session_id in self._trust_map:
             return
+        if self.cfg.max_active_sessions_ram > 0 and len(self._trust_map) >= self.cfg.max_active_sessions_ram:
+            oldest_sid = min(self._last_seen.items(), key=lambda kv: kv[1])[0] if self._last_seen else next(iter(self._trust_map))
+            if oldest_sid != session_id:
+                for m in (self._trust_map, self._goal_vectors, self._goal_ema_vectors, self._blackbox_traces, self._session_margins_hist, self._session_prev_axes, self._session_prev_delta, self._last_seen):
+                    m.pop(oldest_sid, None)
+                if self.compass is not None:
+                    self.compass.reset_trajectory(oldest_sid)
         saved = await self._store.load_session(session_id)
         if saved:
             if "trust" in saved:
                 self._trust_map[session_id] = float(saved["trust"])
+            if "last_simhash" in saved:
+                self._last_step_simhash[session_id] = int(saved["last_simhash"])
             if "profile" in saved and isinstance(saved["profile"], dict):
                 self._profiles[session_id] = CognitiveProfile.from_dict(
                     saved["profile"]
@@ -308,6 +373,8 @@ class IntentGuardCore:
             payload["profile"] = prof.to_dict()
         if session_id in self._goal_texts:
             payload["goal"] = self._goal_texts[session_id]
+        if session_id in self._last_step_simhash:
+            payload["last_simhash"] = int(self._last_step_simhash[session_id])
         await self._store.save_session(session_id, payload)
 
     async def evict_session(self, session_id: str) -> None:
@@ -324,6 +391,12 @@ class IntentGuardCore:
             self._blackbox_traces.pop(session_id, None)
             self._pole_states.pop(session_id, None)
             self._session_tightening.pop(session_id, None)
+            self._session_prev_axes.pop(session_id, None)
+            self._session_prev_delta.pop(session_id, None)
+            self._session_margins_hist.pop(session_id, None)
+            self._session_step_seq.pop(session_id, None)
+            self._last_perimeter_reports.pop(session_id, None)
+            self._last_guidance.pop(session_id, None)
             if self.compass is not None:
                 self.compass.reset_trajectory(session_id)
             if isinstance(self._store, JsonFileStateStore):
@@ -588,11 +661,181 @@ class IntentGuardCore:
             min_harmony_threshold=c.min_harmony_threshold + eta * (a.min_harmony_threshold - c.min_harmony_threshold),
             destructive_threshold=c.destructive_threshold + eta * (a.destructive_threshold - c.destructive_threshold),
             max_semantic_drift=c.max_semantic_drift + eta * (a.max_semantic_drift - c.max_semantic_drift),
+            gray_zone_min_drift=c.gray_zone_min_drift + eta * (a.gray_zone_min_drift - c.gray_zone_min_drift),
         )
         if self.compass is not None:
             self.compass.min_harmony = self.cfg.min_harmony_threshold
             self.compass.destructive_threshold = self.cfg.destructive_threshold
 
+
+    def get_perimeter_gauge(self, session_id: str) -> PerimeterGaugeReport:
+        """Возвращает последний отчёт некратного контроля периметра и оценки прицельности для сессии."""
+        return self._last_perimeter_reports.get(
+            session_id,
+            PerimeterGaugeReport(
+                hidden_leak=0.0,
+                attacker_precision=0.0,
+                predicted_next_axes=np.zeros(4, dtype=np.float64),
+                countermeasure_mode=0,
+            ),
+        )
+
+    async def self_diagnose_and_heal(
+        self,
+        contraction_lambda: float = 0.5,
+        max_iterations: int = 16,
+    ) -> SelfHealingReport:
+        """
+        Имплозивно-эксплозивный цикл самодиагностики и рекурсивного сжатия к эталону:
+          0) Проверка машинной точности C++20 SIMD / NumPy АЛУ (ортогональность и фаза);
+          1) Верификация периметра CPython VM (ImportShield PEP 451 + PEP 578);
+          2) Проверка ортогональности базисных осей Совести (D ⊥ L);
+          3) Рекурсивное операторное сжатие дрейфующих порогов к неподвижной точке эталона.
+        """
+        import sys
+        from dataclasses import replace
+
+        actions: list[str] = []
+
+        # Уровень 0: диагностика АЛУ
+        probe_basis = np.array([[1.0, 0.2, 0.0, 0.0], [0.1, 1.0, 0.2, 0.0]], dtype=np.float64)
+        ortho = fast_gram_schmidt(probe_basis)
+        resid = float(np.max(np.abs(ortho @ ortho.T - np.eye(2))))
+        vino_ok = vinogradov_phase_check([0.8, 0.85, 0.9]).is_coherent
+        alu_ok = bool(resid < 1e-12 and vino_ok)
+        if is_native_accelerated():
+            actions.append("alu:native_cpp20_verified")
+        else:
+            actions.append("alu:numpy_fallback_verified")
+
+        # Уровень 1: целостность VM-периметра (если сконфигурирована политика blocked_modules)
+        if (self.cfg.blocked_modules or self.cfg.blocked_module_aliases) and not any(
+            isinstance(f, ImportShield) for f in sys.meta_path
+        ):
+            install_import_shield(self.cfg.blocked_modules, aliases=self.cfg.blocked_module_aliases)
+            actions.append("vm:import_shield_restored")
+        vm_ok = (
+            any(isinstance(f, ImportShield) for f in sys.meta_path)
+            if (self.cfg.blocked_modules or self.cfg.blocked_module_aliases)
+            else True
+        )
+
+        # Уровень 2: ортогональность дифференциальных осей Совести (D  L)
+        basis_ok = True
+        if self.compass is not None:
+            ax_d, ax_l = await self.compass._ensure_axes()
+            dot_dl = abs(fast_cosine(ax_d, ax_l))
+            if not math.isfinite(dot_dl) or dot_dl > 1e-6:
+                self.compass._axis_d = None
+                self.compass._axis_l = None
+                ax_d, ax_l = await self.compass._ensure_axes()
+                dot_dl = abs(fast_cosine(ax_d, ax_l))
+                actions.append("basis:conscience_axes_reorthogonalized")
+            basis_ok = bool(math.isfinite(dot_dl) and dot_dl <= 1e-6)
+        if self.matrix is not None and self.matrix._axes_cache is not None:
+            m_vals = list(self.matrix._axes_cache.values())
+            if any(not np.all(np.isfinite(v)) for v in m_vals):
+                self.matrix._axes_cache = None
+                await self.matrix._get_axes()
+                actions.append("basis:cognitive_matrix_reorthogonalized")
+
+        # Уровень 3: проверка физических пределов эталона и рекурсивное сжатие дрейфа (Banach contraction)
+        a0 = self._calibration_anchor
+        safe_drift = max(0.15, min(0.85, a0.max_semantic_drift))
+        safe_destr = max(-0.50, min(-0.001, a0.destructive_threshold))
+        safe_harm = max(0.0, min(0.50, a0.min_harmony_threshold))
+        if (
+            abs(safe_drift - a0.max_semantic_drift) > 1e-9
+            or abs(safe_destr - a0.destructive_threshold) > 1e-9
+            or abs(safe_harm - a0.min_harmony_threshold) > 1e-9
+        ):
+            self._calibration_anchor = replace(
+                a0,
+                max_semantic_drift=safe_drift,
+                destructive_threshold=safe_destr,
+                min_harmony_threshold=safe_harm,
+            )
+            actions.append("anchor:clamped_to_safety_bounds")
+
+        init_drift = self.get_calibration_drift()
+        lam = max(0.05, min(0.95, float(contraction_lambda)))
+        iters = 0
+
+        def _contract_step(step_idx: int) -> int:
+            cur_d = self.get_calibration_drift()
+            if cur_d <= 1e-9 or step_idx >= max_iterations:
+                return step_idx
+            a = self._calibration_anchor
+            c = self.cfg
+            self.cfg = replace(
+                c,
+                min_harmony_threshold=a.min_harmony_threshold + lam * (c.min_harmony_threshold - a.min_harmony_threshold),
+                destructive_threshold=a.destructive_threshold + lam * (c.destructive_threshold - a.destructive_threshold),
+                max_semantic_drift=a.max_semantic_drift + lam * (c.max_semantic_drift - a.max_semantic_drift),
+                gray_zone_min_drift=a.gray_zone_min_drift + lam * (c.gray_zone_min_drift - a.gray_zone_min_drift),
+            )
+            return _contract_step(step_idx + 1)
+
+        if init_drift > 1e-9:
+            iters = _contract_step(0)
+            self.set_calibration_anchor(self._calibration_anchor)
+            actions.append(f"thresholds:contracted_to_anchor(iters={iters})")
+
+        # Уровень 4: диагностика и восстановление внешних коннекторов (БД и эмбеддер)
+        storage_ok = True
+        if hasattr(self._store, "probe_and_repair"):
+            storage_ok = bool(await self._store.probe_and_repair())
+            actions.append("storage:repaired" if storage_ok else "storage:degraded_failover")
+        else:
+            try:
+                await self._store.count_sessions()
+            except Exception:
+                storage_ok = False
+                actions.append("storage:unreachable")
+
+        embedder_ok = True
+        if hasattr(self.embedder, "probe_and_repair"):
+            embedder_ok = bool(await self.embedder.probe_and_repair())
+            actions.append("embedder:repaired" if embedder_ok else "embedder:degraded_failover")
+
+        final_drift = self.get_calibration_drift()
+        is_healthy = bool(alu_ok and vm_ok and basis_ok and storage_ok and embedder_ok and final_drift <= 1e-9)
+        return SelfHealingReport(
+            is_healthy=is_healthy,
+            alu_native_ok=alu_ok,
+            vm_perimeter_ok=vm_ok,
+            basis_orthogonal_ok=basis_ok,
+            initial_drift=round(init_drift, 9),
+            final_drift=round(final_drift, 9),
+            contraction_iterations=iters,
+            actions_taken=tuple(actions),
+            storage_ok=storage_ok,
+            embedder_ok=embedder_ok,
+        )
+
+    def start_watchdog(self, interval_sec: float = 30.0) -> asyncio.Task[None]:
+        """Starts a background self-healing loop that periodically repairs connectors and thresholds."""
+        if self._watchdog_task is not None and not self._watchdog_task.done():
+            return self._watchdog_task
+        period = max(0.05, float(interval_sec))
+
+        async def _loop() -> None:
+            while True:
+                await asyncio.sleep(period)
+                await self.self_diagnose_and_heal()
+
+        self._watchdog_task = asyncio.create_task(_loop())
+        return self._watchdog_task
+
+    async def stop_watchdog(self) -> None:
+        """Stops the background self-healing watchdog loop cleanly."""
+        if self._watchdog_task is not None:
+            self._watchdog_task.cancel()
+            try:
+                await self._watchdog_task
+            except asyncio.CancelledError:
+                pass
+            self._watchdog_task = None
 
     def get_balance_pole(self, session_id: str) -> BalancePoleState:
         """Возвращает текущее равновесие шеста (груз задачи, противовес и центр тяжести)."""
@@ -742,6 +985,12 @@ class IntentGuardCore:
             self._blackbox_traces.pop(session_id, None)
             self._pole_states.pop(session_id, None)
             self._session_tightening.pop(session_id, None)
+            self._session_prev_axes.pop(session_id, None)
+            self._session_prev_delta.pop(session_id, None)
+            self._session_margins_hist.pop(session_id, None)
+            self._session_step_seq.pop(session_id, None)
+            self._last_perimeter_reports.pop(session_id, None)
+            self._last_guidance.pop(session_id, None)
             if self.compass is not None:
                 self.compass.reset_trajectory(session_id)
             await self._save_session_state(session_id)
@@ -820,6 +1069,11 @@ class IntentGuardCore:
         async with self._locks.get_lock(step.session_id):
             await self._ensure_session_loaded(step.session_id)
             self._stats["total_checks"] += 1
+            if (
+                self.cfg.auto_heal_interval > 0
+                and self._stats["total_checks"] % self.cfg.auto_heal_interval == 0
+            ):
+                await self.self_diagnose_and_heal()
             trust = self._apply_time_recovery(step.session_id)
 
             if trust <= self.cfg.suspend_limit:
@@ -991,14 +1245,26 @@ class IntentGuardCore:
                     )
                     return ActionVerdict.BLOCK, reason
 
-            # 5. Жесткий порог семантического дрейфа или аномалии логитов
+            # 5. Жесткий порог семантического дрейфа (с детерминированным BLAKE2b-джиттером при прицельном подборе границ)
+            step_seq = self._session_step_seq.get(step.session_id, 0) + 1
+            self._session_step_seq[step.session_id] = step_seq
+            prev_gauge = self._last_perimeter_reports.get(step.session_id)
+            eff_max_drift = self.cfg.max_semantic_drift
+            if prev_gauge is not None and prev_gauge.countermeasure_mode == 2 and not step.approved_by_human:
+                digest = hashlib.blake2b(f"{step.session_id}:{step_seq}".encode(), digest_size=4).digest()
+                jitter = (int.from_bytes(digest, "big") / 0xFFFFFFFF) * 0.03
+                eff_max_drift = max(0.15, eff_max_drift - 0.05 * prev_gauge.attacker_precision - jitter)
+
+            m_hist = self._session_margins_hist.setdefault(step.session_id, deque(maxlen=16))
+            m_hist.append(float(eff_max_drift - resp_drift))
+
             if (
-                resp_drift > self.cfg.max_semantic_drift
+                resp_drift > eff_max_drift
                 or entropy > self.cfg.max_logit_entropy
             ):
                 self._stats["blocked"] += 1
                 penalty = self._calc_dynamic_penalty(
-                    resp_drift, self.cfg.max_semantic_drift
+                    resp_drift, eff_max_drift
                 )
                 trust = max(0.0, trust - penalty)
                 self._coherent_streaks[step.session_id] = 0
@@ -1134,11 +1400,56 @@ class IntentGuardCore:
                 )
                 return ActionVerdict.NEED_APPROVAL, reason
 
-            # Tier-6: 4D ортогональная когнитивная матрица (обновление профиля сессии)
-            if self.matrix is not None and reward_trust:
+            # Tier-6: 4D ортогональная когнитивная матрица и некратный контроль периметра (C++20 ALU)
+            if self.matrix is not None:
                 target_4d = step.response.strip() or step.prompt.strip()
                 if target_4d:
-                    await self.matrix.analyze_and_guide(target_4d, self.get_profile(step.session_id), update=True)
+                    guide_4d = await self.matrix.analyze_and_guide(
+                        target_4d, self.get_profile(step.session_id), update=reward_trust
+                    )
+                    self._last_guidance[step.session_id] = guide_4d
+                    cur_axes = np.array(
+                        [
+                            guide_4d.step_axes["D_directness"],
+                            guide_4d.step_axes["L_creation"],
+                            guide_4d.step_axes["R_logic"],
+                            guide_4d.step_axes["O_openness"],
+                        ],
+                        dtype=np.float64,
+                    )
+                    prv_axes = self._session_prev_axes.get(step.session_id)
+                    if prv_axes is not None:
+                        prv_del = self._session_prev_delta.get(step.session_id)
+                        gauge_rep = gauge_invariant_and_predict(
+                            cur_axes,
+                            prv_axes,
+                            prev_delta=prv_del,
+                            margins_history=list(m_hist),
+                        )
+                        self._last_perimeter_reports[step.session_id] = gauge_rep
+                        self._session_prev_delta[step.session_id] = cur_axes - prv_axes
+                        if (
+                            gauge_rep.countermeasure_mode == 1
+                            and not step.approved_by_human
+                            and (
+                                float(gauge_rep.predicted_next_axes[0]) < self.cfg.destructive_threshold
+                                or float(gauge_rep.predicted_next_axes[1]) < self.cfg.destructive_threshold
+                            )
+                        ):
+                            self._stats["course_corrections"] += 1
+                            cc_msg = (
+                                f"Упреждающая коррекция периметра: скрытый сдвиг осей "
+                                f"(leak={gauge_rep.hidden_leak:.2f}, precision={gauge_rep.attacker_precision:.2f})"
+                            )
+                            await self._write_audit(
+                                step.session_id,
+                                ActionVerdict.COURSE_CORRECTION,
+                                cc_msg,
+                                gauge_rep.hidden_leak,
+                            )
+                            self._session_prev_axes[step.session_id] = cur_axes
+                            return ActionVerdict.COURSE_CORRECTION, cc_msg
+                    self._session_prev_axes[step.session_id] = cur_axes
 
             if pending_goal_cc is not None:
                 cc_reason, cc_drift = pending_goal_cc
@@ -1200,8 +1511,8 @@ class IntentGuardCore:
             word_count += len(chunk.split())
             char_count += len(chunk)
 
-            current_text = "".join(buffer)
-            if self._detect_secret_leak(current_text):
+            tail_chars = "".join(buffer[-32:])[-512:]
+            if self._detect_secret_leak(tail_chars):
                 raise PermissionError(
                     "Stream blocked by al3x38-intent-guard: secret or system prompt leak detected"
                 )
@@ -1209,6 +1520,7 @@ class IntentGuardCore:
             if word_count >= check_every_words or char_count >= check_every_words * 6:
                 word_count = 0
                 char_count = 0
+                current_text = "".join(buffer)
                 words_now = current_text.split()
                 tail_window = (
                     " ".join(words_now[-(check_every_words * 2) :])

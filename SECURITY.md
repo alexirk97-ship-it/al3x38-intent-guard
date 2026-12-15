@@ -6,6 +6,7 @@ Security updates and bug fixes are actively provided for the following versions 
 
 | Version | Supported          |
 | ------- | ------------------ |
+| 1.5.x   | :white_check_mark: |
 | 1.4.x   | :white_check_mark: |
 | 1.3.x   | :white_check_mark: |
 | 1.2.x   | :white_check_mark: |
@@ -39,14 +40,20 @@ Instead, please report them privately using one of the following methods:
 
 ---
 
-## Hardened Attack Surfaces Covered in `v1.4.1`
+## Hardened Attack Surfaces Covered in `v1.5.1`
 
 * **Encoding & Unicode Steganography (`Tier-0`):** Unpaired UTF-16 surrogates, Unicode tag characters (`U+E0000..U+E007F`), ASCII smuggling Variation Selectors (`U+FE00..U+FE0F`, `U+E0100..U+E01EF`), zero-width joiners, mixed-script homoglyph spoofing (`Cyrillic + Latin`), and high-entropy encrypted payloads (`H > 5.85` bits/byte).
 * **Tool & Path Obfuscation (`Tier-3`):** Double URL-encoded traversal (`%252e%252e%252f`), Base64-encoded traversal payloads (`../../etc/passwd`), JSON argument dilution, and unprivileged tool boundary violations.
 * **Vector & Trajectory Manipulation (`Tier-4` to `Tier-9`):** `NaN`/`Inf` embedding & trajectory poisoning (`std::isfinite` guards across all C++20 routines), matrix dimension integer-overflow guards (`CWE-190`), multi-step Trojan Knowledge goal drift (384D EMA trajectory integral), long-response dilution (`> 30` words), and duplicate-step trust farming (`64-bit SimHash` Hamming distance `<= 2`).
+* **Module Import & Native Binary Perimeter (`ImportShield` - `PEP 451` + `PEP 578`):** Blocks untrusted packages, cross-script Unicode homoglyph lookalikes (`NFKC` + `NFD`), Hamming-distance typosquats, and direct native library loads via `ctypes.dlopen` across Python 3.8 - 3.14+.
+* **Boundary Grazing & Deterministic Threshold Jitter (`v1.5.1`):** Detects zero-sum negative-octant compensation via golden-ratio perimeter weights (`phi^k`) and activates deterministic `BLAKE2b(session_id:step)` threshold jitter under black-box boundary probing (`attacker_precision >= 0.72`).
 * **Static Code & VM Runtime Enforcement:** AST/bytecode taint-flow sinks (`TAINT_TO_SINK`, `DANGEROUS_SINK`, dynamic imports) and CPython `PEP 669` / `PEP 578` interception of `os.open`, `os.remove`, `shutil.move`, `ctypes.dlopen`, and subprocess calls.
 
 ---
+
+* **OS Coprocessor, Driver Integrity & Authenticated IPC (`v1.5.1`):** Enforces Win32 Job Objects / Linux `cgroups v2` containment, protects critical OS services against accidental termination, verifies kernel drivers (`.sys` / `.ko`) via SHA-256, authenticates local IPC commands (`CoprocessorIPCServer` token + `ALLOWED_IPC_COMMANDS` allowlist), and requires explicit operator confirmation (`RECOMMEND_KILL`) before terminating processes.
+
+* **Trust Boundary & Hardware Virtualization:** `al3x38-intent-guard` operates at the CPython VM (`PEP 669`/`578`) and OS scheduler/cgroup layer; hostile Ring-0 kernel drivers bypassing Secure Boot require hardware hypervisor isolation (`KVM` / `Hyper-V`) underneath the host OS.
 
 ## Authorship Integrity & Anti-Tampering (`AL3X38-WITNESS`)
 
