@@ -120,7 +120,7 @@ async def test_01_full_widget_buttons_help_drivers_lists_and_prompt_result(tmp_p
                 )
                 res_sub = await asyncio.to_thread(
                     subprocess.run,
-                    [sys.executable, "-m", "coverage", "run", "--parallel-mode", "--branch", "--source=al3x38_intent_guard", str(sub_py)],
+                    ([sys.executable, "-m", "coverage", "run", "-p", "--branch", "--source=al3x38_intent_guard", str(sub_py)] if __import__("importlib.util").util.find_spec("coverage") else [sys.executable, str(sub_py)]),
                     capture_output=True,
                     text=True,
                     timeout=15.0,

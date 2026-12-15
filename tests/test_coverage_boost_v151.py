@@ -376,7 +376,7 @@ async def test_boost_os_coprocessor_and_widget_dialog_branches(
         )
         res2 = await asyncio.to_thread(
             subprocess.run,
-            [sys.executable, "-m", "coverage", "run", "-p", "--branch", "--source=src/al3x38_intent_guard", str(sub2)],
+            ([sys.executable, "-m", "coverage", "run", "-p", "--branch", "--source=al3x38_intent_guard", str(sub2)] if __import__("importlib.util").util.find_spec("coverage") else [sys.executable, str(sub2)]),
             capture_output=True,
             text=True,
             timeout=20.0,
