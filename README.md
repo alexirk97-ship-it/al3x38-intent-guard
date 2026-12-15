@@ -360,6 +360,9 @@ The coprocessor persists session trust scores, reference goal vectors, 4D cognit
 | `al3x38-guard install / daemon / doctor` | `CLI & Daemon` | Generates hot-reloaded `policy.toml` (black/white lists + `system_prompt` vector anchor), runs OS process moderator, and exposes authenticated local IPC. |
 | `KernelProcessEventListener` | `Linux Netlink` | Subscribes to kernel `AF_NETLINK` (`PROC_EVENT_EXEC`) for event-driven process wakeup with `poll_interval_sec` fallback. |
 | `al3x38-guard-hud` | `Desktop HUD` | Zero-dependency translucent `tkinter` desktop widget showing live CPU/RAM/thermal budget, prompt anchor, penalized processes, kill recommendations, and one-click rollback. |
+
+### Configuring Module Blocking Policy
+
 ```python
 import asyncio
 from al3x38_intent_guard import (
