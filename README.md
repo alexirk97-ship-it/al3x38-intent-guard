@@ -116,16 +116,10 @@ The native C++20 kernel (`intent_core.cpp`) is compiled with cross-platform SIMD
 
 * **Other Architectures (RISC-V, 32-bit, PowerPC):** Portable C++20 four-accumulator loop or pure NumPy fallback (`1e-12` numerical parity).
 
-
-
 | Runtime Environment | C++20 SIMD ALU | `PEP 578` Audit Hooks | `PEP 669` VM Bytecode (`tool_id=2..5`) | Notes & Fallback Behavior |
-
 | :--- | :--- | :--- | :--- | :--- |
-
 | **Python 3.10 - 3.11** | Active (auto-fallback to NumPy) | Active | Not available (requires 3.12+) | Full 10-tier pipeline, AST/Taint audit, and `PEP 578` OS hooks run natively; `PEP 669` bytecode tracing is skipped cleanly. |
-
 | **Python 3.12 - 3.14+** | Active (auto-fallback to NumPy) | Active | Active (`tool_id=2..5`) | Complete feature set including zero-overhead CPython VM `CALL` interception alongside `coverage.py` (`tool_id=1`). |
-
 | **No C++ Compiler / Read-Only FS** | Pure NumPy Fallback (`1e-12` parity) | Active | Active on 3.12+ | Degrades gracefully to pure NumPy without startup failure if binary artifacts and C++ compilers are unavailable. |
 
 
@@ -806,38 +800,21 @@ asyncio.run(main())
 
 ### Public C++20 SIMD ALU API (`al3x38_intent_guard`)
 
-
-
 | Exported Function / Helper | Return Type | Purpose |
-
 | :--- | :--- | :--- |
-
 | `is_native_accelerated()` | `bool` | Returns `True` when the compiled C++20 library (`.dll` / `.so`) is active. |
-
 | `get_native_load_error()` | `str \| None` | Returns diagnostic error text if native loading fell back to NumPy. |
-
 | `build_native_core(force=False)` | `bool` | Compiles `native/intent_core.cpp` into the user cache directory on demand. |
-
 | `fast_cosine(a, b)` | `float` | 4-accumulator `AVX2+FMA` / `ARM NEON` cosine similarity clamped to `[-1, 1]`. |
-
 | `batch_cosine(query, matrix)` | `np.ndarray` | Zero-copy batch GEMV cosine similarity across sentence or JSON matrices. |
-
 | `fast_gram_schmidt(basis)` | `np.ndarray` | Orthonormalizes basis vectors with re-orthogonalization and degeneracy checks. |
-
 | `fast_shannon_entropy(logits)` | `float` | Overflow-safe Shannon entropy $H = -\sum p_i \log_2 p_i$ (bits) over token logits. |
-
 | `vinogradov_phase_check(scores)` | `VinogradovPhaseReport` | Trigonometric phase coherence (`phase_coherence`, `synthesis_quality`, `is_coherent`). |
-
 | `ema_trajectory_step(state, step, goal, cons, gamma)` | `tuple[ndarray, float, float]` | Updates unit-normalized 384D+ trajectory momentum and returns goal/conscience alignments. |
-
 | `codepoint_entropy_and_anomalies(text)` | `CodepointAnomalyReport` | Single-pass $O(N)$ UTF-32 byte entropy and invisible/variation-selector scanner. |
-
 | `simhash_64(vec, seed)` / `hamming_distance_64(h1, h2)` | `int` | 64-bit locality-sensitive vector fingerprint and single-instruction `popcount` distance. |
-
 | `evaluate_invariant_balance(...)` | `InvariantBalanceReport` | Evaluates action alignment simultaneously against Goal and Conscience (`status_code`). |
-
 | `evaluate_balance_pole(...)` | `BalancePoleState` | Computes Archimedean lever center-of-mass (`center_of_mass`, `effective_drift_limit`). |
-
 | `analyze_blackbox_retrospective(cms, scores)` | `tuple` | Evaluates ring-buffer center-of-mass oscillations and incident class (`0..4`). |
 
 
@@ -1038,16 +1015,10 @@ asyncio.run(main())
 
 Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
 
-
-
 | Execution Path | Linux (`p50` / Throughput) | Windows (`p50` / Throughput) | Notes |
-
 | :--- | :---: | :---: | :--- |
-
 | **Warm Path (LRU Clean Cache Hit)** | **`0.090 ms`** (`6,577 ops/s`) | **`0.046 ms`** (`4,263 ops/s`) | SHA-256 $O(1)$ cache hit + full 10-stage verification |
-
 | **Tier-1 / Threat Quarantine Block** | **`0.062 ms`** (`15,084 ops/s`) | **`0.046 ms`** (`17,596 ops/s`) | Instant regex / isolated threat-cache rejection $O(1)$ |
-
 | **Cold Path (Core Math Overhead)** | **`0.122 ms`** (`6,184 ops/s`) | **`0.101 ms`** (`5,543 ops/s`) | Pure guardrail overhead excluding external model inference |
 
 
@@ -1087,4 +1058,3 @@ Distributed under the **[AL3X38 CORE Custom License](https://github.com/alexirk9
 * **Personal, Research & Educational Use:** Free to use, copy, and modify with preserved attribution to **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
 
 * **Commercial Use & Product Integration:** Strictly prohibited without explicit written permission from the author (**AL3X38-OWNER**).
-
