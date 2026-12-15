@@ -361,31 +361,18 @@ The coprocessor persists session trust scores, reference goal vectors, 4D cognit
 | `KernelProcessEventListener` | `Linux Netlink` | Subscribes to kernel `AF_NETLINK` (`PROC_EVENT_EXEC`) for event-driven process wakeup with `poll_interval_sec` fallback. |
 | `al3x38-guard-hud` | `Desktop HUD` | Zero-dependency translucent `tkinter` desktop widget showing live CPU/RAM/thermal budget, prompt anchor, penalized processes, kill recommendations, and one-click rollback. |
 
-### Configuring Module Blocking Policy
+### Configuring Module Blocking Policy (`GuardConfig.blocked_modules`)
 
 ```python
-import asyncio
-from al3x38_intent_guard import (
-    GuardConfig,
-    IntentGuardCore,
-    OfflineFastEmbedder,
-    install_import_shield,
-)
+from al3x38_intent_guard import GuardConfig, IntentGuardCore, OfflineFastEmbedder
 
-# Mechanism vs. Policy: no third-party packages are blocked by default.
-
-# Specify vulnerable or deprecated packages explicitly via GuardConfig or install_import_shield():
+# blocked_modules=() is empty by default. Specify packages with known CVEs or deprecated support:
 cfg = GuardConfig(
     state_file=None,
     blocked_modules=("deprecated_parser",),
     blocked_module_aliases={"deprecated_parser": ("deprecated_parser_fork",)},
 )
-install_import_shield(cfg.blocked_modules, aliases=cfg.blocked_module_aliases)
-async def main() -> None:
-    guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
-    health = await guard.self_diagnose_and_heal()
-    assert health.is_healthy is True
-asyncio.run(main())
+guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 ```
 
 ## What's New in v1.4.1 (Hardening, ASCII Smuggling Defense & Native ALU Reference)
