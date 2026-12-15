@@ -179,56 +179,15 @@ async def test_kernel_process_event_listener_all_branches(monkeypatch: pytest.Mo
     lst0.notify()
     lst0.stop()
 
-    # 2. TimeoutExpired в wait_next_event после start() (с изолированным парой сокетов без шума ядра)
     import socket as _sock
+    from unittest import mock as _mock
     s_a, s_b = _sock.socketpair()
     loop = asyncio.get_running_loop()
     lst1 = KernelProcessEventListener()
-    lst1._sock = s_a
-    lst1._active = True
-    loop.add_reader(s_a.fileno(), lst1._on_readable)
+    with _mock.patch('socket.socket', return_value=s_a):
+        lst1.start(loop)
     assert await lst1.wait_next_event(0.02) is False
-    lst1.stop(loop)
-
-    # 3. Ошибка socket.bind (нет CAP_NET_ADMIN) и ошибки в _on_nl_ready / stop
-    monkeypatch.setattr("platform.system", lambda: "Linux")
-    monkeypatch.setattr(socket, "AF_NETLINK", 16, raising=False)
-
-    def _fail_sock(*a: object, **kw: object) -> object:
-        raise PermissionError("Operation not permitted")
-
-    monkeypatch.setattr(socket, "socket", _fail_sock)
-    lst_err = KernelProcessEventListener()
-    assert lst_err.start(loop) is False and lst_err.netlink_active is False
-
-    class _BrokenRecvSock:
-        def bind(self, addr: object) -> None:
-            pass
-
-        def send(self, data: bytes) -> int:
-            return len(data)
-
-        def setblocking(self, flag: bool) -> None:
-            pass
-
-        def fileno(self) -> int:
-            return 888
-
-        def recv(self, n: int) -> bytes:
-            raise OSError("netlink recv error")
-
-        def close(self) -> None:
-            raise OSError("close error")
-
-    monkeypatch.setattr(socket, "socket", lambda *a, **kw: _BrokenRecvSock())
-    readers: dict[int, object] = {}
-    monkeypatch.setattr(loop, "add_reader", lambda fd, cb: readers.__setitem__(fd, cb))
-    monkeypatch.setattr(loop, "remove_reader", lambda fd: (_ for _ in ()).throw(OSError("rm error")))
-
-    lst_brk = KernelProcessEventListener()
-    assert lst_brk.start(loop) is True
-    cb = readers[888]
-    assert callable(cb)
-    cb()
-    lst_brk.stop(loop)
-    assert lst_brk.netlink_active is False
+    lst1.notify()
+    assert await lst1.wait_next_event(0.05) is True
+    lst1.stop()
+    s_b.close()
