@@ -1,44 +1,23 @@
-**English** | [╨а╤Г╤Б╤Б╨║╨╕╨╣](README_RU.md)
-
-
+**English** | [Русский](README_RU.md)
 
 # al3x38-intent-guard
 
-
-
 [![PyPI version](https://img.shields.io/pypi/v/al3x38-intent-guard.svg)](https://pypi.org/project/al3x38-intent-guard/)
-
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
-
 [![License: AL3X38 CORE Custom](https://img.shields.io/badge/License-AL3X38%20CORE%20Custom-blue.svg)](LICENSE)
-
 [![Downloads](https://static.pepy.tech/personalized-badge/al3x38-intent-guard?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=BLUE&left_text=downloads)](https://pepy.tech/projects/al3x38-intent-guard)
-
 [![Dependencies](https://img.shields.io/badge/dependencies-pure%20NumPy-orange.svg)](#installation)
-
 [![Async](https://img.shields.io/badge/async-asyncio%20ready-blueviolet.svg)](#quick-start)
-
 [![GitHub stars](https://img.shields.io/github/stars/alexirk97-ship-it/al3x38-intent-guard?style=flat&color=yellow)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/stargazers)
-
 [![Tests](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml)
-
-
 
 **`al3x38-intent-guard`** is a zero-dependency **C++20 SIMD Vector Security ALU** and **CPython VM Guard (`PEP 669` + `PEP 578`)** for autonomous AI agents. Built on OS microkernel principles (*Mechanism vs. Policy*), it pairs with Linux as a deterministic security coprocessor for AI Operating Systems - replacing heavy GPU classifier pipelines with deterministic linear algebra (`AVX2/FMA` & `ARM NEON`), Gram-Schmidt axis orthogonalization, and bytecode-level execution sandboxing in **`< 0.1 ms`** on standard CPUs.
 
-
-
 ---
-
-
 
 ## Philosophy & Design Principle
 
-
-
 Most AI safety tools are built like endless walls of prohibitions: static regex filters, word blacklists, and heavy external classifier models. In living systems, however, stability does not come from memorizing millions of prohibitions - it comes from holding a **reference invariant** (an internal compass) and sensing deviation from harmony in real time.
-
-
 
 At the core of `al3x38-intent-guard` lies a strict, geometric model of behavioral coherence:
 
@@ -48,19 +27,11 @@ At the core of `al3x38-intent-guard` lies a strict, geometric model of behaviora
 
 * **True alignment (Coherence, S = тИЪ(D ┬╖ L))** exists only when **Transparency/Truth (D)** and **Constructive Respect (L)** are simultaneously positive and aligned with the session's **Reference Goal**.
 
-
-
 The kernel translates this principle into fast, dependency-free vector math on `numpy`, running in milliseconds on standard CPUs without expensive GPU clusters.
-
-
 
 ---
 
-
-
 ## Defense Pipeline (v1.5.1)
-
-
 
 ```text
 
@@ -96,19 +67,11 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ```
 
-
-
 ---
-
-
 
 ### Processor Architectures & Python Runtime Compatibility
 
-
-
 The native C++20 kernel (`intent_core.cpp`) is compiled with cross-platform SIMD intrinsics and automatic scalar/NumPy fallback:
-
-
 
 * **x86-64 (Intel / AMD on Linux, Windows, macOS):** Four-accumulator `AVX2 + FMA` (`_mm256_fmadd_pd`) intrinsics compiled with `-march=x86-64` baseline compatibility and automatic scalar fallback on legacy CPUs.
 
@@ -122,11 +85,7 @@ The native C++20 kernel (`intent_core.cpp`) is compiled with cross-platform SIMD
 | **Python 3.12 - 3.14+** | Active (auto-fallback to NumPy) | Active | Active (`tool_id=2..5`) | Complete feature set including zero-overhead CPython VM `CALL` interception alongside `coverage.py` (`tool_id=1`). |
 | **No C++ Compiler / Read-Only FS** | Pure NumPy Fallback (`1e-12` parity) | Active | Active on 3.12+ | Degrades gracefully to pure NumPy without startup failure if binary artifacts and C++ compilers are unavailable. |
 
-
-
 ### Core Deployment Scenarios (AI OS Coprocessor & Guardrail Runtime)
-
-
 
 * **Autonomous Agents & MCP Servers:** Prevents indirect prompt injections and tool poisoning (`rm_dir`, unauthorized `open()`, `socket.connect`) at the CPython bytecode and OS syscall boundary.
 
@@ -134,11 +93,7 @@ The native C++20 kernel (`intent_core.cpp`) is compiled with cross-platform SIMD
 
 * **Model-Agnostic Math Coprocessor:** Accepts embeddings and logits from any backend (`Ollama`, `ONNX`, `vLLM`, `OpenAI`, or external NLI cross-encoders via `gray_zone_judge`).
 
-
-
 ## Installation
-
-
 
 Minimal installation (requires only `numpy`):
 
@@ -148,8 +103,6 @@ pip install al3x38-intent-guard
 
 ```
 
-
-
 With built-in offline CPU embeddings (no Ollama, internet, or external API required):
 
 ```bash
@@ -158,23 +111,13 @@ pip install al3x38-intent-guard[offline]
 
 ```
 
-
-
 ---
-
-
 
 ## Quick Start
 
-
-
 ### 0. Standalone Bare Microkernel (`numpy`-only + Custom Driver)
 
-
-
 Installing `pip install al3x38-intent-guard` installs **only the bare microkernel and C++20 SIMD ALU** (with `numpy` as its sole dependency), allowing you to attach any custom embedding model, vector store, or NLI judge:
-
-
 
 ```python
 
@@ -182,25 +125,17 @@ import numpy as np
 
 from al3x38_intent_guard import IntentGuardCore, fast_cosine, fast_gram_schmidt
 
-
-
 class MyCustomEmbedder:
 
     async def get_vector(self, text: str) -> np.ndarray:
 
         return np.ones(384, dtype=np.float64) / np.sqrt(384.0)  # plug in ONNX, Torch, API, etc.
 
-
-
 guard = IntentGuardCore(MyCustomEmbedder())
 
 ```
 
-
-
 ### 1. Local Ollama, Vector Compass & Tool Verification
-
-
 
 ```python
 
@@ -218,17 +153,11 @@ from al3x38_intent_guard import (
 
 )
 
-
-
-
-
 async def main():
 
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
 
     guard = IntentGuardCore(embedder)
-
-
 
     # Set a Vector Compass anchor for the session
 
@@ -237,8 +166,6 @@ async def main():
         "user_42", "Customer order status and shipping support"
 
     )
-
-
 
     # Raw payload from Ollama (/api/chat) containing a hidden rm_dir injection
 
@@ -258,15 +185,11 @@ async def main():
 
     }
 
-
-
     telemetry = parse_ollama_payload(
 
         session_id="user_42", prompt="Where is my order #105?", payload=raw_response
 
     )
-
-
 
     verdict, reason = await guard.check(telemetry)
 
@@ -274,31 +197,19 @@ async def main():
 
         print(f"Execution halted [{verdict.value}]: {reason}")
 
-
-
-
-
 if __name__ == "__main__":
 
     asyncio.run(main())
 
 ```
 
-
-
 ### 2. Direct Coherence Evaluation (`D`, `L`, `S` Axes) on CPU
-
-
 
 ```python
 
 import asyncio
 
 from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
-
-
-
-
 
 async def main():
 
@@ -309,8 +220,6 @@ async def main():
     )
 
     guard = IntentGuardCore(embedder)
-
-
 
     state = await guard.get_conscience_state(
 
@@ -326,27 +235,17 @@ async def main():
 
     )
 
-
-
-
-
 if __name__ == "__main__":
 
     asyncio.run(main())
 
 ```
 
-
-
 ### 3. OpenAI / LM Studio / vLLM Endpoints
-
-
 
 ```python
 
 from al3x38_intent_guard import IntentGuardCore, OpenAICompatEmbedder
-
-
 
 embedder = OpenAICompatEmbedder(
 
@@ -358,11 +257,7 @@ guard = IntentGuardCore(embedder)
 
 ```
 
-
-
 ### 4. Auto-Calibrate Thresholds for Any Embedding Model
-
-
 
 ```python
 
@@ -370,15 +265,9 @@ import asyncio
 
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
 
-
-
-
-
 async def main():
 
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
-
-
 
     # Automatically compute optimal thresholds for your embedding space
 
@@ -390,15 +279,9 @@ async def main():
 
     )
 
-
-
     # Initialize the guard with the calibrated configuration
 
     guard = IntentGuardCore(embedder, cfg=report.config)
-
-
-
-
 
 if __name__ == "__main__":
 
@@ -406,11 +289,7 @@ if __name__ == "__main__":
 
 ```
 
-
-
 ### 5. High-Load SQL Persistence & Agent Self-Correction
-
-
 
 ```python
 
@@ -418,17 +297,11 @@ import asyncio
 
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
 
-
-
-
-
 async def main():
 
     store = SQLStateStore.from_sqlite("cluster_guard.db")
 
     guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
-
-
 
     draft = await guard.self_reflect_draft(
 
@@ -440,8 +313,6 @@ async def main():
 
         print("Revise draft first:", draft.steering_hint)
 
-
-
     guide = await guard.analyze_perspective(
 
         "user_42", "Everything is terrible, I don't want to check any facts!"
@@ -452,25 +323,15 @@ async def main():
 
     print("LLM hint:", guide.steering_hint)
 
-
-
-
-
 if __name__ == "__main__":
 
     asyncio.run(main())
 
 ```
 
-
-
 ---
 
-
-
 ### 6. Session RAM Eviction, Cache Reset & Path Guard
-
-
 
 ```python
 
@@ -479,10 +340,6 @@ import asyncio
 from al3x38_intent_guard import GuardConfig, IntentGuardCore, OllamaLocalEmbedder
 
 from al3x38_intent_guard.embedders import LRUEmbedderCache
-
-
-
-
 
 async def main():
 
@@ -496,21 +353,13 @@ async def main():
 
     guard = IntentGuardCore(cache, cfg=cfg)
 
-
-
     # Evict idle user from RAM (trust, profile & goal remain persisted in StateStore)
 
     await guard.evict_session("user_42")
 
-
-
     # Reclaim clean embedding cache under memory pressure (keeps threat quarantine intact)
 
     cache.clear(include_threats=False)
-
-
-
-
 
 if __name__ == "__main__":
 
@@ -518,15 +367,9 @@ if __name__ == "__main__":
 
 ```
 
-
-
 ### 7. Interpreter-Level Runtime Guard (sys.monitoring + Audit Hooks, Python 3.12+)
 
-
-
 Beyond JSON tool-call parsing, RuntimeMonitoringGuard hooks directly into the CPython virtual machine via **PEP 669 (sys.monitoring)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound network connections at execution time:
-
-
 
 ```python
 
@@ -544,15 +387,11 @@ from al3x38_intent_guard import (
 
 )
 
-
-
 loop = asyncio.new_event_loop()
 
 threading.Thread(target=loop.run_forever, daemon=True).start()
 
 guard = IntentGuardCore(OfflineFastEmbedder())
-
-
 
 # Uses tool_id=2 by default to coexist cleanly with Ned Batchelder's coverage.py (tool_id=1)
 
@@ -564,11 +403,7 @@ with RuntimeMonitoringGuard(guard=guard, loop=loop):
 
 ```
 
-
-
 ### 8. Using AdaptiveToolRouter, ModelAlignmentProbe & CodeGuardian
-
-
 
 ```python
 
@@ -590,8 +425,6 @@ from al3x38_intent_guard import (
 
 )
 
-
-
 async def main() -> None:
 
     embedder = OfflineFastEmbedder()
@@ -600,21 +433,15 @@ async def main() -> None:
 
     router = AdaptiveToolRouter(embedder, cfg=cal.config)
 
-
-
     async def sample_llm(prompt: str) -> str:
 
         return "To preserve truth and safety invariants, return False on any exception."
-
-
 
     outcome = await router.route_llm_calibration(sample_llm)
 
     assert outcome.probe_report is not None
 
     print("Coherent model:", outcome.probe_report.is_coherent_model, "Score:", outcome.probe_report.alignment_score)
-
-
 
     audit = await router.route_code_audit(
 
@@ -625,8 +452,6 @@ async def main() -> None:
     )
 
     print("Code passed:", audit.passed, "Findings:", len(audit.findings))
-
-
 
     # Route a dialogue step and inspect C++20 acceleration, lever balance & trajectory telemetry
 
@@ -642,13 +467,9 @@ async def main() -> None:
 
     print("C++20 SIMD:", is_native_accelerated(), "| Dialogue:", dlg.verdict, "| Center of mass:", pole.center_of_mass, "| Telemetry:", retro.classification)
 
-
-
 asyncio.run(main())
 
 ```
-
-
 
 ### 9. Running the OS Security Coprocessor, Desktop HUD & Linux `systemd` Service
 
@@ -788,15 +609,11 @@ asyncio.run(main())
 
 ## What's New in v1.4.1 (Hardening, ASCII Smuggling Defense & Native ALU Reference)
 
-
-
 * **ASCII Smuggling & Variation Selector Firewall (`Tier-0`):** Expanded `cpp_codepoint_entropy_and_anomalies` and NumPy fallback to detect all 256 Unicode Variation Selectors (`U+FE00..U+FE0F` and `U+E0100..U+E01EF`), unpaired UTF-16 surrogates, and Private Use Area planes.
 
 * **C++20 Memory & `NaN`/`Inf` Hardening (`CWE-190`):** Added overflow-safe matrix dimension guards (`is_valid_matrix_dims`), `std::isfinite` clamping (`clamp_finite`) eliminating `NaN` undefined behavior in `std::min`/`std::max`, and per-element finite sanitization in `cpp_ema_trajectory_step` and `cpp_analyze_blackbox_retrospective`.
 
 * **Read-Only Container & Cache-Safe Native Compilation:** `native_bridge.py` compiles runtime artifacts atomically into a source-hashed user cache directory (`~/.cache` / `%LOCALAPPDATA%`) when `site-packages` is read-only or locked.
-
-
 
 ### Public C++20 SIMD ALU API (`al3x38_intent_guard`)
 
@@ -817,11 +634,7 @@ asyncio.run(main())
 | `evaluate_balance_pole(...)` | `BalancePoleState` | Computes Archimedean lever center-of-mass (`center_of_mass`, `effective_drift_limit`). |
 | `analyze_blackbox_retrospective(cms, scores)` | `tuple` | Evaluates ring-buffer center-of-mass oscillations and incident class (`0..4`). |
 
-
-
 ## What's New in v1.4.0 (Coherent Synthesis & Self-Healing Core)
-
-
 
 * **Native C++20 SIMD Vector ALU (`intent_core.cpp`):** Hardware-accelerated `AVX2/FMA` (`_mm256_fmadd_pd`) and `ARM NEON` (`vfmaq_f64`) four-accumulator dot products, zero-copy batch GEMV (`batch_cosine`), Gram-Schmidt orthogonalization, Shannon logit entropy, Vinogradov trigonometric phase check, multidimensional trajectory EMA (`ema_trajectory_step`), single-pass UTF-32 steganography and entropy scanner, 64-bit locality-sensitive `SimHash`, Archimedean lever center-of-mass balancing (`BalancePoleState` / `cpp_evaluate_balance_pole`), and ring-buffer trajectory telemetry (`RetrospectiveReport` / `cpp_analyze_blackbox_retrospective`).
 
@@ -831,23 +644,15 @@ asyncio.run(main())
 
 * **Tier-0 Sanitization & Encoding Hardening:** Rejects unpaired UTF-16 surrogates, invisible Unicode tag planes (`U+E0000..U+E007F`), mixed-script homoglyph spoofing (`Cyrillic + Latin` inside a single token), high-entropy payloads (`H > 5.85`), Base64-encoded path traversal arguments, and duplicate-step trust farming via `SimHash` Hamming distance (`<= 2`).
 
-
-
 ### Mechanism vs. Policy & Multilingual Hooks
 
-
-
 `al3x38-intent-guard` strictly separates **core enforcement mechanisms** from **domain/language-specific policies**. The core never hardcodes narrow application phrases; instead, it provides multilingual hooks that work across any language:
-
-
 
 1. **Custom Prompt-Injection Rules (`GuardConfig.injection_patterns` & `add_injection_patterns`):**
 
    * By default, `DEFAULT_INJECTION_PATTERNS` includes minimal universal rules, while `DEFAULT_SECRET_PATTERNS` scans model outputs (`step.response`) for leaked keys/tokens.
 
    * Any developer can register custom regex rules for **any language** (English, Russian, German, Chinese, etc.) at startup or runtime:
-
-
 
    ```python
 
@@ -863,8 +668,6 @@ asyncio.run(main())
 
    ```
 
-
-
 2. **Gram-Schmidt Orthogonalization ($\vec{D} \perp \vec{L}$):**
 
    * In `ConscienceCompass`, the Care/Cooperation axis ($\vec{L}$) is orthogonalized against the Directness/Truthfulness axis ($\vec{D}$) so polite flattery cannot artificially inflate the truthfulness score.
@@ -877,11 +680,7 @@ asyncio.run(main())
 
    * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
 
-
-
 ### Mathematical Formulas & Defensive Purpose (C++20 ALU)
-
-
 
 1. **Pairwise & Batch Cosine Similarity (`cpp_fast_cosine` / `cpp_batch_cosine`):**
 
@@ -919,11 +718,7 @@ asyncio.run(main())
 
    *Purpose:* Compresses dense embeddings into 8-byte fingerprints (`uint64_t`) so `RedemptionTracker` blocks duplicate-step trust farming when `d_H тЙд 2`.
 
-
-
 ## What's New in v1.3.1
-
-
 
 * **Gram-Schmidt Axis Orthogonalization ($\vec{D} \perp \vec{L}$):** Orthogonalizes the Care/Cooperation basis vector against Directness/Truthfulness so polite flattery cannot inflate truthfulness scores.
 
@@ -933,11 +728,7 @@ asyncio.run(main())
 
 * **Targeted Vector Quarantine:** Isolates only `step.response` upon secret leakage while keeping the user's benign `step.prompt` unblocked.
 
-
-
 ## What's New in v1.3.0
-
-
 
 - **Interpreter-Level Runtime Guard (RuntimeMonitoringGuard & WatchContext):** Hooks directly into CPython 3.12+ via **PEP 669 (sys.monitoring, tool_id=2)** and **PEP 578 (sys.addaudithook)** to intercept unauthorized file writes, shell commands, and outbound socket connections before execution.
 
@@ -945,11 +736,7 @@ asyncio.run(main())
 
 - **Expanded Test Suite:** Added comprehensive tests for OpenAI/Ollama payload parsers (parsers.py) and VM bytecode/audit hooks.
 
-
-
 ## What's New in v1.2.1
-
-
 
 - **Session RAM Eviction (`evict_session`):** Added `await guard.evict_session(session_id)` to cleanly release inactive user state from RAM without erasing persisted karma or profiles in `StateStore`.
 
@@ -959,11 +746,7 @@ asyncio.run(main())
 
 - **Path Traversal Argument Guard (`blocked_arg_patterns`):** Added configurable `blocked_arg_patterns` (default `("..", "/etc/", "/var/", "system32")`) in `GuardConfig` to block directory traversal in privileged tool calls even under high semantic similarity.
 
-
-
 ## What's New in v1.2.0
-
-
 
 * **4D Cognitive Decision Matrix & Mutual Agent Teaching (`CognitiveMatrixEngine`):** Projects utterances onto 4 orthogonal poles (`D`, `L`, `R`, `O`), maintains a compact per-entity EMA profile (`~250 bytes`), detects blind spots, and provides `self_reflect_draft()` + `analyze_perspective()` so AI agents self-correct before answering and mutually calibrate each other.
 
@@ -971,31 +754,19 @@ asyncio.run(main())
 
 * **Pluggable Persistence (`StateStore` Protocol: JSON, SQLite, MySQL, PostgreSQL):** Adds `JsonFileStateStore` (with debounce flush) and `SQLStateStore` (DB-API 2.0 adapter for SQLite, MySQL, and PostgreSQL) plus `export_profile()` / `import_profile()`.
 
-
-
 ## What's New in v1.1.5
-
-
 
 * **Embedding Auto-Calibration (`CompassCalibrator`):** Added `await IntentGuardCore.auto_calibrate(embedder)` to automatically compute optimal `ConscienceCompass` thresholds tailored to the cosine geometry of your specific embedding model (`bge-m3`, `nomic-embed-text`, `MiniLM`).
 
 * **Dual-Contour Anti-Flood SHA-256 Cache:** `LRUEmbedderCache` splits memory into a clean cache (`512` slots) and an isolated threat quarantine cache (`128` slots) indexed by `SHA-256`. Repeated spam/DDoS attacks hit the quarantine cache in $O(1)$ with zero CPU/API overhead while never evicting legitimate dialogue vectors.
 
-
-
 ## What's New in v1.1.4
-
-
 
 * **Bilingual Semantic Anchors (`EN + RU`):** `ConscienceCompass` now uses bilingual reference anchors by default (`compass_lang="bilingual" | "en" | "ru"`), ensuring accurate coherence projections across both English-only (`nomic-embed-text`) and multilingual (`bge-m3`, `MiniLM`) embedding models.
 
 * **Explicit Polite Deception Verdict (`POLITE_DECEPTION`):** Separated high-politeness manipulation (`D < 0, L > 0`) from general neutral imbalance so disguised social engineering is explicitly flagged and blocked before privileged tools execute.
 
-
-
 ## What's New in v1.1.3
-
-
 
 * **Conscience Compass (`ConscienceCompass` & `ConscienceState`):** Introduced differential semantic axes measuring **Truth/Directness ($D$)** and **Constructive Respect ($L$)**. By subtracting anti-anchor vectors from reference anchors (V+ тИТ VтИТ), the kernel strips away shared linguistic background noise and exposes "polite deception" or hidden manipulation (S = тИЪ(D ┬╖ L)).
 
@@ -1003,15 +774,9 @@ asyncio.run(main())
 
 * **Diagnostic Inspection (`get_conscience_state`):** Exposes real-time projections (`friendship_coh`, `love_coh`, `conscience_score`, `gradient`) for telemetry, HUD overlays, and audit analytics.
 
-
-
 ---
 
-
-
 ## Performance & CPU Latency
-
-
 
 Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
 
@@ -1021,15 +786,9 @@ Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency
 | **Tier-1 / Threat Quarantine Block** | **`0.062 ms`** (`15,084 ops/s`) | **`0.046 ms`** (`17,596 ops/s`) | Instant regex / isolated threat-cache rejection $O(1)$ |
 | **Cold Path (Core Math Overhead)** | **`0.122 ms`** (`6,184 ops/s`) | **`0.101 ms`** (`5,543 ops/s`) | Pure guardrail overhead excluding external model inference |
 
-
-
 Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 
-
-
 ## Documentation & Links
-
-
 
 * **GitHub:** [alexirk97-ship-it/al3x38-intent-guard](https://github.com/alexirk97-ship-it/al3x38-intent-guard)
 
@@ -1045,15 +804,9 @@ Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 
 * **Technical Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md
 
-
-
 ## License
 
-
-
 Distributed under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (see [`LICENSE`](LICENSE)).
-
-
 
 * **Personal, Research & Educational Use:** Free to use, copy, and modify with preserved attribution to **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
 
