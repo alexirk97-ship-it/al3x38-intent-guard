@@ -15,18 +15,30 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install dependencies
+      - name: Cache FastEmbed ONNX models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-${{ runner.os }}-v1
+      - name: Install system & Python dependencies
         run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends python3-tk
           python -m pip install --upgrade pip
-          pip install -e ".[offline,code]" pytest pytest-asyncio
+          pip install -e ".[offline,code]" pytest pytest-asyncio coverage
       - name: Build & Verify Linux C++20 Native Core & Warmup Embedder
         run: |
-          g++ -O3 -std=c++20 -shared -fPIC -march=x86-64 native/intent_core.cpp -o src/al3x38_intent_guard/intent_core.so
+          g++ -pipe -O3 -std=c++20 -shared -fPIC -march=x86-64 \
+              -fno-exceptions -fno-rtti -fno-ident \
+              -ffunction-sections -fdata-sections \
+              -ffile-prefix-map="$GITHUB_WORKSPACE"=. \
+              -Wl,--gc-sections -Wl,-s -Wl,--build-id=none \
+              native/intent_core.cpp -o src/al3x38_intent_guard/intent_core.so -lm
           python -c "import asyncio, al3x38_intent_guard as ig; assert ig.is_native_accelerated(), ig.get_native_load_error(); print('Native C++20:', ig.is_native_accelerated()); asyncio.run(ig.OfflineFastEmbedder().get_vector('warmup'))"
       - name: Run Linter & Test Suite
         run: |
-          ruff check src
-          xvfb-run -a pytest -q
+          ruff check src tests
+          xvfb-run -a coverage run --branch --source=al3x38_intent_guard -m pytest -q
+          coverage report -m
       - name: Upload compiled Linux intent_core.so artifact
         uses: actions/upload-artifact@v4
         with:
