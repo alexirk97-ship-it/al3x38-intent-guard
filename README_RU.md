@@ -411,20 +411,20 @@ asyncio.run(main())
 
 | Экспортируемый символ | Сигнатура / Тип | Назначение |
 | :--- | :--- | :--- |
-| `install_import_shield(targets, max_hamming_dist=4)` | `(Iterable[str], int) -> ImportShield` | Активирует `PEP 451` (`sys.meta_path`) + неудаляемый `PEP 578` (`sys.addaudithook`) перехват подмены модулей и `ctypes.dlopen`. |
-| `is_blocked_module(ident)` | `(str) -> bool` | Проверяет имя модуля или путь бинарника по семейству целей, Unicode-гомоглифам и расстоянию Хэмминга. |
+| `install_import_shield(targets, max_hamming_dist=4)` | `(Iterable[str], int) -> ImportShield` | `(Iterable[str], int) -> ImportShield` | Активирует `PEP 451` (`sys.meta_path`) + неудаляемый `PEP 578` (`sys.addaudithook`) перехват подмены модулей и `ctypes.dlopen`. |
+| `is_blocked_module(ident)` | `(str) -> bool` | `(str) -> bool` | Проверяет имя модуля или путь бинарника по семейству целей, Unicode-гомоглифам и расстоянию Хэмминга. |
 | `gauge_invariant_and_predict(...)` | `(cur, prv, prev_delta, margins_history) -> PerimeterGaugeReport` | Вычисляет скрытую утечку периметра, индекс прицельности `[0..1]`, сглаженный прогноз следующего шага и режим контрмер (`0..2`). |
-| `guard.get_perimeter_gauge(session_id)` | `(str) -> PerimeterGaugeReport` | Возвращает актуальную телеметрию периметра и прицельности для сессии. |
+| `guard.get_perimeter_gauge(session_id)` | `(str) -> PerimeterGaugeReport` | `(str) -> PerimeterGaugeReport` | Возвращает актуальную телеметрию периметра и прицельности для сессии. |
 | `guard.self_diagnose_and_heal(...)` | `async (...) -> SelfHealingReport` | Запускает 4-уровневую имплозивную самодиагностику и рекурсивное сжатие порогов к эталону. |
 | `router.route_self_healing()` | `async () -> SelfHealingReport` | Выполняет самовосстановление через `AdaptiveToolRouter` и синхронизирует пороги инструментов. |
-| `ResilientStateStore(primary, fallback)` | Обёртка `StateStore` | Отказоустойчивая обёртка БД (PostgreSQL/MySQL/SQLite): ретраи, откат на локальный резерв и обратная синхронизация при ремонте. |
-| `ResilientEmbedder(primary, fallback)` | Обёртка `Embedder` | Отказоустойчивая обёртка нейросетевого эмбеддера: переключение на резерв при сбое API и авто-возврат после восстановления. |
-| `SQLStateStore.from_dsn(dsn)` | `(str) -> StateStore` | Автоматически определяет схему `sqlite://`, `postgresql://` или `mysql://` и оборачивает БД в `ResilientStateStore`. |
-| `guard.start_watchdog(interval_sec)` | `(float) -> asyncio.Task` | Запускает фоновый цикл самодиагностики и ремонта коннекторов (в дополнение к `GuardConfig.auto_heal_interval`). |
-| `OSCoprocessor.from_auto(...)` | `Windows / Linux` | Системный сопроцессор для Windows и Linux: автоподключение GPU/CPU локальной нейросети + внешнего API + БД + автокалибровки, телеметрия CPU/RAM, контроль драйверов по SHA-256, `PEP 578` сетевой периметр и транзакционный откат. |
-| `al3x38-guard install / daemon / doctor` | `CLI и демон` | CLI и демон ОС: генерация `policy.toml` (Hot-Reload, чёрные/белые списки, якорь `system_prompt`), репутационный модератор процессов и локальная шина IPC. |
-| `KernelProcessEventListener` | `Linux Netlink` | Событийный перехватчик процессов Linux (`AF_NETLINK` `PROC_EVENT_EXEC`) с откатом на поллинг при отсутствии `root`. |
-| `al3x38-guard-hud` | `Desktop HUD` | Настраиваемый виджет рабочего стола (`tkinter`, 0 МБ зависимостей): телеметрия железа, активный промпт-вектор, оштрафованные процессы, рекомендации на завершение и откат в один клик. |
+| `ResilientStateStore(primary, fallback)` | Обёртка `StateStore` | Обёртка `StateStore` | Отказоустойчивая обёртка БД (PostgreSQL/MySQL/SQLite): ретраи, откат на локальный резерв и обратная синхронизация при ремонте. |
+| `ResilientEmbedder(primary, fallback)` | Обёртка `Embedder` | Обёртка `Embedder` | Отказоустойчивая обёртка нейросетевого эмбеддера: переключение на резерв при сбое API и авто-возврат после восстановления. |
+| `SQLStateStore.from_dsn(dsn)` | `(str) -> StateStore` | `(str) -> StateStore` | Автоматически определяет схему `sqlite://`, `postgresql://` или `mysql://` и оборачивает БД в `ResilientStateStore`. |
+| `guard.start_watchdog(interval_sec)` | `(float) -> asyncio.Task` | `(float) -> asyncio.Task` | Запускает фоновый цикл самодиагностики и ремонта коннекторов (в дополнение к `GuardConfig.auto_heal_interval`). |
+| `OSCoprocessor.from_auto(...)` | `Windows / Linux` | `Windows / Linux` | Системный сопроцессор для Windows и Linux: автоподключение GPU/CPU локальной нейросети + внешнего API + БД + автокалибровки, телеметрия CPU/RAM, контроль драйверов по SHA-256, `PEP 578` сетевой периметр и транзакционный откат. |
+| `al3x38-guard install / daemon / doctor` | `CLI и демон` | `CLI и демон` | CLI и демон ОС: генерация `policy.toml` (Hot-Reload, чёрные/белые списки, якорь `system_prompt`), репутационный модератор процессов и локальная шина IPC. |
+| `KernelProcessEventListener` | `Linux Netlink` | `Linux Netlink` | Событийный перехватчик процессов Linux (`AF_NETLINK` `PROC_EVENT_EXEC`) с откатом на поллинг при отсутствии `root`. |
+| `al3x38-guard-hud` | `Desktop HUD` | `Desktop HUD` | Настраиваемый виджет рабочего стола (`tkinter`, 0 МБ зависимостей): телеметрия железа, активный промпт-вектор, оштрафованные процессы, рекомендации на завершение и откат в один клик. |
 
 ### Настройка политики блокировки модулей (`GuardConfig.blocked_modules`)
 
