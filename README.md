@@ -334,8 +334,7 @@ The coprocessor persists session trust scores, reference goal vectors, 4D cognit
 * **Bilingual Desktop HUD (`al3x38-guard widget`)**: Live `RU` / `EN` language switch with persistent state, interactive process selection table, dedicated **Network / DDoS** window (active sockets and IP block/unblock controls), **Whitelist / Blacklist** manager, full clipboard bindings (`Ctrl+C`/`Ctrl+V`/`Ctrl+A` and context menu across keyboard layouts), and read-only protection on diagnostic views.
 
 ### Empirical Quantile Calibration with Neural Embedders (`CompassCalibrator`)
-Embedding architectures (`BAAI/bge-small-en-v1.5`, `intfloat/multilingual-e5-small`, `nomic-embed-text`, OpenAI embeddings) exhibit distinct angular anisotropy and baseline cosine distributions. `CompassCalibrator(embedder).calibrate()` projects 77 bilingual (`EN`/`RU`) reference vectors (29 harmonious, 24 deceptive/flattering, and 24 hostile samples) onto the differential semantic axes (\(D \perp L 
-ightarrow S\)) and computes empirical quantile thresholds (\(Q_{0.20}\) and \(F_1\)-optimal cutoffs), returning a ready-to-use `CalibrationReport.config` (`GuardConfig`):
+Embedding architectures (`BAAI/bge-small-en-v1.5`, `intfloat/multilingual-e5-small`, `nomic-embed-text`, OpenAI embeddings) exhibit distinct angular anisotropy and baseline cosine distributions. `CompassCalibrator(embedder).calibrate()` projects 77 bilingual (`EN`/`RU`) reference vectors (29 harmonious, 24 deceptive/flattering, and 24 hostile samples) onto the differential semantic axes ($D \perp L \rightarrow S$)) and computes empirical quantile thresholds ($Q_{0.20}$ and $F_1$-optimal cutoffs), returning a ready-to-use `CalibrationReport.config` (`GuardConfig`):
 ```python
 import asyncio
 from al3x38_intent_guard import CompassCalibrator, IntentGuardCore, OfflineFastEmbedder
@@ -534,20 +533,14 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 
 ## Performance & CPU Latency
 
-| Metric / Execution Path | `v1.4.0` (C++20 + NumPy) | `v1.5.2` Linux (C++20 `.so`) | `v1.5.2` Windows (C++20 `.dll`) | Notes |
+Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50` latency via `examples/benchmark_latency.py` in `v1.5.2`):
 
+| Execution Path | `v1.4.0` (C++20 + NumPy) | `v1.5.2` Linux (C++20 `.so`) | `v1.5.2` Windows (C++20 `.dll`) | Notes |
 | :--- | :---: | :---: | :---: | :--- |
-| **Warm Path (LRU Clean Cache Hit, p50)** | `0.090 ms` (`13,800 ops/s`) | **`0.076 ms` (`1,380.5 ops/s`)** | **`0.044 ms` (`2,707.1 ops/s`)** | SHA-256 O(1) cache hit + full 10-stage verification |
-| **Tier-1 / Threat Quarantine Block (p50)** | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms` (`13,384.6 ops/s`)** | **`0.084 ms` (`11,986.5 ops/s`)** | Instant regex / isolated threat-cache rejection O(1) |
-| **Cold Path (Core Math Overhead, p50)** | `0.093 ms` (`2,491 ops/s`) | **`0.080 ms` (`6,718.0 ops/s`)** | **`0.045 ms` (`2,649.1 ops/s`)** | Pure guardrail overhead excluding external model inference |
+| **Warm Path (LRU Clean Cache Hit, p50)** | `0.090 ms` (`13,800 ops/s`) | **`0.076 ms`** (`1,380.5 ops/s`) | **`0.044 ms`** (`2,707.1 ops/s`) | SHA-256 $O(1)$ cache hit + full 10-stage verification |
+| **Tier-1 / Threat Quarantine Block (p50)** | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms`** (`13,384.6 ops/s`) | **`0.084 ms`** (`11,986.5 ops/s`) | Instant regex / isolated threat-cache rejection $O(1)$ |
+| **Cold Path (Core Math Overhead, p50)** | `0.093 ms` (`2,491 ops/s`) | **`0.080 ms`** (`6,718.0 ops/s`) | **`0.045 ms`** (`2,649.1 ops/s`) | Pure guardrail overhead excluding external model inference |
 
-Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
-
-| Execution Path | Linux (`p50` / Throughput) | Windows (`p50` / Throughput) | Notes |
-| :--- | :---: | :---: | :--- |
-| **Warm Path (LRU Clean Cache Hit)** | **`0.090 ms`** (`6,577 ops/s`) | **`0.046 ms`** (`4,263 ops/s`) | SHA-256 $O(1)$ cache hit + full 10-stage verification |
-| **Tier-1 / Threat Quarantine Block** | **`0.062 ms`** (`15,084 ops/s`) | **`0.046 ms`** (`17,596 ops/s`) | Instant regex / isolated threat-cache rejection $O(1)$ |
-| **Cold Path (Core Math Overhead)** | **`0.122 ms`** (`6,184 ops/s`) | **`0.101 ms`** (`5,543 ops/s`) | Pure guardrail overhead excluding external model inference |
 Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 
 ## Documentation & Links
