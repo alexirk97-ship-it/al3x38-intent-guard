@@ -9,6 +9,7 @@
 [![Async](https://img.shields.io/badge/async-asyncio%20ready-blueviolet.svg)](#quick-start)
 [![GitHub stars](https://img.shields.io/github/stars/alexirk97-ship-it/al3x38-intent-guard?style=flat&color=yellow)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/stargazers)
 [![Tests](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/alexirk97-ship-it/al3x38-intent-guard/actions/workflows/ci.yml)
+
 **`al3x38-intent-guard`** is a zero-dependency **C++20 SIMD Vector Security ALU** and **CPython VM Guard (`PEP 669` + `PEP 578`)** for autonomous AI agents. Built on OS microkernel principles (*Mechanism vs. Policy*), it pairs with Linux as a deterministic security coprocessor for AI Operating Systems - replacing heavy GPU classifier pipelines with deterministic linear algebra (`AVX2/FMA` & `ARM NEON`), Gram-Schmidt axis orthogonalization, and bytecode-level execution sandboxing in **`< 0.1 ms`** on standard CPUs.
 
 ---
