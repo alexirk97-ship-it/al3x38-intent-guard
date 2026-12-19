@@ -95,6 +95,7 @@ async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
                 await cp.apply_policy(watcher.current)
             cp.enforce_self_budget()
             cp.scan_all_processes()
+            cp.scan_network_traffic()
             if cycles % 16 == 0:
                 await cp.self_diagnose_and_heal()
             cycles += 1

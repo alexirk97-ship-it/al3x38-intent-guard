@@ -24,7 +24,7 @@ from .embedders import (
     OpenAICompatEmbedder,
     ResilientEmbedder,
 )
-from .native_bridge import gauge_invariant_and_predict
+from .native_bridge import codepoint_entropy_and_anomalies, gauge_invariant_and_predict
 from .policy_engine import CoprocessorPolicy, PolicyWatcher
 from .storage import SQLStateStore, StateStore
 
@@ -124,6 +124,27 @@ class ProcessReputationEntry:
     rss_mb: float = 0.0
     status: Literal["ALLOW", "THROTTLE", "RECOMMEND_KILL", "TERMINATED"] = "ALLOW"
     last_reason: str = "healthy"
+
+
+@dataclass(frozen=True)
+class NetworkConnectionEntry:
+    protocol: str
+    local_ip: str
+    local_port: int
+    remote_ip: str
+    remote_port: int
+    state: str
+    pid: int
+    process_name: str = ""
+
+
+@dataclass(frozen=True)
+class NetworkThreatAlert:
+    remote_ip: str
+    reason: str
+    conn_count: int
+    blocked: bool
+    tx_id: str | None = None
 
 class KernelProcessEventListener:
     """Event-driven OS process creation listener (Linux Netlink Connector + async wake-up)."""
@@ -239,6 +260,12 @@ class OSCoprocessor:
         self.active_system_prompt: str = ""
         self._shutdown_requested: bool = False
         self._active_kernel_jobs: dict[int, int] = {}
+        self.ddos_conn_per_sec: int = 25
+        self.ddos_window_sec: float = 2.0
+        self.whitelist_hosts: set[str] = {"127.0.0.1", "::1", "localhost"}
+        self._ip_conn_timestamps: dict[str, deque[float]] = {}
+        self._auto_blocked_ips: set[str] = set()
+        self._last_network_alerts: deque[NetworkThreatAlert] = deque(maxlen=64)
 
     @classmethod
     async def from_auto(
@@ -595,6 +622,7 @@ class OSCoprocessor:
             "active_system_prompt": self.active_system_prompt, "cpu_throttle_threshold": self.cpu_throttle_threshold, "ram_throttle_threshold": self.ram_throttle_threshold, "process_ram_limit_mb": self.process_ram_limit_mb,
             "user_whitelist_processes": sorted(self.user_whitelist_processes),
             "blacklist_processes": sorted(self.blacklist_processes),
+            "blocked_hosts": sorted(self.blocked_hosts),
             "trusted_driver_hashes": dict(self.trusted_driver_hashes), "driver_audit_log": dict(self.driver_audit_log),
             "transactions": [
                 {"tx_id": x.tx_id, "timestamp": x.timestamp, "action": x.action, "target": x.target, "rolled_back": x.rolled_back}
@@ -621,6 +649,10 @@ class OSCoprocessor:
                 self.user_whitelist_processes.add(str(w).lower())
             for b in data.get("blacklist_processes", []):
                 self.blacklist_processes.add(str(b).lower())
+            for h_blk in data.get("blocked_hosts", []):
+                nh_b = str(h_blk).strip().lower()
+                if nh_b and not self._is_local_or_private_ip(nh_b):
+                    self.blocked_hosts.add(nh_b)
             for k, v in data.get("trusted_driver_hashes", {}).items():
                 self.trusted_driver_hashes[str(k)] = str(v)
             for k, v in data.get("driver_audit_log", {}).items():
@@ -653,6 +685,8 @@ class OSCoprocessor:
         self.thermal_throttle_c = policy.thermal_throttle_c
         self.self_ram_limit_mb = policy.self_ram_limit_mb
         self.process_ram_limit_mb = policy.process_ram_limit_mb
+        self.ddos_conn_per_sec = int(getattr(policy, "ddos_conn_per_sec", 25))
+        self.ddos_window_sec = float(getattr(policy, "ddos_window_sec", 2.0))
         self.user_whitelist_processes = {x.lower() for x in policy.whitelist_processes}
         self.whitelist_paths = tuple(os.path.normpath(p).lower() for p in policy.whitelist_paths if p.strip())
         self.blacklist_processes = {x.lower() for x in policy.blacklist_processes}
@@ -670,6 +704,11 @@ class OSCoprocessor:
         if norm:
             self.user_whitelist_processes.add(norm)
             self.blacklist_processes.discard(norm)
+            for ent in self.process_ledger.values():
+                if os.path.basename(ent.name).strip().lower() == norm:
+                    ent.trust = 0.95
+                    ent.status = "ALLOW"
+                    ent.last_reason = "whitelisted_by_operator"
         if pid is not None and int(pid) in self.process_ledger:
             ent = self.process_ledger[int(pid)]
             ent.trust = 0.95
@@ -699,9 +738,15 @@ class OSCoprocessor:
         norm = os.path.basename(proc_name).strip().lower()
         existed = norm in self.blacklist_processes
         self.blacklist_processes.discard(norm)
+        if norm:
+            for ent in self.process_ledger.values():
+                if os.path.basename(ent.name).strip().lower() == norm:
+                    ent.trust = 0.85
+                    ent.status = "ALLOW"
+                    ent.last_reason = "removed_from_blacklist"
         if pid is not None and int(pid) in self.process_ledger:
             ent = self.process_ledger[int(pid)]
-            ent.trust = 0.80
+            ent.trust = 0.85
             ent.status = "ALLOW"
             ent.last_reason = "removed_from_blacklist"
         if existed:
@@ -712,6 +757,16 @@ class OSCoprocessor:
         clean = prompt.strip()
         if clean:
             self.active_system_prompt = clean
+        if clean:
+            self.guard._goal_texts["__os_coprocessor__"] = clean
+        else:
+            self.guard._goal_texts.pop("__os_coprocessor__", None)
+            self.guard._goal_vectors.pop("__os_coprocessor__", None)
+        if self.active_system_prompt:
+            self.guard._goal_texts["__os_coprocessor__"] = self.active_system_prompt
+        else:
+            self.guard._goal_texts.pop("__os_coprocessor__", None)
+            self.guard._goal_vectors.pop("__os_coprocessor__", None)
         return self.active_system_prompt
 
     async def update_system_prompt(self, new_prompt: str) -> str:
@@ -847,8 +902,36 @@ class OSCoprocessor:
     def scan_all_processes(self) -> list[ProcessReputationEntry]:
         if platform.system().lower() == "windows":
             return self.scan_processes_windows()
-        decs = self.scan_processes_linux(rss_limit_mb=self.process_ram_limit_mb)
-        return [ProcessReputationEntry(pid=0, name=d.reason.split()[-1] if d.reason else "proc", trust=0.5, penalties=1, status="THROTTLE", last_reason=d.reason) for d in decs]
+        results: list[ProcessReputationEntry] = []
+        proc_root = Path("/proc")
+        if not proc_root.is_dir():
+            return results
+        seen_linux: set[int] = set()
+        for entry in proc_root.iterdir():
+            if not entry.name.isdigit():
+                continue
+            pid = int(entry.name)
+            seen_linux.add(pid)
+            if self.is_protected_process(pid):
+                continue
+            try:
+                status_txt = (entry / "status").read_text(encoding="utf-8", errors="ignore")
+                name, rss_kb = "", 0
+                for line in status_txt.splitlines():
+                    if line.startswith("Name:"):
+                        name = line.split(":", 1)[1].strip()
+                    elif line.startswith("VmRSS:"):
+                        rss_kb = int(line.split()[1])
+                rss_mb = round(rss_kb / 1024.0, 2)
+                if not self.is_protected_process(pid, name):
+                    if name.lower() in self.blacklist_processes:
+                        results.append(self.penalize_process(pid, name, 0.90, "blacklisted_process", rss_mb))
+                    elif rss_mb > self.process_ram_limit_mb:
+                        results.append(self.penalize_process(pid, name, 0.35, f"rss_exceeded({rss_mb:.1f}MB)", rss_mb))
+            except Exception:
+                continue
+        self.prune_process_ledger(seen_linux)
+        return results
 
     def arbitrate_resources(self, telemetry: OSTelemetrySnapshot | None = None, candidate_pid: int | None = None) -> CoprocessorDecision:
         snap = telemetry if telemetry is not None else self.collect_telemetry()
@@ -945,6 +1028,11 @@ class OSCoprocessor:
                     pv = tx.previous_state.get("port")
                     if isinstance(pv, int):
                         self.blocked_ports.discard(pv)
+                elif tx.action == "auto_block_ddos_ip":
+                    h_unb = str(tx.previous_state.get("host", ""))
+                    self.blocked_hosts.discard(h_unb)
+                    self._auto_blocked_ips.discard(h_unb)
+                    self._apply_os_firewall_block(h_unb, block=False)
                 rev = CoprocessorTransaction(tx.tx_id, tx.action, tx.target, tx.previous_state, tx.timestamp, True)
                 self._transactions[idx] = rev
                 return rev
@@ -1027,6 +1115,288 @@ class OSCoprocessor:
         sys.addaudithook(_proc_hook)
         self._proc_hook_installed = True
         return True
+
+    @staticmethod
+    def _is_local_or_private_ip(ip: str) -> bool:
+        import ipaddress
+
+        s = ip.strip().lower()
+        if not s or s == "localhost":
+            return True
+        try:
+            addr = ipaddress.ip_address(s)
+            return bool(addr.is_unspecified or addr.is_loopback or addr.is_private or addr.is_link_local or addr.is_multicast)
+        except ValueError:
+            return False
+
+    def collect_network_connections(self) -> list[NetworkConnectionEntry]:
+        """Reads active OS TCP connections natively (Linux /proc/net/tcp* or Windows iphlpapi.dll) without psutil."""
+        sys_name = platform.system().lower()
+        if sys_name == "linux":
+            return self._collect_linux_tcp()
+        if sys_name == "windows":
+            return self._collect_windows_tcp()
+        return []
+
+    def _collect_linux_tcp(self) -> list[NetworkConnectionEntry]:
+        import socket
+        import struct
+
+        state_map = {"01": "ESTABLISHED", "02": "SYN_SENT", "03": "SYN_RECV", "04": "FIN_WAIT1", "05": "FIN_WAIT2", "06": "TIME_WAIT", "07": "CLOSE", "08": "CLOSE_WAIT", "09": "LAST_ACK", "0A": "LISTEN", "0B": "CLOSING"}
+        inode_to_pid: dict[str, tuple[int, str]] = {}
+        proc_root = Path("/proc")
+        if proc_root.is_dir():
+            for pdir in proc_root.iterdir():
+                if not pdir.name.isdigit():
+                    continue
+                pid_i = int(pdir.name)
+                try:
+                    pname = (pdir / "comm").read_text(encoding="utf-8", errors="ignore").strip()
+                    fd_dir = pdir / "fd"
+                    if fd_dir.is_dir():
+                        for fd in fd_dir.iterdir():
+                            try:
+                                lnk = os.readlink(fd)
+                                if lnk.startswith("socket:[") and lnk.endswith("]"):
+                                    inode_to_pid[lnk[8:-1]] = (pid_i, pname)
+                            except OSError:
+                                continue
+                except OSError:
+                    continue
+        conns: list[NetworkConnectionEntry] = []
+        for fname, is_v6 in (("/proc/net/tcp", False), ("/proc/net/tcp6", True)):
+            fpath = Path(fname)
+            if not fpath.is_file():
+                continue
+            try:
+                for line in fpath.read_text(encoding="utf-8", errors="ignore").splitlines()[1:]:
+                    cols = line.split()
+                    if len(cols) < 10:
+                        continue
+                    l_hex, r_hex = cols[1].split(":"), cols[2].split(":")
+                    st_name = state_map.get(cols[3].upper(), cols[3])
+                    lip = socket.inet_ntop(socket.AF_INET6, bytes.fromhex(l_hex[0])) if is_v6 else socket.inet_ntoa(struct.pack("<I", int(l_hex[0], 16)))
+                    rip = socket.inet_ntop(socket.AF_INET6, bytes.fromhex(r_hex[0])) if is_v6 else socket.inet_ntoa(struct.pack("<I", int(r_hex[0], 16)))
+                    pid_i, pname = inode_to_pid.get(cols[9], (0, ""))
+                    conns.append(NetworkConnectionEntry("tcp6" if is_v6 else "tcp", lip, int(l_hex[1], 16), rip, int(r_hex[1], 16), st_name, pid_i, pname))
+            except Exception:
+                continue
+        return conns
+
+    def _collect_windows_tcp(self) -> list[NetworkConnectionEntry]:
+        import socket
+        import struct
+
+        class _MibTcpRowOwnerPid(ctypes.Structure):
+            _fields_ = [("dwState", ctypes.c_uint32), ("dwLocalAddr", ctypes.c_uint32), ("dwLocalPort", ctypes.c_uint32), ("dwRemoteAddr", ctypes.c_uint32), ("dwRemotePort", ctypes.c_uint32), ("dwOwningPid", ctypes.c_uint32)]
+
+        state_map = {1: "CLOSED", 2: "LISTEN", 3: "SYN_SENT", 4: "SYN_RECV", 5: "ESTABLISHED", 6: "FIN_WAIT1", 7: "FIN_WAIT2", 8: "CLOSE_WAIT", 9: "CLOSING", 10: "LAST_ACK", 11: "TIME_WAIT"}
+        conns: list[NetworkConnectionEntry] = []
+        pid_names = {pid: ent.name for pid, ent in self.process_ledger.items()}
+        try:
+            iphlp = ctypes.WinDLL("iphlpapi", use_last_error=True)  # type: ignore[attr-defined]
+            size = ctypes.c_uint32(0)
+            iphlp.GetExtendedTcpTable(None, ctypes.byref(size), False, 2, 5, 0)
+            if size.value == 0:
+                return conns
+            buf = ctypes.create_string_buffer(size.value)
+            if iphlp.GetExtendedTcpTable(buf, ctypes.byref(size), False, 2, 5, 0) != 0:
+                return conns
+            num_entries = struct.unpack_from("<I", buf.raw, 0)[0]
+            offset, row_sz = 4, ctypes.sizeof(_MibTcpRowOwnerPid)
+            for _ in range(num_entries):
+                if offset + row_sz > len(buf.raw):
+                    break
+                row = _MibTcpRowOwnerPid.from_buffer_copy(buf.raw, offset)
+                offset += row_sz
+                lip = socket.inet_ntoa(struct.pack("<I", row.dwLocalAddr))
+                rip = socket.inet_ntoa(struct.pack("<I", row.dwRemoteAddr))
+                pid_i = int(row.dwOwningPid)
+                conns.append(NetworkConnectionEntry("tcp", lip, socket.ntohs(row.dwLocalPort & 0xFFFF), rip, socket.ntohs(row.dwRemotePort & 0xFFFF), state_map.get(int(row.dwState), str(row.dwState)), pid_i, pid_names.get(pid_i, "")))
+        except Exception:
+            pass
+        return conns
+
+    def scan_network_traffic(self, connections: Sequence[NetworkConnectionEntry] | None = None) -> list[NetworkThreatAlert]:
+        """Detects DDoS / SYN flood bursts and unauthorized external sockets, auto-blocking offending IPs."""
+        conns = list(connections) if connections is not None else self.collect_network_connections()
+        now = time.monotonic()
+        win = max(0.5, float(self.ddos_window_sec))
+        limit = max(3, int(self.ddos_conn_per_sec * win))
+        alerts: list[NetworkThreatAlert] = []
+        per_ip_active: dict[str, int] = {}
+        per_ip_syn: dict[str, int] = {}
+        for c in conns:
+            rip = c.remote_ip.strip().lower()
+            if not rip or self._is_local_or_private_ip(rip) or rip in self.whitelist_hosts:
+                continue
+            if c.state in ("ESTABLISHED", "SYN_RECV", "SYN_SENT"):
+                per_ip_active[rip] = per_ip_active.get(rip, 0) + 1
+                if c.state == "SYN_RECV":
+                    per_ip_syn[rip] = per_ip_syn.get(rip, 0) + 1
+            if c.state == "ESTABLISHED" and c.pid > 0 and not self.is_protected_process(c.pid, c.process_name):
+                p_norm = os.path.basename(c.process_name).strip().lower()
+                if p_norm and p_norm not in self.user_whitelist_processes and rip in self.blocked_hosts:
+                    self.penalize_process(c.pid, c.process_name, penalty=0.45, reason=f"blocked_remote_ip:{rip}:{c.remote_port}")
+        for rip, count in per_ip_active.items():
+            ts_q = self._ip_conn_timestamps.setdefault(rip, deque(maxlen=512))
+            for _ in range(count):
+                ts_q.append(now)
+            while ts_q and (now - ts_q[0]) > win:
+                ts_q.popleft()
+            syn_cnt = per_ip_syn.get(rip, 0)
+            if len(ts_q) >= limit or syn_cnt >= max(5, limit // 2):
+                if rip not in self.blocked_hosts:
+                    self.blocked_hosts.add(rip)
+                    self._auto_blocked_ips.add(rip)
+                    os_fw = self._apply_os_firewall_block(rip, block=True) if self.mode == "enforce" else False
+                    tx_id = self._record_tx("auto_block_ddos_ip", rip, {"host": rip, "count": len(ts_q), "syn": syn_cnt, "os_firewall": os_fw})
+                    al = NetworkThreatAlert(rip, f"DDoS/Flood ({len(ts_q)}/{win:.1f}s, SYN={syn_cnt})", len(ts_q), True, tx_id)
+                    self._last_network_alerts.append(al)
+                    alerts.append(al)
+        return alerts
+
+    def inspect_network_payload(
+        self,
+        data: str | bytes,
+        direction: Literal["inbound", "outbound"] = "inbound",
+        endpoint: str = "socket",
+    ) -> CoprocessorDecision:
+        """Screens first 4KB of network payload for Tier-0 steganography, inbound prompt injection, or outbound secret leaks."""
+        if not data:
+            return CoprocessorDecision("ALLOW", "Empty payload", 0.0, False)
+        if isinstance(data, str) and any(0xD800 <= ord(ch) <= 0xDFFF for ch in data[:4096]):
+            tx_id = self._record_tx("block_network_payload", endpoint, {"direction": direction, "reason": "utf16_surrogate"})
+            return CoprocessorDecision("BLOCK", f"Network Tier-0 blocked ({direction}): UTF-16 surrogates", 1.0, self.mode == "enforce", tx_id)
+        raw_bytes = data if isinstance(data, bytes) else data.encode("utf-8", errors="ignore")
+        sample = raw_bytes[:4096].decode("utf-8", errors="ignore")
+        if not sample.strip():
+            return CoprocessorDecision("ALLOW", "Binary payload", 0.0, False)
+        anom = codepoint_entropy_and_anomalies(sample)
+        if anom.invisible_count > 0:
+            tx_id = self._record_tx("block_network_payload", endpoint, {"direction": direction, "reason": f"invisible:{anom.invisible_count}"})
+            return CoprocessorDecision("BLOCK", f"Network Tier-0 blocked ({direction}): {anom.invisible_count} hidden chars", 1.0, self.mode == "enforce", tx_id)
+        if direction == "inbound":
+            if self.guard._detect_prompt_injection(sample) is not None:
+                tx_id = self._record_tx("block_network_injection", endpoint, {"direction": direction})
+                return CoprocessorDecision("BLOCK", f"Inbound network prompt injection blocked from {endpoint}", 1.0, self.mode == "enforce", tx_id)
+        elif self.guard._detect_secret_leak(sample) is not None:
+            tx_id = self._record_tx("block_network_exfiltration", endpoint, {"direction": direction})
+            return CoprocessorDecision("BLOCK", f"Outbound secret leak blocked to {endpoint}", 1.0, self.mode == "enforce", tx_id)
+        return CoprocessorDecision("ALLOW", "Network payload clean", 0.0, False)
+
+    def _apply_os_firewall_block(self, ip: str, block: bool = True) -> bool:
+        """Applies or removes an OS-level packet filter rule (Windows netsh / Linux iptables) for a validated IP."""
+        import ipaddress
+        import shutil
+        import subprocess as _sp
+
+        try:
+            addr = ipaddress.ip_address(ip.strip())
+            if addr.is_unspecified or addr.is_loopback or addr.is_private:
+                return False
+            ip_clean = str(addr)
+        except ValueError:
+            return False
+
+        sys_name = platform.system().lower()
+        try:
+            if sys_name == "windows":
+                netsh = shutil.which("netsh")
+                if not netsh:
+                    return False
+                rule_name = f"AL3X38_BLOCK_{ip_clean.replace(':', '_')}"
+                if block:
+                    r_in = _sp.run([netsh, "advfirewall", "firewall", "add", "rule", f"name={rule_name}_IN", "dir=in", "action=block", f"remoteip={ip_clean}"], capture_output=True, timeout=4.0, check=False)
+                    r_out = _sp.run([netsh, "advfirewall", "firewall", "add", "rule", f"name={rule_name}_OUT", "dir=out", "action=block", f"remoteip={ip_clean}"], capture_output=True, timeout=4.0, check=False)
+                    return r_in.returncode == 0 or r_out.returncode == 0
+                r_del1 = _sp.run([netsh, "advfirewall", "firewall", "delete", "rule", f"name={rule_name}_IN"], capture_output=True, timeout=4.0, check=False)
+                r_del2 = _sp.run([netsh, "advfirewall", "firewall", "delete", "rule", f"name={rule_name}_OUT"], capture_output=True, timeout=4.0, check=False)
+                return r_del1.returncode == 0 or r_del2.returncode == 0
+            if sys_name == "linux" and getattr(os, "geteuid", lambda: 1)() == 0:
+                ipt = shutil.which("iptables")
+                if not ipt:
+                    return False
+                flag = "-A" if block else "-D"
+                r1 = _sp.run([ipt, flag, "INPUT", "-s", ip_clean, "-j", "DROP"], capture_output=True, timeout=4.0, check=False)
+                r2 = _sp.run([ipt, flag, "OUTPUT", "-d", ip_clean, "-j", "DROP"], capture_output=True, timeout=4.0, check=False)
+                return r1.returncode == 0 or r2.returncode == 0
+        except Exception:
+            return False
+        return False
+
+    def unblock_host(self, host: str) -> bool:
+        nh = host.strip().lower()
+        existed = nh in self.blocked_hosts or nh in self._auto_blocked_ips
+        self.blocked_hosts.discard(nh)
+        self._auto_blocked_ips.discard(nh)
+        if existed:
+            self._apply_os_firewall_block(nh, block=False)
+            self._record_tx("unblock_host", nh, {"host": nh})
+        return existed
+
+    def list_running_processes(self, limit: int = 200) -> list[dict[str, Any]]:
+        """Returns live OS processes (pid, name, rss_mb, trust, status, whitelisted, blacklisted) for HUD selection."""
+        sys_name = platform.system().lower()
+        items: list[dict[str, Any]] = []
+        if sys_name == "windows":
+            class _ProcEntry32W(ctypes.Structure):
+                _fields_ = [("dwSize", ctypes.c_ulong), ("cntUsage", ctypes.c_ulong), ("th32ProcessID", ctypes.c_ulong), ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)), ("th32ModuleID", ctypes.c_ulong), ("cntThreads", ctypes.c_ulong), ("th32ParentProcessID", ctypes.c_ulong), ("pcPriClassBase", ctypes.c_long), ("dwFlags", ctypes.c_ulong), ("szExeFile", ctypes.c_wchar * 260)]
+
+            try:
+                k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+                psapi = ctypes.WinDLL("psapi", use_last_error=True)  # type: ignore[attr-defined]
+                snap = k32.CreateToolhelp32Snapshot(0x00000002, 0)
+                if snap != ctypes.c_void_p(-1).value:
+                    try:
+                        pe = _ProcEntry32W()
+                        pe.dwSize = ctypes.sizeof(_ProcEntry32W)
+                        ok = k32.Process32FirstW(snap, ctypes.byref(pe))
+                        while ok and len(items) < limit:
+                            pid, name = int(pe.th32ProcessID), str(pe.szExeFile)
+                            if pid > 0 and name:
+                                led = self.process_ledger.get(pid)
+                                rss_mb = led.rss_mb if led else 0.0
+                                if rss_mb <= 0.0:
+                                    h = k32.OpenProcess(0x0400 | 0x0010, False, pid)
+                                    if h:
+                                        try:
+                                            pmc = _WinPmc()
+                                            pmc.cb = ctypes.sizeof(_WinPmc)
+                                            if psapi.GetProcessMemoryInfo(h, ctypes.byref(pmc), pmc.cb):
+                                                rss_mb = round(pmc.WorkingSetSize / 1048576.0, 1)
+                                        finally:
+                                            k32.CloseHandle(h)
+                                norm = name.lower()
+                                items.append({"pid": pid, "name": name, "rss_mb": rss_mb, "trust": led.trust if led else 1.0, "status": led.status if led else "ALLOW", "whitelisted": norm in self.user_whitelist_processes or norm in self.protected_process_names, "blacklisted": norm in self.blacklist_processes})
+                            ok = k32.Process32NextW(snap, ctypes.byref(pe))
+                    finally:
+                        k32.CloseHandle(snap)
+            except Exception:
+                pass
+        else:
+            proc_root = Path("/proc")
+            if proc_root.is_dir():
+                for entry in proc_root.iterdir():
+                    if not entry.name.isdigit() or len(items) >= limit:
+                        continue
+                    pid = int(entry.name)
+                    try:
+                        status_txt = (entry / "status").read_text(encoding="utf-8", errors="ignore")
+                        name, rss_kb = "", 0
+                        for line in status_txt.splitlines():
+                            if line.startswith("Name:"):
+                                name = line.split(":", 1)[1].strip()
+                            elif line.startswith("VmRSS:"):
+                                rss_kb = int(line.split()[1])
+                        if name:
+                            led = self.process_ledger.get(pid)
+                            norm = name.lower()
+                            items.append({"pid": pid, "name": name, "rss_mb": round(rss_kb / 1024.0, 1), "trust": led.trust if led else 1.0, "status": led.status if led else "ALLOW", "whitelisted": norm in self.user_whitelist_processes or norm in self.protected_process_names, "blacklisted": norm in self.blacklist_processes})
+                    except Exception:
+                        continue
+        items.sort(key=lambda x: (x["status"] == "ALLOW", -float(x["rss_mb"]), x["name"].lower()))
+        return items
 
     def get_connection_info(self) -> dict[str, Any]:
         st = self.guard._store

@@ -10,8 +10,8 @@ Uses standard Python protocols with no extra dependencies.
 from __future__ import annotations
 
 import functools
-import json
 import inspect
+import json
 from collections.abc import Awaitable, Callable
 from typing import Any, TypeVar
 

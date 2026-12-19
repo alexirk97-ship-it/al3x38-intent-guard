@@ -30,6 +30,8 @@ ram_throttle_threshold = 0.88
 thermal_throttle_c = 82.0
 self_ram_limit_mb = 768.0
 process_ram_limit_mb = 4096.0
+ddos_conn_per_sec = 25
+ddos_window_sec = 2.0
 
 [whitelist]
 processes = ["explorer.exe", "dwm.exe", "code.exe", "python.exe", "pythonw.exe", "bash", "zsh"]
@@ -73,6 +75,8 @@ class CoprocessorPolicy:
     thermal_throttle_c: float = 82.0
     self_ram_limit_mb: float = 768.0
     process_ram_limit_mb: float = 4096.0
+    ddos_conn_per_sec: int = 25
+    ddos_window_sec: float = 2.0
     whitelist_processes: tuple[str, ...] = ()
     whitelist_paths: tuple[str, ...] = ()
     whitelist_hosts: tuple[str, ...] = ("127.0.0.1", "localhost")
@@ -128,6 +132,8 @@ class CoprocessorPolicy:
             thermal_throttle_c=float(hw.get("thermal_throttle_c", 82.0)),
             self_ram_limit_mb=max(32.0, float(hw.get("self_ram_limit_mb", 768.0))),
             process_ram_limit_mb=max(64.0, float(hw.get("process_ram_limit_mb", 4096.0))),
+            ddos_conn_per_sec=max(3, int(hw.get("ddos_conn_per_sec", 25))),
+            ddos_window_sec=max(0.5, float(hw.get("ddos_window_sec", 2.0))),
             whitelist_processes=tuple(str(x).lower() for x in wl.get("processes", ())),
             whitelist_paths=tuple(str(x) for x in wl.get("paths", ())),
             whitelist_hosts=tuple(str(x).lower() for x in wl.get("hosts", ("127.0.0.1", "localhost"))),

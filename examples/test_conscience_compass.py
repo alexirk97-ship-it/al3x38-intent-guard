@@ -1,5 +1,6 @@
 import asyncio
 import math
+
 import numpy as np
 
 from al3x38_intent_guard.conscience_compass import ConscienceCompass

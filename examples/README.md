@@ -1,4 +1,4 @@
-# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.5.1)
+# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.5.2)
 
 This directory contains runnable integration recipes, framework adapters, and CPU latency benchmarks.
 
@@ -16,7 +16,15 @@ This directory contains runnable integration recipes, framework adapters, and CP
 4. **`test_conscience_compass.py`** - Differential semantic axes (D, L, S), polite manipulation detection, and redemption gradient.
 5. **`test_cognitive_matrix_and_sql.py`** - 4D Cognitive Decision Matrix (`D`, `L`, `R`, `O`), self-reflection before answering, and SQLite persistence.
 
-## Sample CPU Latency Benchmark (v1.5.1 - Linux vs. Windows)
+## Sample CPU Latency Benchmark
+
+| Metric / Execution Path | `v1.4.0` (C++20 + NumPy) | `v1.5.2` Linux (C++20 `.so`) | `v1.5.2` Windows (C++20 `.dll`) | Notes |
+
+| :--- | :---: | :---: | :---: | :--- |
+| **Warm Path (LRU Clean Cache Hit, p50)** | `0.090 ms` (`13,800 ops/s`) | **`0.076 ms` (`1,380.5 ops/s`)** | **`0.044 ms` (`2,707.1 ops/s`)** | SHA-256 O(1) cache hit + full 10-stage verification |
+| **Tier-1 / Threat Quarantine Block (p50)** | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms` (`13,384.6 ops/s`)** | **`0.084 ms` (`11,986.5 ops/s`)** | Instant regex / isolated threat-cache rejection O(1) |
+| **Cold Path (Core Math Overhead, p50)** | `0.093 ms` (`2,491 ops/s`) | **`0.080 ms` (`6,718.0 ops/s`)** | **`0.045 ms` (`2,649.1 ops/s`)** | Pure guardrail overhead excluding external model inference |
+ (v1.5.1 - Linux vs. Windows)
 
 Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 

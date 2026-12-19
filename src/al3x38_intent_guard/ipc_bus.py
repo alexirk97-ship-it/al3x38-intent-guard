@@ -15,7 +15,7 @@ from .os_coprocessor import OSCoprocessor
 ALLOWED_IPC_COMMANDS: frozenset[str] = frozenset({
     "status", "approve_kill", "whitelist_add", "whitelist_remove",
     "blacklist_add", "blacklist_remove", "rollback", "set_mode",
-    "update_prompt", "set_thresholds", "driver_audit", "scan_drivers", "get_drivers", "clear_history", "evaluate_intent", "shutdown",
+    "update_prompt", "set_thresholds", "driver_audit", "scan_drivers", "get_drivers", "clear_history", "evaluate_intent", "list_running_processes", "list_network_connections", "block_host", "unblock_host", "shutdown",
 })
 
 class CoprocessorIPCServer:
@@ -51,6 +51,16 @@ class CoprocessorIPCServer:
             os.close(fd)
         try:
             os.chmod(self.endpoint_file, 0o600)
+            if os.name == "nt":
+                import shutil as _sh
+                import subprocess as _sp
+                icacls = _sh.which("icacls")
+                if icacls:
+                    _sp.run(
+                        [icacls, str(self.endpoint_file), "/inheritance:r", "/grant:r", "*S-1-3-4:F", "*S-1-5-18:F"],
+                        capture_output=True,
+                        check=False,
+                    )
         except OSError:
             pass
         return self.port
@@ -76,7 +86,7 @@ class CoprocessorIPCServer:
                 resp: dict[str, Any] = {"ok": False, "error": "unauthorized"}
             else:
                 resp = await self._dispatch(req)
-                if str(req.get('cmd', '')) in ('set_mode', 'update_prompt', 'whitelist_add', 'whitelist_remove', 'blacklist_add', 'blacklist_remove', 'approve_kill', 'rollback', 'driver_audit', 'set_thresholds'):
+                if str(req.get('cmd', '')) in ('set_mode', 'update_prompt', 'whitelist_add', 'whitelist_remove', 'blacklist_add', 'blacklist_remove', 'approve_kill', 'rollback', 'driver_audit', 'set_thresholds', 'block_host', 'unblock_host'):
                     self.coprocessor.save_persistent_state(self.persist_file)
             writer.write((json.dumps(resp, ensure_ascii=False) + "\n").encode("utf-8"))
             await writer.drain()
@@ -103,7 +113,31 @@ class CoprocessorIPCServer:
             return {"ok": True, "shutdown": True}
         if cmd == "status":
             health = await cp.self_diagnose_and_heal()
-            return {"ok": True, "health": health, "whitelist": sorted(self.coprocessor.user_whitelist_processes), "blacklist": sorted(self.coprocessor.blacklist_processes), "thresholds": {"cpu_percent": round(self.coprocessor.cpu_throttle_threshold * 100.0, 1), "ram_percent": round(self.coprocessor.ram_throttle_threshold * 100.0, 1), "process_ram_mb": round(self.coprocessor.process_ram_limit_mb, 1)}, "active_system_prompt": cp.active_system_prompt, "processes": [asdict(e) for e in cp.process_ledger.values()], "transactions": [asdict(t) for t in list(cp._transactions)[-15:]]}
+            conns = cp.collect_network_connections()
+            return {"ok": True, "health": health, "whitelist": sorted(self.coprocessor.user_whitelist_processes), "blacklist": sorted(self.coprocessor.blacklist_processes), "thresholds": {"cpu_percent": round(self.coprocessor.cpu_throttle_threshold * 100.0, 1), "ram_percent": round(self.coprocessor.ram_throttle_threshold * 100.0, 1), "process_ram_mb": round(self.coprocessor.process_ram_limit_mb, 1)}, "network": {"active_connections": len(conns), "blocked_hosts": sorted(cp.blocked_hosts), "auto_blocked_ips": sorted(cp._auto_blocked_ips), "alerts": [asdict(a) for a in list(cp._last_network_alerts)[-10:]]}, "active_system_prompt": cp.active_system_prompt, "processes": [asdict(e) for e in cp.process_ledger.values()], "transactions": [asdict(t) for t in list(cp._transactions)[-15:]]}
+        if cmd == "list_running_processes":
+            limit = max(10, min(500, int(req.get("limit", 200))))
+            return {"ok": True, "processes": cp.list_running_processes(limit=limit)}
+        if cmd == "list_network_connections":
+            limit = max(10, min(500, int(req.get("limit", 150))))
+            conns = cp.collect_network_connections()[:limit]
+            return {
+                "ok": True,
+                "connections": [asdict(c) for c in conns],
+                "blocked_hosts": sorted(cp.blocked_hosts),
+                "auto_blocked_ips": sorted(cp._auto_blocked_ips),
+                "alerts": [asdict(a) for a in list(cp._last_network_alerts)[-15:]],
+            }
+        if cmd == "block_host":
+            host = str(req.get("host", "")).strip().lower()
+            if host and host not in cp.whitelist_hosts and not cp._is_local_or_private_ip(host):
+                cp.blocked_hosts.add(host)
+                cp._record_tx("block_network_endpoint", host, {"host": host})
+                return {"ok": True, "blocked": True, "host": host}
+            return {"ok": False, "error": "invalid_or_whitelisted_host"}
+        if cmd == "unblock_host":
+            host = str(req.get("host", "")).strip()
+            return {"ok": True, "unblocked": cp.unblock_host(host), "host": host}
         if cmd == "approve_kill":
             pid = int(req.get("pid", 0))
             return {"ok": True, "killed": cp.approve_kill(pid), "pid": pid}

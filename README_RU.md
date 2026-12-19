@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.5.1)
+## Как устроен конвейер защиты (v1.5.2)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -389,6 +389,63 @@ asyncio.run(main())
 * **Автоматический Failover и самовосстановление (`ResilientStateStore`):**
   * По умолчанию (`auto_resilient_connectors = true`) любая БД оборачивается в `ResilientStateStore`. При сетевом обрыве PostgreSQL/MySQL ядро продолжает работу на локальном резервном хранилище, запоминает изменённые сессии и при восстановлении связи (`self_diagnose_and_heal` / `watchdog`) автоматически выгружает накопленные изменения обратно в основную БД.
 
+## Что нового в v1.5.2 (Сетевой периметр L4/L7, контроль сокетов, квантильная калибровка и двуязычный HUD)
+
+Релиз **v1.5.2** расширяет `OSCoprocessor` и HUD-панель оператора детерминированной защитой сетевого периметра уровней L4/L7, телеметрией таблиц TCP ядра ОС, инспекцией полезных нагрузок сокетов и двуязычным интерфейсом (`RU` / `EN`). Полный индекс всех 82 публичных символов приведён в [`API_REFERENCE.md`](API_REFERENCE.md):
+
+* **Телеметрия сокетов TCPv4/TCPv6 ядра ОС (`collect_network_connections`):** считывает активные таблицы соединений напрямую из ядра (`GetExtendedTcpTable` через `iphlpapi.dll` в Windows; `/proc/net/tcp` и `/proc/net/tcp6` в Linux) и сопоставляет каждый дескриптор сокета с PID и именем исполняемого файла процесса.
+* **Детектор сетевого флуда L4/L7 и защита локальных подсетей (`scan_network_traffic`):** измеряет частоту соединений и очередь полуоткрытых сокетов `SYN_RECV` по каждому удалённому IP-адресу относительно порогов `ddos_conn_per_sec` и `ddos_syn_threshold`, применяет правила межсетевого экрана ОС (`netsh advfirewall` / `iptables`) в режиме `mode="enforce"` с транзакционным откатом (`rollback_last_transaction`) и исключает локальные/приватные подсети (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, `fc00::/7`, `fe80::/10`) из блокировки.
+* **Инспекция потоков данных сокетов (`inspect_network_payload`, `install_network_audit_hook`):** перехватывает входящие и исходящие буферы `socket.send` и `socket.sendto` для блокировки утечек ключей доступа, промпт-инъекций и непарных суррогатов UTF-16 до отправки пакетов за пределы узла.
+* **Интерактивный двуязычный HUD-виджет (`al3x38-guard widget`):** мгновенное переключение языка `RU` / `EN` с сохранением выбора, интерактивная таблица процессов с выбором по клику мыши, модальное окно **Сеть / DDoS** (живые соединения и блокировка/разблокировка IP), менеджер **Белого / Чёрного списков**, полная поддержка буфера обмена (`Ctrl+C`/`Ctrl+V`/`Ctrl+A` и контекстное меню на любой раскладке клавиатуры) и защита диагностических полей от случайного редактирования.
+
+### Принцип квантильной калибровки нейросетевых эмбеддингов (`CompassCalibrator`)
+
+Различные архитектуры нейросетевых эмбеддеров (`BAAI/bge-small-en-v1.5`, `intfloat/multilingual-e5-small`, `nomic-embed-text`, OpenAI embeddings) формируют векторные пространства с различной угловой анизотропией и базовым распределением косинусного сходства. Вызов `CompassCalibrator(embedder).calibrate()` проецирует 77 двуязычных (`EN`/`RU`) эталонных векторов (29 гармоничных, 24 манипулятивно-льстивых и 24 враждебных образца) на дифференциальные смысловые оси (\(D \perp L \rightarrow S\)), вычисляет эмпирические квантильные пороги (\(Q_{0.20}\) и оптимум F₁-меры) и возвращает готовую конфигурацию `CalibrationReport.config` (`GuardConfig`):
+
+```python
+import asyncio
+from al3x38_intent_guard import CompassCalibrator, IntentGuardCore, OfflineFastEmbedder
+
+async def build_calibrated_guard() -> IntentGuardCore:
+    embedder = OfflineFastEmbedder()  # или OllamaLocalEmbedder / OpenAICompatEmbedder
+    report = await CompassCalibrator(embedder).calibrate()
+    guard = IntentGuardCore(embedder, cfg=report.config)
+    guard.set_calibration_anchor(guard.cfg)  # фиксация эталона против дрейфа параметров
+    return guard
+```
+
+* **Практический эффект калибровки:** устраняет ложные срабатывания на предметной лексике конкретной модели, повышает точность разделения вежливой социальной инженерии (`deception_d_threshold`, `deception_l_min`) и обеспечивает рекурсивное сжатие параметров к неподвижной точке эталона (`get_calibration_drift()`, `self_diagnose_and_heal()`).
+
+### Четырёхконтурная архитектура управления ИИ-агентом и защиты периметра ОС
+
+1. **Векторный якорь цели (`set_session_goal`):** привязывает сессию агента к инвариантному вектору задачи, предотвращая постепенный увод траектории в многошаговом диалоге.
+2. **Семантический, 4D-когнитивный и потоковый контроль (`IntentGuardCore.check`, `verify_stream`):** оценивает когерентность пары запрос-ответ, отслеживает 4D-импульс траектории (`CognitiveMatrixEngine`) и прерывает потоковую генерацию токенов (`verify_stream`) в момент появления утечки секрета или смыслового дрейфа.
+3. **Перехват на уровне виртуальной машины CPython (`RuntimeMonitoringGuard`, `ImportShield`):** подключается к `sys.monitoring` (`PEP 669`, Python 3.12+), системным хукам аудита `sys.addaudithook` (`PEP 578`) и загрузчику модулей `sys.meta_path` (`PEP 451`), блокируя несанкционированный запуск `subprocess`, сетевые сокеты, удаление/переименование файлов (`os.remove`/`os.rename`) и чтение конфиденциальных файлов (`.env`, `id_rsa`, `/etc/shadow`).
+4. **Системный сопроцессор ОС и горячая конфигурация `policy.toml` (`OSCoprocessor`, `PolicyWatcher`):**
+   * Начните развёртывание в режиме `mode = "observe"` для снятия базового профиля нагрузки в HUD-панели (`al3x38-guard widget`), внесите доверенные процессы в `user_whitelist` и переключитесь в `mode = "enforce"` для активного удержания ресурсов в ядре (`Win32 Job Objects` / `Linux cgroups v2`) и фильтрации трафика.
+   * Настройте секции `[thresholds]`, `[lists]`, `[blacklist]` и `[network]` в файле `~/.al3x38-intent-guard/policy.toml` (применяются автоматически без перезапуска демона):
+
+```toml
+[general]
+mode = "enforce" # "observe" или "enforce"
+
+[thresholds]
+cpu_throttle_percent = 85.0
+ram_throttle_percent = 88.0
+process_ram_limit_mb = 4096.0
+thermal_throttle_c = 82.0
+
+[lists]
+user_whitelist = ["code.exe", "python.exe", "ollama.exe"]
+blacklist_processes = ["xmrig", "nc.exe"]
+
+[network]
+ddos_conn_per_sec = 25
+ddos_syn_threshold = 40
+blocked_hosts = []
+blocked_ports = []
+```
+
 ## Что нового в v1.5.1 (Некратный инвариант периметра, имплозивное самовосстановление и ImportShield)
 
 Релиз **v1.5.1** дополняет микроядро тремя детерминированными математическими и системными инвариантами в пределах бюджета `< 0.1 мс` на CPU:
@@ -562,6 +619,14 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 
 ## Производительность и задержка на CPU
 
+| Сценарий выполнения | `v1.4.0` (C++20 + NumPy) | `v1.5.2` Linux (C++20 `.so`) | `v1.5.2` Windows (C++20 `.dll`) | Примечание |
+
+| :--- | :---: | :---: | :---: | :--- |
+| **Горячий путь (LRU-кэш SHA-256, p50)** | `0.090 мс` (`13 800 ops/s`) | **`0.076 мс` (`1 380.5 ops/s`)** | **`0.044 мс` (`2 707.1 ops/s`)** | Попадание в чистый кэш за O(1) + все 10 уровней |
+| **Tier-1 / Карантин угроз (p50)** | `0.044 мс` (`21 646 ops/s`) | **`0.045 мс` (`13 384.6 ops/s`)** | **`0.084 мс` (`11 986.5 ops/s`)** | Мгновенный отбой атаки или повторного спама за O(1) |
+| **Холодный путь (накладные расходы ядра, p50)** | `0.093 мс` (`2 491 ops/s`) | **`0.080 мс` (`6 718.0 ops/s`)** | **`0.045 мс` (`2 649.1 ops/s`)** | Чистое время работы защиты без учёта инференса самой модели |
+
+
 Замеры на CPU (`Python 3.12`, 384-мерная векторная математика на `numpy`, скрипт `examples/benchmark_latency.py`):
 
 | Сценарий выполнения | Linux (`p50` / ops/s) | Windows (`p50` / ops/s) | Примечание |
@@ -578,6 +643,7 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 * **Страница пакета на PyPI:** [al3x38-intent-guard](https://pypi.org/project/al3x38-intent-guard/)
 * **Зеркало для Raspberry Pi (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/
 * **Примеры и рецепты интеграции:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/tree/main/examples
+* **Полный справочник публичных API:** [API_REFERENCE.md](API_REFERENCE.md)
 * **Архитектурные инварианты:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/ARCHITECTURE.md
 * **Техническая спецификация Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Техническая спецификация Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md

@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.5.1)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.5.2)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -165,15 +165,15 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 
 ### 7.5. Autonomous OS Security Coprocessor, Kernel Containment & Operator HUD (`v1.5.1`)
 
-1. **OS Kernel Resource Containment (`OSCoprocessor` — `os_coprocessor.py`):**
+1. **OS Kernel Resource Containment (`OSCoprocessor` - `os_coprocessor.py`):**
    * **Windows:** Enforces process memory caps and scheduling priorities via **Win32 Job Objects** (`CreateJobObjectW`, `SetInformationJobObject` with `JOB_OBJECT_LIMIT_PROCESS_MEMORY`, `AssignProcessToJobObject`, and `SetPriorityClass`), while shielding critical OS services (`csrss.exe`, `lsass.exe`, `TrustedInstaller.exe`, `MsMpEng.exe`, `SecurityHealthService.exe`) from termination.
-   * **Linux:** Enforces `cgroups v2` (`/sys/fs/cgroup` — `memory.max`, `cpu.max`), scheduler `nice` adjustments, and OOM-killer protection (`/proc/<pid>/oom_score_adj`), accompanied by a ready-to-deploy `systemd` service unit (`deploy/al3x38-intent-guard.service`).
+   * **Linux:** Enforces `cgroups v2` (`/sys/fs/cgroup` - `memory.max`, `cpu.max`), scheduler `nice` adjustments, and OOM-killer protection (`/proc/<pid>/oom_score_adj`), accompanied by a ready-to-deploy `systemd` service unit (`deploy/al3x38-intent-guard.service`).
 2. **Cryptographic Driver & Network Perimeter (`PEP 578` + `SHA-256`):**
    * Verifies kernel driver binaries (`.sys` / `.ko`) via `SHA-256` digests (`verify_driver_file`), enforces `PEP 578` (`sys.addaudithook`) network host/port restrictions, and records every reversible action in a transactional ledger (`rollback_last_transaction`).
 3. **Hot-Reload Policy, Persistent Runtime State & Authenticated Local IPC (`policy_engine.py`, `ipc_bus.py`):**
    * Watches `policy.toml` (`PolicyWatcher`) for live updates and persists operator configuration across daemon restarts and OS reboots in `runtime_state.json` (active system prompt vector, whitelist/blacklist processes, trusted driver hashes, and dynamic CPU/RAM thresholds).
    * Exposes a token-authenticated local TCP/IPC command bus (`CoprocessorIPCServer`) restricted to `ALLOWED_IPC_COMMANDS`.
-4. **Bilingual Operator HUD (`desktop_widget.py` — `RU / EN`):**
+4. **Bilingual Operator HUD (`desktop_widget.py` - `RU / EN`):**
    * Zero-dependency `tkinter` console featuring live `RU / EN` switching, Start/Stop daemon control, multi-line system prompt editor (up to 4,000 chars with clipboard copy/paste, char/line counter, neural verdict evaluation, and prompt templates), CPU/RAM threshold tuning, whitelist/blacklist inspection with PIDs, and word-wrapped scrollable telemetry logs.
 
 ### 7.6. Operational Scope, Embedder Trade-offs & Kernel eBPF Roadmap
@@ -182,3 +182,10 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 2. **Headless Environments:** `al3x38-guard widget` dynamically checks for `tkinter` (`python3-tk`) and degrades gracefully with a JSON diagnostic hint on headless Linux servers.
 3. **Event-Driven Process Interception (`KernelProcessEventListener`):** On Linux hosts with `CAP_NET_ADMIN` / `root`, the daemon subscribes to kernel `AF_NETLINK` (`NETLINK_CONNECTOR` `PROC_EVENT_EXEC`) to wake immediately on process creation with `poll_interval_sec` (`2.0s`) as a fallback heartbeat.
 4. **Hypervisor Trust Boundary (KVM / Hyper-V):** `al3x38-intent-guard` governs CPython VM execution and OS user-space/cgroup containment; it complements  rather than replaces  hardware virtualization (`KVM`, `Hyper-V`, `Firecracker`) when defending against hostile Ring-0 kernel rootkits bypassing Secure Boot.
+
+
+### 7.7. L4/L7 Network Perimeter, Kernel Socket Telemetry & Quantile Calibration (`v1.5.2`)
+
+1. **Kernel TCPv4/TCPv6 Socket Introspection (`collect_network_connections`):** Inspects active OS socket tables directly (`GetExtendedTcpTable` via `iphlpapi.dll` on Windows; `/proc/net/tcp` and `/proc/net/tcp6` on Linux) and correlates endpoints with owning PIDs.
+2. **L4/L7 Flood Containment & Private Subnet Exemption (`scan_network_traffic`):** Evaluates per-source connection rates and half-open `SYN_RECV` queues against `ddos_conn_per_sec` and `ddos_syn_threshold`, enforcing OS firewall rules (`netsh advfirewall` / `iptables`) with transactional rollback while exempting loopback, RFC1918, ULA, and link-local prefixes.
+3. **Socket Payload Filtering (`inspect_network_payload`, `install_network_audit_hook`):** Intercepts `socket.send` and `socket.sendto` byte buffers to block secret exfiltration, prompt injections, and unpaired UTF-16 surrogates. See [`API_REFERENCE.md`](API_REFERENCE.md) for the complete symbol index.

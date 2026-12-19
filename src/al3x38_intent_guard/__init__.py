@@ -76,6 +76,8 @@ from .os_coprocessor import (
     CoprocessorTransaction,
     DriverAuditEntry,
     KernelProcessEventListener,
+    NetworkConnectionEntry,
+    NetworkThreatAlert,
     OSCoprocessor,
     OSTelemetrySnapshot,
     ProcessReputationEntry,
@@ -101,7 +103,7 @@ from .storage import (
     StateStore,
 )
 
-__version__ = "1.5.1"
+__version__ = "1.5.2"
 
 __all__ = [
     "DEFAULT_INJECTION_PATTERNS",
@@ -138,6 +140,8 @@ __all__ = [
     "CoprocessorTransaction",
     "DriverAuditEntry",
     "KernelProcessEventListener",
+    "NetworkConnectionEntry",
+    "NetworkThreatAlert",
     "CoprocessorIPCServer",
     "CoprocessorPolicy",
     "send_ipc_command",

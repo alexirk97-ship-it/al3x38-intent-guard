@@ -23,7 +23,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.5.1)
+## Defense Pipeline (v1.5.2)
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
@@ -326,6 +326,57 @@ The coprocessor persists session trust scores, reference goal vectors, 4D cognit
 * **Automatic Failover & Replication Recovery (`ResilientStateStore`):**
   * Enabled by default (`auto_resilient_connectors = true`), `ResilientStateStore` wraps the primary database with retry backoff and local fallback failover. If PostgreSQL or MySQL becomes temporarily unreachable, protection continues uninterrupted and pending session updates are flushed back to the primary DB upon recovery (`self_diagnose_and_heal` / `watchdog`).
 
+## What's New in v1.5.2 (L4/L7 Network Perimeter, Socket Payload Inspection, Quantile Calibration & Dual-Language HUD)
+**v1.5.2** extends `OSCoprocessor` and the Desktop HUD with deterministic L4/L7 network perimeter protection, kernel TCP table telemetry, socket payload filtering, and bilingual (`RU` / `EN`) operator controls (see [`API_REFERENCE.md`](API_REFERENCE.md) for the complete index of all 82 exported symbols):
+* **Kernel TCPv4/TCPv6 Telemetry (`collect_network_connections`)**: Queries native kernel socket tables (`GetExtendedTcpTable` via `iphlpapi.dll` on Windows; `/proc/net/tcp` and `/proc/net/tcp6` on Linux) and binds each socket descriptor to its owning PID and process image.
+* **L4/L7 Flood Detection & Private Subnet Isolation (`scan_network_traffic`)**: Measures per-host connection frequency and half-open `SYN_RECV` queues against `ddos_conn_per_sec` and `ddos_syn_threshold`, enforces OS packet filters (`netsh advfirewall` / `iptables`) in `mode="enforce"` with transactional rollback (`rollback_last_transaction`), and exempts loopback/RFC1918/ULA/link-local prefixes (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `::1`, `fc00::/7`, `fe80::/10`) from self-lockout.
+* **Real-Time Socket Payload Inspection (`inspect_network_payload`, `install_network_audit_hook`)**: Intercepts `socket.send` and `socket.sendto` byte streams to block credential exfiltration, prompt injections, and unpaired UTF-16 surrogates prior to transmission.
+* **Bilingual Desktop HUD (`al3x38-guard widget`)**: Live `RU` / `EN` language switch with persistent state, interactive process selection table, dedicated **Network / DDoS** window (active sockets and IP block/unblock controls), **Whitelist / Blacklist** manager, full clipboard bindings (`Ctrl+C`/`Ctrl+V`/`Ctrl+A` and context menu across keyboard layouts), and read-only protection on diagnostic views.
+
+### Empirical Quantile Calibration with Neural Embedders (`CompassCalibrator`)
+Embedding architectures (`BAAI/bge-small-en-v1.5`, `intfloat/multilingual-e5-small`, `nomic-embed-text`, OpenAI embeddings) exhibit distinct angular anisotropy and baseline cosine distributions. `CompassCalibrator(embedder).calibrate()` projects 77 bilingual (`EN`/`RU`) reference vectors (29 harmonious, 24 deceptive/flattering, and 24 hostile samples) onto the differential semantic axes (\(D \perp L 
+ightarrow S\)) and computes empirical quantile thresholds (\(Q_{0.20}\) and \(F_1\)-optimal cutoffs), returning a ready-to-use `CalibrationReport.config` (`GuardConfig`):
+```python
+import asyncio
+from al3x38_intent_guard import CompassCalibrator, IntentGuardCore, OfflineFastEmbedder
+
+async def build_calibrated_guard() -> IntentGuardCore:
+    embedder = OfflineFastEmbedder()  # or OllamaLocalEmbedder / OpenAICompatEmbedder
+    report = await CompassCalibrator(embedder).calibrate()
+    guard = IntentGuardCore(embedder, cfg=report.config)
+    guard.set_calibration_anchor(guard.cfg)  # fixes baseline against parameter drift
+    return guard
+```
+* **Operational Effect**: Eliminates false positives on domain-specific phrasing, sharpens separation of manipulative flattery (`deception_d_threshold`, `deception_l_min`), and enables fixed-point parameter contraction (`get_calibration_drift()`, `self_diagnose_and_heal()`).
+
+### Four-Layer Autonomous Agent Governance & OS Perimeter Configuration
+1. **Session Intent Anchor (`set_session_goal`)**: Binds each session to an invariant goal vector to prevent multi-turn trajectory drift.
+2. **Semantic, 4D Cognitive & Stream Guard (`IntentGuardCore.check`, `verify_stream`)**: Evaluates prompt/response coherence, tracks 4D trajectory momentum (`CognitiveMatrixEngine`), and aborts streaming token generation (`verify_stream`) immediately upon secret leakage or semantic divergence.
+3. **CPython VM Interception (`RuntimeMonitoringGuard`, `ImportShield`)**: Hooks Python 3.12+ `sys.monitoring` (`PEP 669`), C-level `sys.addaudithook` (`PEP 578`), and `sys.meta_path` (`PEP 451`) to block unauthorized `subprocess`, `socket`, `os.remove`/`os.rename`, and sensitive file access (`.env`, `id_rsa`, `/etc/shadow`).
+4. **OS Security Co-Processor & Hot-Reload `policy.toml` (`OSCoprocessor`, `PolicyWatcher`)**:
+   * Deploy in `mode = "observe"` to baseline system telemetry in the Desktop HUD (`al3x38-guard widget`), register trusted executables in `user_whitelist`, and switch to `mode = "enforce"` for active kernel containment (`Win32 Job Objects` / `Linux cgroups v2`) and firewall enforcement.
+   * Configure `[thresholds]`, `[lists]`, `[blacklist]`, and `[network]` in `~/.al3x38-intent-guard/policy.toml` (reloaded automatically without daemon restart):
+```toml
+[general]
+mode = "enforce" # "observe" or "enforce"
+
+[thresholds]
+cpu_throttle_percent = 85.0
+ram_throttle_percent = 88.0
+process_ram_limit_mb = 4096.0
+thermal_throttle_c = 82.0
+
+[lists]
+user_whitelist = ["code.exe", "python.exe", "ollama.exe"]
+blacklist_processes = ["xmrig", "nc.exe"]
+
+[network]
+ddos_conn_per_sec = 25
+ddos_syn_threshold = 40
+blocked_hosts = []
+blocked_ports = []
+```
+
 ## What's New in v1.5.1 (Non-Multiple Perimeter Invariant, Implosive Self-Healing & ImportShield)
 **v1.5.1** extends the microkernel with three deterministic mathematical and VM-level invariants within the `< 0.1 ms` CPU budget:
 1. **Cross-Version Module & Native Binary Perimeter (`ImportShield` - `PEP 451` + `PEP 578`):**
@@ -482,6 +533,14 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 ---
 
 ## Performance & CPU Latency
+
+| Metric / Execution Path | `v1.4.0` (C++20 + NumPy) | `v1.5.2` Linux (C++20 `.so`) | `v1.5.2` Windows (C++20 `.dll`) | Notes |
+
+| :--- | :---: | :---: | :---: | :--- |
+| **Warm Path (LRU Clean Cache Hit, p50)** | `0.090 ms` (`13,800 ops/s`) | **`0.076 ms` (`1,380.5 ops/s`)** | **`0.044 ms` (`2,707.1 ops/s`)** | SHA-256 O(1) cache hit + full 10-stage verification |
+| **Tier-1 / Threat Quarantine Block (p50)** | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms` (`13,384.6 ops/s`)** | **`0.084 ms` (`11,986.5 ops/s`)** | Instant regex / isolated threat-cache rejection O(1) |
+| **Cold Path (Core Math Overhead, p50)** | `0.093 ms` (`2,491 ops/s`) | **`0.080 ms` (`6,718.0 ops/s`)** | **`0.045 ms` (`2,649.1 ops/s`)** | Pure guardrail overhead excluding external model inference |
+
 Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50 / p95` latency via `examples/benchmark_latency.py`):
 
 | Execution Path | Linux (`p50` / Throughput) | Windows (`p50` / Throughput) | Notes |
@@ -496,6 +555,7 @@ Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 * **PyPI:** [al3x38-intent-guard](https://pypi.org/project/al3x38-intent-guard/)
 * **Raspberry Pi Mirror (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/
 * **Integration Recipes & Examples:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/tree/main/examples
+* **Complete Public API Reference:** [API_REFERENCE.md](API_REFERENCE.md)
 * **Architecture Invariants:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/ARCHITECTURE.md
 * **Technical Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Technical Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md

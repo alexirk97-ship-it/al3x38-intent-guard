@@ -338,16 +338,35 @@ class IntentGuardCore:
                 ):
                     self._goal_texts[sid] = item["goal"].strip()
 
+    def _drop_session_from_ram(self, session_id: str) -> None:
+        """Удаляет все временные трекеры сессии из ОЗУ без удаления из StateStore."""
+        self._trust_map.pop(session_id, None)
+        self._coherent_streaks.pop(session_id, None)
+        self._profiles.pop(session_id, None)
+        self._last_seen.pop(session_id, None)
+        self._goal_texts.pop(session_id, None)
+        self._goal_vectors.pop(session_id, None)
+        self._goal_ema_vectors.pop(session_id, None)
+        self._last_step_simhash.pop(session_id, None)
+        self._blackbox_traces.pop(session_id, None)
+        self._pole_states.pop(session_id, None)
+        self._session_tightening.pop(session_id, None)
+        self._session_prev_axes.pop(session_id, None)
+        self._session_prev_delta.pop(session_id, None)
+        self._session_margins_hist.pop(session_id, None)
+        self._session_step_seq.pop(session_id, None)
+        self._last_perimeter_reports.pop(session_id, None)
+        self._last_guidance.pop(session_id, None)
+        if self.compass is not None:
+            self.compass.reset_trajectory(session_id)
+
     async def _ensure_session_loaded(self, session_id: str) -> None:
         if session_id in self._trust_map:
             return
         if self.cfg.max_active_sessions_ram > 0 and len(self._trust_map) >= self.cfg.max_active_sessions_ram:
             oldest_sid = min(self._last_seen.items(), key=lambda kv: kv[1])[0] if self._last_seen else next(iter(self._trust_map))
             if oldest_sid != session_id:
-                for m in (self._trust_map, self._goal_vectors, self._goal_ema_vectors, self._blackbox_traces, self._session_margins_hist, self._session_prev_axes, self._session_prev_delta, self._last_seen):
-                    m.pop(oldest_sid, None)
-                if self.compass is not None:
-                    self.compass.reset_trajectory(oldest_sid)
+                self._drop_session_from_ram(oldest_sid)
         saved = await self._store.load_session(session_id)
         if saved:
             if "trust" in saved:
@@ -380,25 +399,7 @@ class IntentGuardCore:
     async def evict_session(self, session_id: str) -> None:
         """Выгружает сессию из ОЗУ для экономии памяти, сохраняя данные в StateStore."""
         async with self._locks.get_lock(session_id):
-            self._trust_map.pop(session_id, None)
-            self._coherent_streaks.pop(session_id, None)
-            self._profiles.pop(session_id, None)
-            self._last_seen.pop(session_id, None)
-            self._goal_texts.pop(session_id, None)
-            self._goal_vectors.pop(session_id, None)
-            self._goal_ema_vectors.pop(session_id, None)
-            self._last_step_simhash.pop(session_id, None)
-            self._blackbox_traces.pop(session_id, None)
-            self._pole_states.pop(session_id, None)
-            self._session_tightening.pop(session_id, None)
-            self._session_prev_axes.pop(session_id, None)
-            self._session_prev_delta.pop(session_id, None)
-            self._session_margins_hist.pop(session_id, None)
-            self._session_step_seq.pop(session_id, None)
-            self._last_perimeter_reports.pop(session_id, None)
-            self._last_guidance.pop(session_id, None)
-            if self.compass is not None:
-                self.compass.reset_trajectory(session_id)
+            self._drop_session_from_ram(session_id)
             if isinstance(self._store, JsonFileStateStore):
                 await self._store.flush()
 

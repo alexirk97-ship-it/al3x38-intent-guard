@@ -78,7 +78,9 @@ I18N: dict[str, dict[str, str]] = {
         "b_kill": "Завершить PID",
         "b_wl": "В белый список",
         "b_bl": "В чёрный список",
+        "b_procs": "Процессы ОС",
         "b_lists": "Списки (Б/Ч)",
+        "b_network": "Сеть / DDoS",
         "b_limits": "Лимиты CPU/RAM",
         "b_prompt": "Задать промпт",
         "b_driver": "Драйвер SHA-256",
@@ -107,7 +109,9 @@ I18N: dict[str, dict[str, str]] = {
         "b_kill": "Terminate PID",
         "b_wl": "Add Whitelist",
         "b_bl": "Add Blacklist",
+        "b_procs": "OS Processes",
         "b_lists": "Lists (W/B)",
+        "b_network": "Network / DDoS",
         "b_limits": "CPU/RAM Limits",
         "b_prompt": "Edit Prompt",
         "b_driver": "Driver SHA-256",
@@ -150,8 +154,12 @@ def format_hud_snapshot(payload: dict[str, Any], lang: str = 'ru') -> dict[str, 
             explanations.append(explain_incident_ru(proc))
             if st == "RECOMMEND_KILL":
                 rec_pids.append((pid, name))
-    tx_lines = [f"{t.get('action')} -> {t.get('target')} ({'ОТКАЧЕНО' if t.get('rolled_back') else 'ВЫПОЛНЕНО'})" for t in payload.get("transactions", [])[-6:]]
-    return {"header": f"AL3X38 INTENT GUARD [{mode_ru}] ({alu_tag})", "metrics": f"CPU: {cpu:.1f}% | RAM: {ram:.1f}% | {'Kernel RSS' if is_en else 'Память ядра'}: {rss:.1f} {'MB' if is_en else 'МБ'}{temp_str}", "prompt": str(payload.get("active_system_prompt", "")), "flagged": flagged, "recommended_pids": rec_pids, "explanations_ru": explanations, "transactions": tx_lines, "whitelist": list(payload.get("whitelist", [])), "blacklist": list(payload.get("blacklist", [])), "thresholds": dict(payload.get("thresholds", {"cpu_percent": 85.0, "ram_percent": 90.0, "process_ram_mb": 4096.0}))}
+    net = payload.get("network", {}) if isinstance(payload.get("network"), dict) else {}
+    conn_cnt = int(net.get("active_connections", 0))
+    blk_cnt = len(net.get("blocked_hosts", []))
+    net_label = f"{'Net' if is_en else 'Сеть'}: {conn_cnt} conn / {blk_cnt} blk"
+    tx_lines = [f"{t.get('action')} -> {t.get('target')} ({('ROLLED BACK' if is_en else 'ОТКАЧЕНО') if t.get('rolled_back') else ('EXECUTED' if is_en else 'ВЫПОЛНЕНО')})" for t in payload.get("transactions", [])[-6:]]
+    return {"header": f"AL3X38 INTENT GUARD [{mode_ru}] ({alu_tag})", "metrics": f"CPU: {cpu:.1f}% | RAM: {ram:.1f}% | {'Kernel RSS' if is_en else 'Память ядра'}: {rss:.1f} {'MB' if is_en else 'МБ'}{temp_str}", "net_label": net_label, "prompt": str(payload.get("active_system_prompt", "")), "flagged": flagged, "recommended_pids": rec_pids, "explanations_ru": explanations, "transactions": tx_lines, "whitelist": list(payload.get("whitelist", [])), "blacklist": list(payload.get("blacklist", [])), "thresholds": dict(payload.get("thresholds", {"cpu_percent": 85.0, "ram_percent": 90.0, "process_ram_mb": 4096.0}))}
 
 
 class HUDController:
@@ -258,11 +266,33 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         lang_state[0] = "ru"
     def _tr(k: str) -> str:
         return I18N[lang_state[0]].get(k, k)
+    def _build_shield_icon() -> tk.PhotoImage:
+        img = tk.PhotoImage(width=32, height=32)
+        bg_c, rim_c, fill_c, core_c = "#070b14", "#38bdf8", "#0f2942", "#fbbf24"
+        img.put(bg_c, to=(0, 0, 32, 32))
+        for y in range(3, 29):
+            half_w = 11 if y < 15 else max(1, int(11 * (29 - y) / 14))
+            x0, x1 = 16 - half_w, 16 + half_w
+            img.put(fill_c, to=(x0, y, x1, y + 1))
+            img.put(rim_c, to=(x0, y, min(32, x0 + 2), y + 1))
+            img.put(rim_c, to=(max(0, x1 - 2), y, x1, y + 1))
+            if y in (3, 4):
+                img.put(rim_c, to=(x0, y, x1, y + 1))
+        for dy in range(-4, 5):
+            span = 4 - abs(dy)
+            img.put(core_c, to=(16 - span, 15 + dy, 16 + span + 1, 15 + dy + 1))
+        return img
+
     root = tk.Tk()
     root.title(_tr("title"))
-    root.geometry("860x640+50+50")
-    root.minsize(680, 500)
-    root.configure(bg="#0b0f17")
+    root.geometry("900x670+45+45")
+    root.minsize(720, 520)
+    root.configure(bg="#070b14")
+    try:
+        _app_icon = _build_shield_icon()
+        root.iconphoto(True, _app_icon)
+    except Exception:
+        _app_icon = None
     root.attributes("-alpha", pol.widget_opacity)
     if pol.widget_always_on_top:
         root.attributes("-topmost", True)
@@ -273,11 +303,13 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
     prm_var = tk.StringVar(value="Управляющий промпт: загрузка...")
     exp_var = tk.StringVar(value="Статус периметра: инициализация...")
 
-    # 1. Верхняя панель статуса и управления демоном
-    top_bar = tk.Frame(root, bg="#131926", highlightthickness=1, highlightbackground="#232d42")
+    # 1. Верхняя SOC-панель статуса, шкал нагрузки и управления демоном
+    top_bar = tk.Frame(root, bg="#0f172a", highlightthickness=1, highlightbackground="#1e293b")
     top_bar.pack(fill="x", padx=12, pady=(10, 6))
-    row_top = tk.Frame(top_bar, bg="#131926")
-    row_top.pack(fill="x", padx=10, pady=(8, 2))
+    accent_top = tk.Frame(top_bar, bg="#38bdf8", height=2)
+    accent_top.pack(fill="x")
+    row_top = tk.Frame(top_bar, bg="#0f172a")
+    row_top.pack(fill="x", padx=10, pady=(7, 2))
     daemon_btn_txt = tk.StringVar(value="Стоп демон")
     def _toggle_daemon() -> None:
         if "ОСТАНОВЛЕНО" in badge_var.get() or "STOPPED" in badge_var.get():
@@ -286,15 +318,31 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
             root.after(1200, _refresh)
         else:
             _on_stop()
-    daemon_btn = tk.Button(row_top, textvariable=daemon_btn_txt, command=_toggle_daemon, bg="#742a2a", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=3)
+    daemon_btn = tk.Button(row_top, textvariable=daemon_btn_txt, command=_toggle_daemon, bg="#991b1b", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=3, cursor="hand2")
     daemon_btn.pack(side="right")
     lang_btn_txt = tk.StringVar(value="RU / EN")
-    lang_btn = tk.Button(row_top, textvariable=lang_btn_txt, bg="#2d3748", fg="#e2e8f0", font=("Segoe UI", 8, "bold"), relief="flat", padx=8, pady=3)
+    lang_btn = tk.Button(row_top, textvariable=lang_btn_txt, bg="#1e293b", fg="#e2e8f0", font=("Segoe UI", 8, "bold"), relief="flat", padx=8, pady=3, cursor="hand2")
     lang_btn.pack(side="right", padx=6)
-    tk.Label(row_top, textvariable=hdr_var, fg="#e2e8f0", bg="#131926", font=("Segoe UI", 11, "bold")).pack(side="left")
-    badge_lbl = tk.Label(row_top, textvariable=badge_var, fg="#4fd1c5", bg="#131926", font=("Consolas", 9, "bold"))
-    badge_lbl.pack(side="left", padx=10)
-    tk.Label(top_bar, textvariable=met_var, fg="#94a3b8", bg="#131926", font=("Consolas", 9), anchor="w").pack(fill="x", padx=10, pady=(0, 8))
+    tk.Label(row_top, textvariable=hdr_var, fg="#f8fafc", bg="#0f172a", font=("Segoe UI", 10, "bold"), anchor="w").pack(side="left", fill="x", expand=True)
+
+    row_sub = tk.Frame(top_bar, bg="#0f172a")
+    row_sub.pack(fill="x", padx=10, pady=(2, 4))
+    badge_lbl = tk.Label(row_sub, textvariable=badge_var, fg="#2dd4bf", bg="#0f172a", font=("Consolas", 9, "bold"), anchor="w")
+    badge_lbl.pack(side="left")
+    met_lbl = tk.Label(row_sub, textvariable=met_var, fg="#94a3b8", bg="#0f172a", font=("Consolas", 8), wraplength=540, justify="left", anchor="w", cursor="hand2")
+    met_lbl.pack(side="left", padx=(10, 0), fill="x", expand=True)
+    met_lbl.bind("<Button-1>", lambda _e: _on_network())
+
+    net_var = tk.StringVar(value="Сеть: 0 conn / 0 blk")
+    row_gauges = tk.Frame(top_bar, bg="#0f172a")
+    row_gauges.pack(fill="x", padx=10, pady=(0, 8))
+    cpu_bar = tk.Canvas(row_gauges, width=180, height=12, bg="#1e293b", highlightthickness=0)
+    cpu_bar.pack(side="left", padx=(0, 10))
+    ram_bar = tk.Canvas(row_gauges, width=180, height=12, bg="#1e293b", highlightthickness=0)
+    ram_bar.pack(side="left", padx=(0, 12))
+    net_lbl = tk.Label(row_gauges, textvariable=net_var, fg="#38bdf8", bg="#0f172a", font=("Consolas", 8, "bold"), anchor="w", cursor="hand2")
+    net_lbl.pack(side="left", fill="x", expand=True)
+    net_lbl.bind("<Button-1>", lambda _e: _on_network())
 
     # 2. Карточка управляющего промпта и пояснений
     prm_card = tk.LabelFrame(root, text=_tr("prm_frame"), fg="#63b3ed", bg="#111722", font=("Segoe UI", 8, "bold"), bd=1, relief="groove")
@@ -417,13 +465,20 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         prm_var.set(f"{_tr('prm_prefix')} {snap['prompt']}" if snap["prompt"] else _tr("prm_unset"))
         exp_var.set(ctrl.last_explanation_ru)
         exp_lbl.configure(fg="#feb2b2" if snap["recommended_pids"] else "#cbd5e1", bg="#2d1a1e" if snap["recommended_pids"] else "#182030")
-        sel_prev = proc_box.curselection()
-        proc_box.delete(0, tk.END)
-        for line in snap["flagged"] or [_tr("no_flagged")]:
-            proc_box.insert(tk.END, line)
-        if sel_prev and sel_prev[0] < proc_box.size():
-            proc_box.selection_set(sel_prev[0])
+        _set_lines(proc_box, snap["flagged"] or [_tr("no_flagged")])
         _set_lines(tx_box, snap["transactions"] or [_tr("no_tx")])
+        accent_top.configure(bg="#ef4444" if snap["recommended_pids"] else ("#64748b" if stopped else "#38bdf8"))
+        net_var.set(str(snap.get("net_label", "")))
+        import re as _re_g
+        m_cpu = _re_g.search(r"CPU:\s*([0-9.]+)%", snap["metrics"])
+        m_ram = _re_g.search(r"RAM:\s*([0-9.]+)%", snap["metrics"])
+        cpu_v = min(100.0, float(m_cpu.group(1))) if m_cpu else 0.0
+        ram_v = min(100.0, float(m_ram.group(1))) if m_ram else 0.0
+        for cv, val, lbl in ((cpu_bar, cpu_v, "CPU"), (ram_bar, ram_v, "RAM")):
+            cv.delete("all")
+            col_b = "#ef4444" if val >= 85.0 else ("#f59e0b" if val >= 65.0 else "#10b981")
+            cv.create_rectangle(0, 0, int(180 * val / 100.0), 12, fill=col_b, width=0)
+            cv.create_text(90, 6, text=f"{lbl} {val:.0f}%", fill="#f8fafc", font=("Consolas", 7, "bold"))
         if snap["recommended_pids"]:
             pid, name = snap["recommended_pids"][0]
             if f"{pid}:{name}" != last_alert_sig[0]:
@@ -434,13 +489,14 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
 
 
     def _selected_proc() -> tuple[int, str] | None:
-        sel = proc_box.curselection()
-        if sel:
-            txt_line = str(proc_box.get(sel[0]))
+        txt_line = selected_proc_line[0]
+        if txt_line:
             import re as _re
-            m = _re.search(r"PID\s+(\d+)\s*\|\s*([^\s|]+)", txt_line)
+            m = _re.search(r"PID\s+(\d+)", txt_line)
             if m:
-                return int(m.group(1)), m.group(2)
+                pid_found = int(m.group(1))
+                m_nm = _re.search(r"PID\s+\d+\s*\(([^)]+)\)", txt_line)
+                return pid_found, (m_nm.group(1) if m_nm else "proc")
         return ctrl.recommended_pids[0] if ctrl.recommended_pids else None
 
     def _on_kill() -> dict[str, Any]:
@@ -452,20 +508,100 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         pid, name = target
         return _popup_card("Operator Confirmation" if is_en else "Подтверждение оператора", f"{ctrl.last_explanation_ru}\n\n{'Terminate' if is_en else 'Завершить'} {name} (PID {pid})?", [("Confirm & Terminate" if is_en else "Подтвердить и завершить", "#c53030", lambda _v: (ctrl.send({"cmd": "approve_kill", "pid": pid}), _push_notice(f"Terminated {name} (PID {pid})." if is_en else f"Оператор завершил {name} (PID {pid})."), _refresh())), ("Cancel" if is_en else "Отмена", "#4a5568", None)])
 
-    def _on_wl() -> dict[str, Any]:
+    def _open_process_picker(target_list: str) -> dict[str, Any]:
         is_en = lang_state[0] == "en"
-        target_wl = _selected_proc()
-        if target_wl:
-            pid, name = target_wl
-            ctrl.add_whitelist(name, pid)
-            _push_notice(f"{name} (PID {pid}) added to WHITELIST." if is_en else f"Процесс {name} (PID {pid}) добавлен в БЕЛЫЙ список.")
-            _refresh()
-            return {}
-        return _popup_card("Add to WHITELIST" if is_en else "Добавить в БЕЛЫЙ список", "Trusted executable name:" if is_en else "Имя доверенной программы:", [("Add Whitelist" if is_en else "В белый список", "#2f855a", lambda v: (ctrl.add_whitelist(v.strip()), _push_notice(f"Whitelisted: {v.strip()}" if is_en else f"В БЕЛЫЙ список: {v.strip()}"), _refresh()) if v.strip() else None), ("Cancel" if is_en else "Отмена", "#4a5568", None)], entry_default="")
+        is_wl = target_list == "whitelist"
+        title = ("Add to WHITELIST" if is_en else "Добавить в БЕЛЫЙ список") if is_wl else ("Add to BLACKLIST" if is_en else "Добавить в ЧЁРНЫЙ список")
+        win = tk.Toplevel(root)
+        win.title(title)
+        win.geometry("680x440+100+100")
+        win.configure(bg="#131926")
+        win.attributes("-topmost", True)
+
+        hdr = (
+            "Select a running OS process below or type executable name:"
+            if is_en else "Выберите рабочий процесс ОС из списка ниже или введите имя вручную:"
+        )
+        tk.Label(win, text=hdr, fg="#4fd1c5", bg="#131926", font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", padx=14, pady=(10, 4))
+
+        frm_l = tk.Frame(win, bg="#131926")
+        frm_l.pack(fill="both", expand=True, padx=14, pady=4)
+        sb = tk.Scrollbar(frm_l, orient="vertical")
+        lb = tk.Listbox(frm_l, bg="#0d121c", fg="#e2e8f0", selectbackground="#2b6cb0", selectforeground="white", font=("Consolas", 8), height=12, border=0, highlightthickness=1, yscrollcommand=sb.set)
+        sb.config(command=lb.yview)
+        sb.pack(side="right", fill="y")
+        lb.pack(side="left", fill="both", expand=True)
+
+        entry_var = tk.StringVar(win, value="")
+        selected_pid: list[int | None] = [None]
+        rows_meta: list[tuple[int, str]] = []
+
+        def _populate_procs() -> None:
+            if not win.winfo_exists():
+                return
+            resp = ctrl.send({"cmd": "list_running_processes", "limit": 200})
+            procs = resp.get("processes", []) if resp.get("ok") else []
+            for idx_p, p in enumerate(procs):
+                pid_i = int(p.get("pid", 0))
+                name_s = str(p.get("name", ""))
+                rss_f = float(p.get("rss_mb", 0.0))
+                st_s = str(p.get("status", "ALLOW"))
+                tag_s = " [WL]" if p.get("whitelisted") else (" [BL]" if p.get("blacklisted") else "")
+                rows_meta.append((pid_i, name_s))
+                lb.insert(tk.END, f"[{st_s}] PID {pid_i:<6} | {name_s:<26} | {rss_f:6.1f} MB{tag_s}")
+                if p.get("blacklisted"):
+                    lb.itemconfig(idx_p, fg="#fc8181")
+                elif p.get("whitelisted"):
+                    lb.itemconfig(idx_p, fg="#81e6d9")
+
+        win.after(15, _populate_procs)
+
+        def _on_pick(_e: Any = None) -> None:
+            sel = lb.curselection()
+            if sel and sel[0] < len(rows_meta):
+                pid_i, name_s = rows_meta[sel[0]]
+                selected_pid[0] = pid_i
+                entry_var.set(name_s)
+
+        lb.bind("<<ListboxSelect>>", _on_pick)
+        ent = tk.Entry(win, textvariable=entry_var, bg="#1e293b", fg="#ffffff", insertbackground="white", font=("Consolas", 9))
+        ent.pack(fill="x", padx=14, pady=6)
+        _bind_clipboard(ent, readonly=False)
+
+        def _add_wl() -> None:
+            val = entry_var.get().strip()
+            if val:
+                ctrl.add_whitelist(val, selected_pid[0])
+                _push_notice(f"Whitelisted: {val}" if is_en else f"Добавлено в БЕЛЫЙ список: {val}")
+                _refresh()
+            if win.winfo_exists():
+                win.destroy()
+
+        def _add_bl() -> None:
+            val = entry_var.get().strip()
+            if val:
+                ctrl.add_blacklist(val, selected_pid[0])
+                _push_notice(f"Blacklisted: {val}" if is_en else f"Добавлено в ЧЁРНЫЙ список: {val}")
+                _refresh()
+            if win.winfo_exists():
+                win.destroy()
+
+        btn_row = tk.Frame(win, bg="#0f172a")
+        btn_row.pack(fill="x", padx=14, pady=(4, 12))
+        tk.Button(btn_row, text="Add Whitelist" if is_en else "В белый список", command=_add_wl, bg="#059669", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=12, pady=4, cursor="hand2").pack(side="left", padx=3)
+        tk.Button(btn_row, text="Add Blacklist" if is_en else "В чёрный список", command=_add_bl, bg="#dc2626", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=12, pady=4, cursor="hand2").pack(side="left", padx=3)
+        tk.Button(btn_row, text="Close" if is_en else "Закрыть", command=win.destroy, bg="#475569", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=12, pady=4, cursor="hand2").pack(side="right", padx=3)
+
+        primary_fn = _add_bl if target_list == "blacklist" else _add_wl
+        card: dict[str, Any] = {"title": title, "win": win, "entry_var": entry_var, "listbox": lb, "btn_0": primary_fn}
+        opened_cards.append(card)
+        return card
+
+    def _on_wl() -> dict[str, Any]:
+        return _open_process_picker("whitelist")
 
     def _on_bl() -> dict[str, Any]:
-        is_en = lang_state[0] == "en"
-        return _popup_card("Add to BLACKLIST" if is_en else "Добавить в ЧЁРНЫЙ список", "Blocked executable name:" if is_en else "Имя запрещённой программы:", [("Add Blacklist" if is_en else "В чёрный список", "#9b2c2c", lambda v: (ctrl.add_blacklist(v.strip()), _push_notice(f"Blacklisted: {v.strip()}" if is_en else f"В ЧЁРНЫЙ список: {v.strip()}"), _refresh()) if v.strip() else None), ("Cancel" if is_en else "Отмена", "#4a5568", None)], entry_default="")
+        return _open_process_picker("blacklist")
 
     def _on_prompt() -> dict[str, Any]:
         prev_p = active_dialogs.get("prompt")
@@ -556,7 +692,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         sb.pack(side="right", fill="y")
         lb.pack(side="left", fill="both", expand=True)
 
-        entry_var = tk.StringVar(value="")
+        entry_var = tk.StringVar(win, value="")
         drv_names_ref: list[str] = []
 
         def _reload_list(preloaded: list[dict[str, Any]] | None = None) -> None:
@@ -641,37 +777,191 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
 
     def _on_lists() -> dict[str, Any]:
         is_en = lang_state[0] == "en"
-        raw = ctrl.send({"cmd": "status"})
-        live_pids: dict[str, list[str]] = {}
-        for pr in raw.get("processes", []):
-            nm = str(pr.get("name", "")).lower()
-            live_pids.setdefault(nm, []).append(str(pr.get("pid")))
-        if platform.system().lower() == "windows":
-            out_tl = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=3.0).stdout
-            for line in out_tl.splitlines():
-                parts = [p.strip('"') for p in line.split('","')]
-                if len(parts) >= 2 and parts[1].isdigit():
-                    nm = parts[0].lower()
-                    if parts[1] not in live_pids.get(nm, []):
-                        live_pids.setdefault(nm, []).append(parts[1])
-        else:
-            for p_dir in Path("/proc").iterdir():
-                if p_dir.name.isdigit() and (p_dir / "comm").is_file():
-                    nm = (p_dir / "comm").read_text(encoding="utf-8", errors="ignore").strip().lower()
-                    if p_dir.name not in live_pids.get(nm, []):
-                        live_pids.setdefault(nm, []).append(p_dir.name)
+        title = "Whitelist & Blacklist" if is_en else "Белый и Чёрный списки"
+        win = tk.Toplevel(root)
+        win.title(title)
+        win.geometry("700x460+100+100")
+        win.configure(bg="#0f172a")
+        win.attributes("-topmost", True)
 
-        def _fmt_names(names: list[str]) -> str:
-            out_n = []
+        hdr_t = (
+            "Click any item below to select for removal, or add from running OS processes:"
+            if is_en else "Нажмите мышкой на процесс в списке для удаления, или добавьте из процессов ОС:"
+        )
+        tk.Label(win, text=hdr_t, fg="#38bdf8", bg="#0f172a", font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", padx=14, pady=(10, 4))
+
+        frm_l = tk.Frame(win, bg="#0f172a")
+        frm_l.pack(fill="both", expand=True, padx=14, pady=4)
+        sb = tk.Scrollbar(frm_l, orient="vertical")
+        lb = tk.Listbox(frm_l, bg="#070b14", fg="#e2e8f0", selectbackground="#2563eb", selectforeground="white", font=("Consolas", 8), height=12, border=0, highlightthickness=1, yscrollcommand=sb.set)
+        sb.config(command=lb.yview)
+        sb.pack(side="right", fill="y")
+        lb.pack(side="left", fill="both", expand=True)
+
+        entry_var = tk.StringVar(win, value="")
+        row_names: list[str] = []
+
+        def _reload_lists() -> None:
+            lb.delete(0, tk.END)
+            row_names.clear()
+            raw = ctrl.send({"cmd": "status"})
+            live_pids: dict[str, list[str]] = {}
+            for pr in raw.get("processes", []):
+                nm = str(pr.get("name", "")).lower()
+                live_pids.setdefault(nm, []).append(str(pr.get("pid")))
+            resp_lp = ctrl.send({"cmd": "list_running_processes", "limit": 200})
+            for pr in resp_lp.get("processes", []):
+                nm = str(pr.get("name", "")).lower()
+                pid_s = str(pr.get("pid", ""))
+                if nm and pid_s and pid_s not in live_pids.get(nm, []):
+                    live_pids.setdefault(nm, []).append(pid_s)
             not_run = "not running" if is_en else "не запущен"
-            for n in names:
+            for n in list(raw.get("whitelist", [])):
                 pids = live_pids.get(n.lower(), [])
-                out_n.append(f"{n} [PID: {', '.join(pids[:6])}]" if pids else f"{n} [{not_run}]")
-            return ", ".join(out_n) or ("(empty)" if is_en else "(пусто)")
-        wl_str = _fmt_names(list(raw.get("whitelist", [])))
-        bl_str = _fmt_names(list(raw.get("blacklist", [])))
-        body = (f"WHITELIST (trusted):\n{wl_str}\n\nBLACKLIST (blocked):\n{bl_str}\n\nEnter executable name below to remove from list:" if is_en else f"БЕЛЫЙ СПИСОК (доверенные):\n{wl_str}\n\nЧЁРНЫЙ СПИСОК (запрещённые):\n{bl_str}\n\nВведите имя программы ниже, чтобы удалить из списка:")
-        return _popup_card("Whitelist & Blacklist" if is_en else "Белый и Чёрный списки", body, [("Remove Whitelist" if is_en else "Убрать из белого", "#2f855a", lambda v: (ctrl.remove_whitelist(v.strip()), _push_notice(f"Removed from WHITELIST: {v.strip()}" if is_en else f"Удалено из БЕЛОГО списка: {v.strip()}"), _refresh()) if v.strip() else None), ("Remove Blacklist" if is_en else "Убрать из чёрного", "#9b2c2c", lambda v: (ctrl.remove_blacklist(v.strip()), _push_notice(f"Removed from BLACKLIST: {v.strip()}" if is_en else f"Удалено из ЧЁРНОГО списка: {v.strip()}"), _refresh()) if v.strip() else None), ("Close" if is_en else "Закрыть", "#4a5568", None)], entry_default="")
+                p_txt = f"PID: {', '.join(pids[:6])}" if pids else not_run
+                row_names.append(n)
+                lb.insert(tk.END, f"[WHITELIST] {n:<28} [{p_txt}]")
+                lb.itemconfig(len(row_names) - 1, fg="#6ee7b7")
+            for n in list(raw.get("blacklist", [])):
+                pids = live_pids.get(n.lower(), [])
+                p_txt = f"PID: {', '.join(pids[:6])}" if pids else not_run
+                row_names.append(n)
+                lb.insert(tk.END, f"[BLACKLIST] {n:<28} [{p_txt}]")
+                lb.itemconfig(len(row_names) - 1, fg="#fca5a5")
+
+        def _on_sel(_e: Any = None) -> None:
+            sel = lb.curselection()
+            if sel and sel[0] < len(row_names):
+                entry_var.set(row_names[sel[0]])
+
+        lb.bind("<<ListboxSelect>>", _on_sel)
+        ent = tk.Entry(win, textvariable=entry_var, bg="#1e293b", fg="#ffffff", insertbackground="white", font=("Consolas", 9))
+        ent.pack(fill="x", padx=14, pady=6)
+        _bind_clipboard(ent, readonly=False)
+
+        def _rm_wl() -> None:
+            v = entry_var.get().strip()
+            if v:
+                ctrl.remove_whitelist(v)
+                _push_notice(f"Removed from WHITELIST: {v}" if is_en else f"Удалено из БЕЛОГО списка: {v}")
+                _refresh()
+            if win.winfo_exists():
+                win.destroy()
+
+        def _rm_bl() -> None:
+            v = entry_var.get().strip()
+            if v:
+                ctrl.remove_blacklist(v)
+                _push_notice(f"Removed from BLACKLIST: {v}" if is_en else f"Удалено из ЧЁРНОГО списка: {v}")
+                _refresh()
+            if win.winfo_exists():
+                win.destroy()
+
+        btn_r = tk.Frame(win, bg="#0f172a")
+        btn_r.pack(fill="x", padx=14, pady=(4, 12))
+        tk.Button(btn_r, text="Remove Whitelist" if is_en else "Убрать из белого", command=_rm_wl, bg="#059669", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=12, pady=4, cursor="hand2").pack(side="left", padx=3)
+        tk.Button(btn_r, text="Remove Blacklist" if is_en else "Убрать из чёрного", command=_rm_bl, bg="#dc2626", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=12, pady=4, cursor="hand2").pack(side="left", padx=3)
+        tk.Button(btn_r, text="Close" if is_en else "Закрыть", command=win.destroy, bg="#475569", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2").pack(side="right", padx=2)
+
+        win.after(15, _reload_lists)
+        card: dict[str, Any] = {"title": title, "win": win, "entry_var": entry_var, "listbox": lb, "btn_0": _rm_wl, "btn_1": _rm_bl, "btn_2": win.destroy}
+        opened_cards.append(card)
+        return card
+
+    def _on_network() -> dict[str, Any]:
+        is_en = lang_state[0] == "en"
+        title = "Network Perimeter & DDoS" if is_en else "Сетевой периметр и анти-DDoS"
+        win = tk.Toplevel(root)
+        win.title(title)
+        win.geometry("760x480+90+90")
+        win.configure(bg="#0f172a")
+        win.attributes("-topmost", True)
+
+        hdr_n = (
+            "Active TCP connections & blocked IPs (click row to select IP, or type IP/host):"
+            if is_en else "Активные TCP-соединения и заблокированные IP (нажмите мышкой на строку или введите IP):"
+        )
+        tk.Label(win, text=hdr_n, fg="#38bdf8", bg="#0f172a", font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", padx=14, pady=(10, 4))
+
+        frm_n = tk.Frame(win, bg="#0f172a")
+        frm_n.pack(fill="both", expand=True, padx=14, pady=4)
+        sb = tk.Scrollbar(frm_n, orient="vertical")
+        lb = tk.Listbox(frm_n, bg="#070b14", fg="#e2e8f0", selectbackground="#2563eb", selectforeground="white", font=("Consolas", 8), height=13, border=0, highlightthickness=1, yscrollcommand=sb.set)
+        sb.config(command=lb.yview)
+        sb.pack(side="right", fill="y")
+        lb.pack(side="left", fill="both", expand=True)
+
+        entry_var = tk.StringVar(win, value="")
+        row_ips: list[str] = []
+
+        def _reload_net() -> None:
+            lb.delete(0, tk.END)
+            row_ips.clear()
+            resp = ctrl.send({"cmd": "list_network_connections", "limit": 150})
+            if not resp.get("ok"):
+                return
+            blocked_set = set(resp.get("blocked_hosts", []))
+            auto_set = set(resp.get("auto_blocked_ips", []))
+            for bip in sorted(blocked_set):
+                tag = "AUTO-DDoS BLOCKED" if bip in auto_set else "BLOCKED"
+                row_ips.append(bip)
+                lb.insert(tk.END, f"[{tag}] {bip}")
+                lb.itemconfig(len(row_ips) - 1, fg="#fca5a5")
+            for c in resp.get("connections", []):
+                rip = str(c.get("remote_ip", ""))
+                st = str(c.get("state", ""))
+                if st == "LISTEN" and (not rip or rip in ("::", ".".join(["0"] * 4))):
+                    continue
+                proto = str(c.get("protocol", "tcp"))
+                lip = str(c.get("local_ip", ""))
+                lport = int(c.get("local_port", 0))
+                rport = int(c.get("remote_port", 0))
+                pid_i = int(c.get("pid", 0))
+                pname = str(c.get("process_name", ""))
+                row_ips.append(rip)
+                lb.insert(tk.END, f"[{st:<11}] {proto} {lip}:{lport} -> {rip}:{rport} | PID {pid_i} ({pname})")
+                if rip in blocked_set or st == "SYN_RECV":
+                    lb.itemconfig(len(row_ips) - 1, fg="#fcd34d")
+
+        def _on_sel(_e: Any = None) -> None:
+            sel = lb.curselection()
+            if sel and sel[0] < len(row_ips):
+                entry_var.set(row_ips[sel[0]])
+
+        lb.bind("<<ListboxSelect>>", _on_sel)
+        ent = tk.Entry(win, textvariable=entry_var, bg="#1e293b", fg="#ffffff", insertbackground="white", font=("Consolas", 9))
+        ent.pack(fill="x", padx=14, pady=6)
+        _bind_clipboard(ent, readonly=False)
+
+        def _blk_ip() -> None:
+            v = entry_var.get().strip()
+            if v:
+                r = ctrl.send({"cmd": "block_host", "host": v})
+                if r.get("ok"):
+                    _push_notice(f"Blocked IP/host: {v}" if is_en else f"Заблокирован IP/хост: {v}")
+                    _reload_net()
+                    _refresh()
+
+        def _unblk_ip() -> None:
+            v = entry_var.get().strip()
+            if v:
+                r = ctrl.send({"cmd": "unblock_host", "host": v})
+                if r.get("ok") and r.get("unblocked"):
+                    _push_notice(f"Unblocked IP/host: {v}" if is_en else f"Разблокирован IP/хост: {v}")
+                    _reload_net()
+                    _refresh()
+
+        btn_r = tk.Frame(win, bg="#0f172a")
+        btn_r.pack(fill="x", padx=14, pady=(4, 12))
+        tk.Button(btn_r, text="Block IP" if is_en else "Заблокировать IP", command=_blk_ip, bg="#dc2626", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2").pack(side="left", padx=2)
+        tk.Button(btn_r, text="Unblock IP" if is_en else "Разблокировать IP", command=_unblk_ip, bg="#059669", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2").pack(side="left", padx=2)
+        tk.Button(btn_r, text="Refresh" if is_en else "Обновить", command=_reload_net, bg="#0284c7", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2").pack(side="left", padx=2)
+        tk.Button(btn_r, text="Close" if is_en else "Закрыть", command=win.destroy, bg="#475569", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2").pack(side="right", padx=2)
+
+        win.after(15, _reload_net)
+        card: dict[str, Any] = {"title": title, "win": win, "entry_var": entry_var, "listbox": lb, "btn_0": _blk_ip, "btn_1": _unblk_ip}
+        opened_cards.append(card)
+        return card
 
     def _on_clear() -> None:
         ctrl.clear_history()
@@ -707,21 +997,21 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         is_en = lang_state[0] == "en"
         return _popup_card("Stop Coprocessor" if is_en else "Остановка сопроцессора", "Stop background AL3X38 Intent Guard daemon?" if is_en else "Остановить фоновый демон AL3X38 Intent Guard?", [("Stop Daemon" if is_en else "Остановить демон", "#742a2a", lambda _v: (ctrl.stop_daemon(), _push_notice("Daemon stopped." if is_en else "Демон остановлен."), _refresh())), ("Cancel" if is_en else "Отмена", "#4a5568", None)])
 
-    bot_bar = tk.Frame(root, bg="#131926", highlightthickness=1, highlightbackground="#232d42")
+    bot_bar = tk.Frame(root, bg="#0f172a", highlightthickness=1, highlightbackground="#1e293b")
     bot_bar.pack(side="bottom", fill="x", padx=12, pady=(4, 10))
     for _c in range(6):
         bot_bar.columnconfigure(_c, weight=1, uniform="hud_btn")
 
     ui_btns: dict[str, tk.Button] = {}
-    row1_btns = [("b_mode", lambda: (ctrl.toggle_mode(), _push_notice("Режим защиты переключён." if lang_state[0] == "ru" else "Protection mode toggled."), _refresh()), "#2b6cb0"), ("b_kill", _on_kill, "#c53030"), ("b_wl", _on_wl, "#2f855a"), ("b_bl", _on_bl, "#9b2c2c"), ("b_lists", _on_lists, "#38a169"), ("b_limits", _on_limits, "#2b6cb0")]
-    row2_btns = [("b_prompt", _on_prompt, "#3182ce"), ("b_driver", _on_driver, "#2c7a7b"), ("b_rollback", lambda: (ctrl.rollback(), _push_notice("Выполнен откат последней транзакции." if lang_state[0] == "ru" else "Last transaction rolled back."), _refresh()), "#b7791f"), ("b_clear", _on_clear, "#4a5568"), ("b_policy", _on_policy, "#4a5568"), ("b_help", _on_help, "#2d3748")]
+    row1_btns = [("b_mode", lambda: (ctrl.toggle_mode(), _push_notice("Режим защиты переключён." if lang_state[0] == "ru" else "Protection mode toggled."), _refresh()), "#1d4ed8"), ("b_kill", _on_kill, "#b91c1c"), ("b_procs", lambda: _open_process_picker("both"), "#047857"), ("b_lists", _on_lists, "#059669"), ("b_network", _on_network, "#0369a1"), ("b_limits", _on_limits, "#1e40af")]
+    row2_btns = [("b_prompt", _on_prompt, "#0284c7"), ("b_driver", _on_driver, "#0f766e"), ("b_rollback", lambda: (ctrl.rollback(), _push_notice("Выполнен откат последней транзакции." if lang_state[0] == "ru" else "Last transaction rolled back."), _refresh()), "#b45309"), ("b_clear", _on_clear, "#334155"), ("b_policy", _on_policy, "#334155"), ("b_help", _on_help, "#1e293b")]
     for _col, (k_id, fn, col) in enumerate(row1_btns):
-        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="white", font=("Segoe UI", 8, "bold"), relief="flat", pady=5)
-        b.grid(row=0, column=_col, sticky="ew", padx=3, pady=(6, 2))
+        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="white", font=("Segoe UI", 8, "bold"), relief="flat", pady=5, cursor="hand2")
+        b.grid(row=0, column=_col, sticky="ew", padx=2, pady=(6, 2))
         ui_btns[k_id] = b
     for _col, (k_id, fn, col) in enumerate(row2_btns):
-        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="white", font=("Segoe UI", 8, "bold"), relief="flat", pady=5)
-        b.grid(row=1, column=_col, sticky="ew", padx=3, pady=(2, 6))
+        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="white", font=("Segoe UI", 8, "bold"), relief="flat", pady=5, cursor="hand2")
+        b.grid(row=1, column=_col, sticky="ew", padx=2, pady=(2, 6))
         ui_btns[k_id] = b
 
     def _switch_lang() -> str:
@@ -769,7 +1059,19 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         tx.configure(state="disabled")
 
     sb_p = tk.Scrollbar(left_col, orient="vertical")
-    proc_box = tk.Listbox(left_col, bg="#151c28", fg="#fbd38d", selectbackground="#2b6cb0", selectforeground="white", font=("Consolas", 8), height=11, border=0, highlightthickness=0, yscrollcommand=sb_p.set)
+    proc_box = tk.Text(left_col, bg="#151c28", fg="#fbd38d", font=("Consolas", 8), height=11, wrap="word", relief="flat", padx=6, pady=4, cursor="hand2", yscrollcommand=sb_p.set)
+    proc_box.configure(state="disabled")
+    proc_box.tag_configure("sel_line", background="#2b6cb0", foreground="white")
+    selected_proc_line: list[str] = [""]
+
+    def _on_proc_click(event: Any) -> None:
+        idx = proc_box.index(f"@{event.x},{event.y}")
+        line_no = idx.split(".")[0]
+        proc_box.tag_remove("sel_line", "1.0", tk.END)
+        proc_box.tag_add("sel_line", f"{line_no}.0", f"{line_no}.end")
+        selected_proc_line[0] = proc_box.get(f"{line_no}.0", f"{line_no}.end").strip()
+
+    proc_box.bind("<Button-1>", _on_proc_click)
     sb_p.config(command=proc_box.yview)
     sb_p.pack(side="right", fill="y", padx=(0, 2), pady=4)
     proc_box.pack(side="left", fill="both", expand=True, padx=(6, 0), pady=4)
@@ -799,8 +1101,8 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
     _push_notice("Панель AL3X38 Intent Guard готова. Нажмите Справка (?) для руководства.")
     _refresh()
     if callable(test_hook):
-        root.after(120, lambda: test_hook({"kill": _on_kill, "wl": _on_wl, "bl": _on_bl, "prompt": _on_prompt, "driver": _on_driver, "lists": _on_lists, "limits": _on_limits, "clear": _on_clear, "help": _on_help, "lang": _switch_lang, "ui_btns": ui_btns, "policy": _on_policy, "stop": _on_stop, "cards": opened_cards}))
-    root.bind("<Configure>", lambda e: (prm_lbl.configure(wraplength=max(360, root.winfo_width() - 190)), exp_lbl.configure(wraplength=max(420, root.winfo_width() - 56))) if e.widget is root else None)
+        root.after(120, lambda: test_hook({"kill": _on_kill, "wl": _on_wl, "bl": _on_bl, "prompt": _on_prompt, "driver": _on_driver, "lists": _on_lists, "network": _on_network, "limits": _on_limits, "clear": _on_clear, "help": _on_help, "lang": _switch_lang, "ui_btns": ui_btns, "policy": _on_policy, "stop": _on_stop, "cards": opened_cards}))
+    root.bind("<Configure>", lambda e: (prm_lbl.configure(wraplength=max(360, root.winfo_width() - 190)), exp_lbl.configure(wraplength=max(420, root.winfo_width() - 56)), met_lbl.configure(wraplength=max(260, root.winfo_width() - 280))) if e.widget is root else None)
     if auto_close_ms is not None:
         root.after(int(auto_close_ms), root.destroy)
     root.mainloop()

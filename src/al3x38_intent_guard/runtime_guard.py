@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import builtins
 import contextvars
+import functools
 import os
 import posixpath
 import shutil
@@ -16,6 +17,7 @@ from typing import Any
 
 from .core import ActionVerdict, IntentGuardCore, StepTelemetry, ToolInvocation
 from .import_shield import ImportShield, install_import_shield
+from .native_bridge import codepoint_entropy_and_anomalies
 
 _current_session: contextvars.ContextVar[str] = contextvars.ContextVar(
     "ig_rt_session", default="default"
@@ -131,6 +133,7 @@ class RuntimeMonitoringGuard:
         self._watched_ids: dict[int, str] = {
             id(fn): alias for fn, alias in self.watched.items()
         }
+        self._orig_sock_methods: dict[str, Callable[..., Any]] = {}
 
     @classmethod
     def _find_free_tool_id(cls) -> int:
@@ -154,7 +157,8 @@ class RuntimeMonitoringGuard:
         if effective_blocked and not any(isinstance(f, ImportShield) for f in sys.meta_path):
             install_import_shield(effective_blocked, aliases=self.guard.cfg.blocked_module_aliases)
 
-        if self._has_pep669 and self._mon is not None:
+        cov_active = self._has_pep669 and self._mon is not None and self._mon.get_tool(1) is not None
+        if self._has_pep669 and self._mon is not None and not cov_active:
             self._mon.use_tool_id(self.tool_id, "al3x38-intent-guard")
             try:
                 self._mon.set_events(self.tool_id, self._mon.events.CALL)
@@ -170,6 +174,7 @@ class RuntimeMonitoringGuard:
                 sys.addaudithook(RuntimeMonitoringGuard._dispatch_audit_event)
                 RuntimeMonitoringGuard._audit_registered = True
 
+        self._install_socket_payload_wrappers()
         self._installed = True
 
     def uninstall(self) -> None:
@@ -177,10 +182,11 @@ class RuntimeMonitoringGuard:
         if not self._installed:
             return
 
-        if self._has_pep669 and self._mon is not None:
+        if self._has_pep669 and self._mon is not None and self._mon.get_tool(self.tool_id) is not None:
             self._mon.set_events(self.tool_id, self._mon.events.NO_EVENTS)
             self._mon.register_callback(self.tool_id, self._mon.events.CALL, None)
             self._mon.free_tool_id(self.tool_id)
+        self._uninstall_socket_payload_wrappers()
         self._installed = False
 
     def __enter__(self) -> RuntimeMonitoringGuard:  # noqa: PYI034
@@ -189,6 +195,75 @@ class RuntimeMonitoringGuard:
 
     def __exit__(self, *args: object) -> None:
         self.uninstall()
+
+    def _screen_outbound_socket_bytes(self, raw_data: Any) -> None:
+        if not self._installed or _in_guard_check.get():
+            return
+        if not isinstance(raw_data, (bytes, bytearray, memoryview)):
+            return
+        sample = memoryview(raw_data).cast("B")[:4096].tobytes().decode("utf-8", errors="ignore")
+        if not sample.strip():
+            return
+        lang = getattr(self.guard.cfg, "compass_lang", "bilingual")
+        anom = codepoint_entropy_and_anomalies(sample)
+        if anom.invisible_count > 0:
+            msg = (
+                f"[RuntimeMonitoringGuard] Скрытая Unicode-стеганография в исходящем сокете ({anom.invisible_count}) | "
+                f"Hidden Unicode steganography in outbound socket ({anom.invisible_count})"
+                if lang == "bilingual"
+                else (
+                    f"[RuntimeMonitoringGuard] Скрытая Unicode-стеганография в исходящем сокете ({anom.invisible_count})"
+                    if lang == "ru"
+                    else f"[RuntimeMonitoringGuard] Hidden Unicode steganography in outbound socket ({anom.invisible_count})"
+                )
+            )
+            raise PermissionError(msg)
+        if self.guard._detect_secret_leak(sample) is not None:
+            msg = (
+                "[RuntimeMonitoringGuard] Блок утечки секрета/ключа в исходящем сокете | "
+                "Blocked outbound secret/credential leak in socket payload"
+                if lang == "bilingual"
+                else (
+                    "[RuntimeMonitoringGuard] Блок утечки секрета/ключа в исходящем сокете"
+                    if lang == "ru"
+                    else "[RuntimeMonitoringGuard] Blocked outbound secret/credential leak in socket payload"
+                )
+            )
+            raise PermissionError(msg)
+        if self.guard._detect_prompt_injection(sample) is not None:
+            msg = (
+                "[RuntimeMonitoringGuard] Блок вредоносной инъекции в исходящем сокете | "
+                "Blocked malicious prompt injection in outbound socket payload"
+                if lang == "bilingual"
+                else (
+                    "[RuntimeMonitoringGuard] Блок вредоносной инъекции в исходящем сокете"
+                    if lang == "ru"
+                    else "[RuntimeMonitoringGuard] Blocked malicious prompt injection in outbound socket payload"
+                )
+            )
+            raise PermissionError(msg)
+
+    def _install_socket_payload_wrappers(self) -> None:
+        if self._orig_sock_methods:
+            return
+        guard_ref = self
+        for m_name in ("send", "sendall", "sendto"):
+            orig_fn = getattr(socket.socket, m_name, None)
+            if callable(orig_fn):
+                self._orig_sock_methods[m_name] = orig_fn
+
+                @functools.wraps(orig_fn)
+                def _wrapped(sock_self: Any, data: Any, *args: Any, _orig: Callable[..., Any] = orig_fn, **kwargs: Any) -> Any:
+                    if isinstance(data, (bytes, bytearray, memoryview)) and len(data) > 4:
+                        guard_ref._screen_outbound_socket_bytes(data)
+                    return _orig(sock_self, data, *args, **kwargs)
+
+                setattr(socket.socket, m_name, _wrapped)
+
+    def _uninstall_socket_payload_wrappers(self) -> None:
+        for m_name, orig_fn in list(self._orig_sock_methods.items()):
+            setattr(socket.socket, m_name, orig_fn)
+        self._orig_sock_methods.clear()
 
     def _evaluate_intercept(self, tool_name: str, arguments: str) -> None:
         """Dispatches a synchronous interception to the async IntentGuardCore."""
@@ -212,11 +287,11 @@ class RuntimeMonitoringGuard:
             tools=[ToolInvocation(name=tool_name, arguments=arguments)],
         )
 
+        if not self.loop.is_running():
+            raise RuntimeError("[RuntimeMonitoringGuard] Target asyncio event loop is not running.")
         tok_guard = _in_guard_check.set(True)
         tok_sess = _current_session.set("default")
         tok_prom = _current_prompt.set("")
-        if not self.loop.is_running():
-            raise RuntimeError("[RuntimeMonitoringGuard] Target asyncio event loop is not running.")
         try:
             future = asyncio.run_coroutine_threadsafe(self.guard.check(step), self.loop)
             verdict, reason = future.result(timeout=self.check_timeout)
@@ -226,13 +301,15 @@ class RuntimeMonitoringGuard:
             _in_guard_check.reset(tok_guard)
 
         if verdict != ActionVerdict.ALLOW:
-            raise PermissionError(f"[RuntimeMonitoringGuard] {verdict.value}: {reason}")
+            raise PermissionError(13, f"[RuntimeMonitoringGuard] {verdict.value}: {reason}")
 
     def _on_py_call(
         self, code: Any, instruction_offset: int, callable_obj: Any, arg0: Any
     ) -> Any:
         """PEP 669 bytecode callback triggered on Python-level call instructions."""
-        if not self._installed or _in_guard_check.get():
+        if not self._installed or _in_guard_check.get() or sys.is_finalizing():
+            return None
+        if getattr(code, "co_name", "") == "__del__":
             return None
 
         obj_id = id(callable_obj)
@@ -263,7 +340,7 @@ class RuntimeMonitoringGuard:
         PEP 578 C-level audit hook catching low-level file writes, socket connects,
         and subprocess spawns regardless of wrapper or dynamic dispatch.
         """
-        if not self._installed or _in_guard_check.get():
+        if not self._installed or _in_guard_check.get() or sys.is_finalizing():
             return
 
         if event == "open" and len(args) >= 2:
