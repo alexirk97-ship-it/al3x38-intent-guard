@@ -153,6 +153,15 @@ async def test_11_kernel_process_listener_events_and_timeout() -> None:
     assert await listener.wait_next_event(0.05) is False
     loop = asyncio.get_running_loop()
     listener.start(loop)
+    # Отключаем реальный AF_NETLINK сокет ядра Linux, чтобы фоновые процессы ОС не будили тест
+    if getattr(listener, "_sock", None) is not None:
+        try:
+            loop.remove_reader(listener._sock.fileno())
+        except Exception:
+            pass
+        listener._sock.close()
+        listener._sock = None
+    assert await listener.wait_next_event(0.03) is False
     listener.notify()
     assert await listener.wait_next_event(0.2) is True
     assert await listener.wait_next_event(0.05) is False
