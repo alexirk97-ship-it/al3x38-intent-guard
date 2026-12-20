@@ -51,6 +51,12 @@ from .import_shield import (
     is_blocked_module,
 )
 from .ipc_bus import CoprocessorIPCServer, send_ipc_command
+from .kernel_firewall import (
+    KernelFirewallManager,
+    KernelRuleResult,
+    normalize_network_target,
+    target_matches_ip,
+)
 from .native_bridge import (
     BalanceResult,
     ByteAnomalyResult,
@@ -87,6 +93,7 @@ from .parsers import (
     parse_openai_payload,
 )
 from .policy_engine import CoprocessorPolicy, PolicyWatcher
+from .prometheus_exporter import PrometheusMetricsServer, render_prometheus_metrics
 from .router import (
     AdaptiveToolRouter,
     RouteKind,
@@ -103,7 +110,7 @@ from .storage import (
     StateStore,
 )
 
-__version__ = "1.5.2"
+__version__ = "1.5.3"
 
 __all__ = [
     "DEFAULT_INJECTION_PATTERNS",
@@ -170,6 +177,12 @@ __all__ = [
     "VinogradovResult",
     "WatchContext",
     "__version__",
+    "KernelFirewallManager",
+    "KernelRuleResult",
+    "normalize_network_target",
+    "target_matches_ip",
+    "PrometheusMetricsServer",
+    "render_prometheus_metrics",
     "batch_cosine",
     "build_native_core",
     "codepoint_entropy_and_anomalies",

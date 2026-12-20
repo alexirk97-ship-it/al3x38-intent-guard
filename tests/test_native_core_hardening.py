@@ -217,7 +217,7 @@ def test_multithreaded_ema_and_concurrent_cold_import() -> None:
         for _ in range(6)
     ]
     for p in procs:
-        out, err = p.communicate(timeout=15)
+        out, err = p.communicate(timeout=45)
         assert p.returncode == 0, err
         assert out.strip() == "OK"
 

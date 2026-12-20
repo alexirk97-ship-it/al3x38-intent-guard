@@ -1,4 +1,4 @@
-# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.5.2)
+# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.5.3)
 
 This directory contains runnable integration recipes, framework adapters, and CPU latency benchmarks.
 
@@ -15,8 +15,10 @@ This directory contains runnable integration recipes, framework adapters, and CP
 3. **`test_local_agent.py`** - End-to-end integration with a local Ollama endpoint (`/api/chat`) and Function Calling protection.
 4. **`test_conscience_compass.py`** - Differential semantic axes (D, L, S), polite manipulation detection, and redemption gradient.
 5. **`test_cognitive_matrix_and_sql.py`** - 4D Cognitive Decision Matrix (`D`, `L`, `R`, `O`), self-reflection before answering, and SQLite persistence.
+6. **`benchmark_redteam.py`** - Reproducible bilingual (`EN + RU`) Red-Team security benchmark evaluating prompt injections, tool poisoning, path traversal, secret leaks, UTF-32 steganography/homoglyphs, and benign dialogues (`Precision`, `Recall`, `F1-Score`, `FPR`, `p50/p95` latency).
+7. **`guarded_llm_proxy.py`** - Zero-dependency `asyncio` HTTP security gateway (`GuardedLLMProxy`) for Ollama, OpenAI-compatible servers, and MCP agents (`AL3X38_UPSTREAM_URL`, `AL3X38_PROXY_PORT`).
 
-## Sample CPU Latency Benchmark (`v1.5.2` - Linux vs. Windows)
+## Sample CPU Latency Benchmark (`v1.5.3` - Linux vs. Windows)
 
 Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 

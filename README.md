@@ -24,7 +24,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.5.2)
+## Defense Pipeline (v1.5.3)
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
@@ -326,6 +326,18 @@ The coprocessor persists session trust scores, reference goal vectors, 4D cognit
 * **Database Auto-Discovery & Connection Telemetry (`get_connection_info` / `doctor` / `status`):** `OSCoprocessor.from_auto()` automatically resolves `db_dsn`, environment variables (`AL3X38_DB_DSN`, `DATABASE_URL`, `REDIS_URL`, `POSTGRES_URL`, `MYSQL_URL`), and local Redis (`127.0.0.1:6379`), exposing masked endpoints, storage backend type, GPU/CPU providers, and failover health in `health.connections`.
 * **Automatic Failover & Replication Recovery (`ResilientStateStore`):**
   * Enabled by default (`auto_resilient_connectors = true`), `ResilientStateStore` wraps the primary database with retry backoff and local fallback failover. If PostgreSQL or MySQL becomes temporarily unreachable, protection continues uninterrupted and pending session updates are flushed back to the primary DB upon recovery (`self_diagnose_and_heal` / `watchdog`).
+
+## What's New in v1.5.3 (WFP / eBPF-XDP Kernel Firewall, Prometheus `/metrics` & Red-Team Benchmark)
+
+**v1.5.3** brings kernel-level packet filtering, zero-dependency Prometheus telemetry, single-instance operator windows, and reproducible Red-Team verification (`88` exported symbols in [`API_REFERENCE.md`](API_REFERENCE.md)):
+
+* **Kernel Packet Filtering (`KernelFirewallManager` - Windows `WFP` & Linux `eBPF / XDP`):** Interfaces directly with Windows Filtering Platform (`fwpuclnt.dll`) and Linux pinned eBPF maps (`/sys/fs/bpf/al3x38_blocked_ips` via `SYS_bpf` + `deploy/al3x38_xdp_filter.c`), terminating active `ESTABLISHED` sockets (`SetTcpEntry` / `ss -K`) upon blocking with automatic fallback to `netsh` / `iptables`.
+* **Point `/32` Auto-DDoS Containment & `whitelist_hosts`:** Automatically blocks strictly the offending remote IP with recorded reason (`blocked_host_reasons`), protects trusted gateway/CDN hosts via `whitelist_hosts`, and supports operator-initiated CIDR blocks (`/24`).
+* **Prometheus `/metrics` Exporter (`PrometheusMetricsServer`):** Built-in `asyncio` HTTP endpoint (`127.0.0.1:9108/metrics` by default, CLI `al3x38-guard metrics`) serving `Prometheus Text Exposition Format 0.0.4` with zero external dependencies.
+* **Single-Instance Bilingual HUD Windows (`RU / EN`):** Prevents duplicate `Network / DDoS` or `Whitelist / Blacklist` popups, displays localized block reasons, prioritizes external active sockets at the top, and preserves scroll position during live refresh.
+* **Reproducible Red-Team Security Benchmark (`examples/benchmark_redteam.py`):** Evaluates 20 adversarial and benign bilingual scenarios (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
+* **Drop-In HTTP Guard Proxy & Sidecar Container (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** Zero-dependency `asyncio` security gateway for Ollama/OpenAI/MCP endpoints plus a ready-to-build sidecar image; configure `[prometheus]` (`enabled`, `host`, `port`, `token` for Bearer auth) and `kernel_firewall_enabled = true` directly in `policy.toml`.
+* **Drop-In HTTP Guard Proxy & Sidecar Container (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** Zero-dependency `asyncio` security gateway for Ollama/OpenAI/MCP endpoints plus a ready-to-build sidecar image; configure `[prometheus]` (`enabled`, `host`, `port`, `token` for Bearer auth) and `kernel_firewall_enabled = true` directly in `policy.toml`.
 
 ## What's New in v1.5.2 (L4/L7 Network Perimeter, Socket Payload Inspection, Quantile Calibration & Dual-Language HUD)
 **v1.5.2** extends `OSCoprocessor` and the Desktop HUD with deterministic L4/L7 network perimeter protection, kernel TCP table telemetry, socket payload filtering, and bilingual (`RU` / `EN`) operator controls (see [`API_REFERENCE.md`](API_REFERENCE.md) for the complete index of all 82 exported symbols):

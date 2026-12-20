@@ -137,8 +137,10 @@ class OpenAICompatEmbedder:
                     "Authorization": f"Bearer {self.api_key}",
                 },
             )
+            if not str(req.full_url).lower().startswith(("http://", "https://")):
+                raise ValueError("Unsupported URL scheme")
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as res:
+                with urllib.request.urlopen(req, timeout=self.timeout) as res:  # nosec B310
                     raw = json.loads(res.read().decode("utf-8"))
                     items = raw.get("data", [])
                     if not items or "embedding" not in items[0]:
@@ -175,8 +177,10 @@ class OllamaLocalEmbedder:
                 data=body,
                 headers={"Content-Type": "application/json"},
             )
+            if not str(req.full_url).lower().startswith(("http://", "https://")):
+                raise ValueError("Unsupported URL scheme")
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as res:
+                with urllib.request.urlopen(req, timeout=self.timeout) as res:  # nosec B310
                     raw = json.loads(res.read().decode("utf-8"))
                     if "embedding" not in raw:
                         raise EmbedderError(

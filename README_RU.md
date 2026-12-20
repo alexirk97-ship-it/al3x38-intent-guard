@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.5.2)
+## Как устроен конвейер защиты (v1.5.3)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -388,6 +388,18 @@ asyncio.run(main())
 * **Автообнаружение БД и диагностика подключений (`get_connection_info` / `doctor` / `status`):** при запуске `OSCoprocessor.from_auto()` ядро само проверяет `db_dsn`, переменные окружения (`AL3X38_DB_DSN`, `DATABASE_URL`, `REDIS_URL`, `POSTGRES_URL`, `MYSQL_URL`) и локальный порт Redis (`127.0.0.1:6379`), а в `doctor` и `status` возвращает сводку `health.connections` (тип БД, маскированный адрес без пароля, GPU/CPU провайдеры и статус отказоустойчивости).
 * **Автоматический Failover и самовосстановление (`ResilientStateStore`):**
   * По умолчанию (`auto_resilient_connectors = true`) любая БД оборачивается в `ResilientStateStore`. При сетевом обрыве PostgreSQL/MySQL ядро продолжает работу на локальном резервном хранилище, запоминает изменённые сессии и при восстановлении связи (`self_diagnose_and_heal` / `watchdog`) автоматически выгружает накопленные изменения обратно в основную БД.
+
+## Что нового в v1.5.3 (Ядерный фаервол WFP / eBPF-XDP, экспорт Prometheus `/metrics` и Red-Team бенчмарк)
+
+Релиз **v1.5.3** добавляет ядерную фильтрацию сетевых пакетов, экспорт метрик Prometheus без сторонних зависимостей, защиту от дублирования окон HUD и воспроизводимый Red-Team бенчмарк (`88` публичных символов в [`API_REFERENCE.md`](API_REFERENCE.md)):
+
+* **Ядерная фильтрация трафика (`KernelFirewallManager` - Windows `WFP` и Linux `eBPF / XDP`):** работает напрямую с Windows Filtering Platform (`fwpuclnt.dll`) и закреплённой eBPF-картой Linux (`/sys/fs/bpf/al3x38_blocked_ips` через системный вызов `SYS_bpf` + C-программа `deploy/al3x38_xdp_filter.c`), принудительно разрывая уже висящие `ESTABLISHED`-сокеты (`SetTcpEntry` / `ss -K`) при блокировке с откатом на `netsh` / `iptables`.
+* **Точечная `/32` блокировка DDoS и защита доверенных узлов (`whitelist_hosts`):** автоматически блокирует строго конкретный атакующий IP с сохранением причины (`blocked_host_reasons`), защищает доверенные шлюзы и серверы через `whitelist_hosts` и поддерживает ручную блокировку CIDR-подсетей (`/24`).
+* **Экспорт метрик Prometheus `/metrics` (`PrometheusMetricsServer`):** встроенный `asyncio` HTTP-сервер (`127.0.0.1:9108/metrics` по умолчанию, CLI-команда `al3x38-guard metrics`), отдающий телеметрию ядра и демона в формате `Prometheus Text Exposition Format 0.0.4` без сторонних библиотек.
+* **Одиночные двуязычные окна HUD (`RU / EN`):** повторное нажатие «Сеть / DDoS» или «Списки (Б/Ч)» поднимает существующее окно на передний план без дублей, отображает локализованную причину блокировки IP, поднимает внешние активные соединения наверх списка и сохраняет позицию прокрутки.
+* **Воспроизводимый Red-Team бенчмарк (`examples/benchmark_redteam.py`):** проверяет 20 двуязычных сценариев атак и штатных диалогов (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
+* **Внешний HTTP-прокси безопасности и контейнер (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** готовый шлюз без зависимостей перед Ollama/OpenAI/MCP и sidecar-образ для Docker/Kubernetes; настройка секции `[prometheus]` (`enabled`, `host`, `port`, `token` для Bearer-защиты) и флага `kernel_firewall_enabled = true` прямо в `policy.toml`.
+* **Внешний HTTP-прокси безопасности и контейнер (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** готовый шлюз без зависимостей перед Ollama/OpenAI/MCP и sidecar-образ для Docker/Kubernetes; настройка секции `[prometheus]` (`enabled`, `host`, `port`, `token` для Bearer-защиты) и флага `kernel_firewall_enabled = true` прямо в `policy.toml`.
 
 ## Что нового в v1.5.2 (Сетевой периметр L4/L7, контроль сокетов, квантильная калибровка и двуязычный HUD)
 

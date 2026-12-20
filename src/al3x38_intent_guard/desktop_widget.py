@@ -776,6 +776,14 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         return _popup_card("CPU & RAM Thresholds" if is_en else "Регулировка лимитов CPU и RAM", body, [("Apply Limits" if is_en else "Применить лимиты", "#2b6cb0", _save_lim), ("Cancel" if is_en else "Отмена", "#4a5568", None)], entry_default=f"{th.get('cpu_percent')}, {th.get('ram_percent')}, {th.get('process_ram_mb')}")
 
     def _on_lists() -> dict[str, Any]:
+        existing = active_dialogs.get("lists")
+        if existing is not None:
+            w_ex = existing.get("win")
+            if w_ex is not None and w_ex.winfo_exists():
+                w_ex.deiconify()
+                w_ex.lift()
+                w_ex.focus_force()
+                return existing
         is_en = lang_state[0] == "en"
         title = "Whitelist & Blacklist" if is_en else "Белый и Чёрный списки"
         win = tk.Toplevel(root)
@@ -863,12 +871,23 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         tk.Button(btn_r, text="Remove Blacklist" if is_en else "Убрать из чёрного", command=_rm_bl, bg="#dc2626", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=12, pady=4, cursor="hand2").pack(side="left", padx=3)
         tk.Button(btn_r, text="Close" if is_en else "Закрыть", command=win.destroy, bg="#475569", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2").pack(side="right", padx=2)
 
-        win.after(15, _reload_lists)
+        _reload_lists()
         card: dict[str, Any] = {"title": title, "win": win, "entry_var": entry_var, "listbox": lb, "btn_0": _rm_wl, "btn_1": _rm_bl, "btn_2": win.destroy}
+        active_dialogs["lists"] = card
         opened_cards.append(card)
         return card
 
     def _on_network() -> dict[str, Any]:
+        existing_n = active_dialogs.get("network")
+        if existing_n is not None:
+            w_net = existing_n.get("win")
+            if w_net is not None and w_net.winfo_exists():
+                w_net.deiconify()
+                w_net.lift()
+                w_net.focus_force()
+                if callable(existing_n.get("reload")):
+                    existing_n["reload"]()
+                return existing_n
         is_en = lang_state[0] == "en"
         title = "Network Perimeter & DDoS" if is_en else "Сетевой периметр и анти-DDoS"
         win = tk.Toplevel(root)
@@ -895,17 +914,27 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         row_ips: list[str] = []
 
         def _reload_net() -> None:
-            lb.delete(0, tk.END)
-            row_ips.clear()
-            resp = ctrl.send({"cmd": "list_network_connections", "limit": 150})
+            y_pos = lb.yview()[0] if lb.size() > 0 else 0.0
+            resp = ctrl.send({"cmd": "list_network_connections", "limit": 250})
             if not resp.get("ok"):
                 return
+            lb.delete(0, tk.END)
+            row_ips.clear()
             blocked_set = set(resp.get("blocked_hosts", []))
             auto_set = set(resp.get("auto_blocked_ips", []))
+            reasons_map = resp.get("blocked_host_reasons", {}) if isinstance(resp.get("blocked_host_reasons"), dict) else {}
             for bip in sorted(blocked_set):
                 tag = "AUTO-DDoS BLOCKED" if bip in auto_set else "BLOCKED"
+                why = str(reasons_map.get(bip, "")).strip()
+                if why == "MANUAL BLOCK":
+                    why_loc = "MANUAL BLOCK" if is_en else "РУЧНАЯ БЛОКИРОВКА"
+                elif why.startswith("AUTO-DDOS"):
+                    why_loc = why if is_en else why.replace("AUTO-DDOS", "АВТО-DDoS", 1)
+                else:
+                    why_loc = why
+                why_txt = f" | {why_loc}" if why_loc else ""
                 row_ips.append(bip)
-                lb.insert(tk.END, f"[{tag}] {bip}")
+                lb.insert(tk.END, f"[{tag}] {bip}{why_txt}")
                 lb.itemconfig(len(row_ips) - 1, fg="#fca5a5")
             for c in resp.get("connections", []):
                 rip = str(c.get("remote_ip", ""))
@@ -918,10 +947,13 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
                 rport = int(c.get("remote_port", 0))
                 pid_i = int(c.get("pid", 0))
                 pname = str(c.get("process_name", ""))
+                blk_mark = " [BLOCKED]" if rip in blocked_set else ""
                 row_ips.append(rip)
-                lb.insert(tk.END, f"[{st:<11}] {proto} {lip}:{lport} -> {rip}:{rport} | PID {pid_i} ({pname})")
+                lb.insert(tk.END, f"[{st:<11}] {proto} {lip}:{lport} -> {rip}:{rport} | PID {pid_i} ({pname}){blk_mark}")
                 if rip in blocked_set or st == "SYN_RECV":
                     lb.itemconfig(len(row_ips) - 1, fg="#fcd34d")
+            if y_pos > 0.0 and lb.size() > 0:
+                lb.yview_moveto(y_pos)
 
         def _on_sel(_e: Any = None) -> None:
             sel = lb.curselection()
@@ -959,7 +991,8 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         tk.Button(btn_r, text="Close" if is_en else "Закрыть", command=win.destroy, bg="#475569", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2").pack(side="right", padx=2)
 
         win.after(15, _reload_net)
-        card: dict[str, Any] = {"title": title, "win": win, "entry_var": entry_var, "listbox": lb, "btn_0": _blk_ip, "btn_1": _unblk_ip}
+        card: dict[str, Any] = {"title": title, "win": win, "entry_var": entry_var, "listbox": lb, "reload": _reload_net, "btn_0": _blk_ip, "btn_1": _unblk_ip}
+        active_dialogs["network"] = card
         opened_cards.append(card)
         return card
 

@@ -11,6 +11,7 @@ import time
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -24,6 +25,7 @@ from .embedders import (
     OpenAICompatEmbedder,
     ResilientEmbedder,
 )
+from .kernel_firewall import KernelFirewallManager, normalize_network_target, target_matches_ip
 from .native_bridge import codepoint_entropy_and_anomalies, gauge_invariant_and_predict
 from .policy_engine import CoprocessorPolicy, PolicyWatcher
 from .storage import SQLStateStore, StateStore
@@ -265,6 +267,8 @@ class OSCoprocessor:
         self.whitelist_hosts: set[str] = {"127.0.0.1", "::1", "localhost"}
         self._ip_conn_timestamps: dict[str, deque[float]] = {}
         self._auto_blocked_ips: set[str] = set()
+        self.blocked_host_reasons: dict[str, str] = {}
+        self.kernel_firewall = KernelFirewallManager()
         self._last_network_alerts: deque[NetworkThreatAlert] = deque(maxlen=64)
 
     @classmethod
@@ -1117,6 +1121,7 @@ class OSCoprocessor:
         return True
 
     @staticmethod
+    @lru_cache(maxsize=2048)
     def _is_local_or_private_ip(ip: str) -> bool:
         import ipaddress
 
@@ -1246,12 +1251,11 @@ class OSCoprocessor:
                 ts_q.popleft()
             syn_cnt = per_ip_syn.get(rip, 0)
             if len(ts_q) >= limit or syn_cnt >= max(5, limit // 2):
-                if rip not in self.blocked_hosts:
-                    self.blocked_hosts.add(rip)
-                    self._auto_blocked_ips.add(rip)
-                    os_fw = self._apply_os_firewall_block(rip, block=True) if self.mode == "enforce" else False
-                    tx_id = self._record_tx("auto_block_ddos_ip", rip, {"host": rip, "count": len(ts_q), "syn": syn_cnt, "os_firewall": os_fw})
-                    al = NetworkThreatAlert(rip, f"DDoS/Flood ({len(ts_q)}/{win:.1f}s, SYN={syn_cnt})", len(ts_q), True, tx_id)
+                if rip not in self.blocked_hosts and not self.is_whitelisted_host(rip):
+                    why = f"AUTO-DDOS ({len(ts_q)}/{win:.1f}s, SYN={syn_cnt})"
+                    self.block_host(rip, reason=why, auto=True)
+                    tx_id = self._transactions[-1].tx_id if self._transactions else "tx_ddos"
+                    al = NetworkThreatAlert(rip, why, len(ts_q), True, tx_id)
                     self._last_network_alerts.append(al)
                     alerts.append(al)
         return alerts
@@ -1285,51 +1289,58 @@ class OSCoprocessor:
             return CoprocessorDecision("BLOCK", f"Outbound secret leak blocked to {endpoint}", 1.0, self.mode == "enforce", tx_id)
         return CoprocessorDecision("ALLOW", "Network payload clean", 0.0, False)
 
+    @property
+    def firewall_backend(self) -> str:
+        return self.kernel_firewall.probe_backend()
+
+    def is_whitelisted_host(self, ip_or_host: str) -> bool:
+        nh = ip_or_host.strip().lower()
+        if not nh:
+            return True
+        return nh in self.whitelist_hosts or any(target_matches_ip(w, nh) for w in self.whitelist_hosts)
+
+    def sort_network_connections(self, conns: Sequence[NetworkConnectionEntry]) -> list[NetworkConnectionEntry]:
+        def _rank(c: NetworkConnectionEntry) -> tuple[int, int, str, int]:
+            rip = c.remote_ip.strip().lower()
+            is_local = self._is_local_or_private_ip(rip)
+            is_blk = rip in self.blocked_hosts or any(target_matches_ip(b, rip) for b in self.blocked_hosts)
+            st_prio = 0 if c.state == "SYN_RECV" else (1 if c.state == "ESTABLISHED" else (2 if c.state == "SYN_SENT" else 3))
+            grp = 0 if (not is_local and is_blk) else (1 if not is_local else 2)
+            return (grp, st_prio, rip, c.remote_port)
+        return sorted(conns, key=_rank)
+
+    def block_host(self, host: str, reason: str = "MANUAL BLOCK", auto: bool = False) -> bool:
+        norm = normalize_network_target(host)
+        if norm is None:
+            return False
+        nh = norm.lower()
+        if self.is_whitelisted_host(nh) or ("/" not in nh and self._is_local_or_private_ip(nh)):
+            return False
+        self.blocked_hosts.add(nh)
+        if auto:
+            self._auto_blocked_ips.add(nh)
+        self.blocked_host_reasons[nh] = reason.strip() or "MANUAL BLOCK"
+        res = self.kernel_firewall.apply_block(nh, block=True) if self.mode == "enforce" else None
+        self._record_tx("auto_block_ddos_ip" if auto else "block_network_endpoint", nh, {"host": nh, "reason": self.blocked_host_reasons[nh], "backend": res.backend if res else "observe", "terminated_sockets": res.terminated_sockets if res else 0})
+        return True
+
     def _apply_os_firewall_block(self, ip: str, block: bool = True) -> bool:
-        """Applies or removes an OS-level packet filter rule (Windows netsh / Linux iptables) for a validated IP."""
-        import ipaddress
-        import shutil
-        import subprocess as _sp
-
-        try:
-            addr = ipaddress.ip_address(ip.strip())
-            if addr.is_unspecified or addr.is_loopback or addr.is_private:
-                return False
-            ip_clean = str(addr)
-        except ValueError:
+        norm = normalize_network_target(ip)
+        if norm is None or ("/" not in norm and self._is_local_or_private_ip(norm)):
             return False
-
-        sys_name = platform.system().lower()
-        try:
-            if sys_name == "windows":
-                netsh = shutil.which("netsh")
-                if not netsh:
-                    return False
-                rule_name = f"AL3X38_BLOCK_{ip_clean.replace(':', '_')}"
-                if block:
-                    r_in = _sp.run([netsh, "advfirewall", "firewall", "add", "rule", f"name={rule_name}_IN", "dir=in", "action=block", f"remoteip={ip_clean}"], capture_output=True, timeout=4.0, check=False)
-                    r_out = _sp.run([netsh, "advfirewall", "firewall", "add", "rule", f"name={rule_name}_OUT", "dir=out", "action=block", f"remoteip={ip_clean}"], capture_output=True, timeout=4.0, check=False)
-                    return r_in.returncode == 0 or r_out.returncode == 0
-                r_del1 = _sp.run([netsh, "advfirewall", "firewall", "delete", "rule", f"name={rule_name}_IN"], capture_output=True, timeout=4.0, check=False)
-                r_del2 = _sp.run([netsh, "advfirewall", "firewall", "delete", "rule", f"name={rule_name}_OUT"], capture_output=True, timeout=4.0, check=False)
-                return r_del1.returncode == 0 or r_del2.returncode == 0
-            if sys_name == "linux" and getattr(os, "geteuid", lambda: 1)() == 0:
-                ipt = shutil.which("iptables")
-                if not ipt:
-                    return False
-                flag = "-A" if block else "-D"
-                r1 = _sp.run([ipt, flag, "INPUT", "-s", ip_clean, "-j", "DROP"], capture_output=True, timeout=4.0, check=False)
-                r2 = _sp.run([ipt, flag, "OUTPUT", "-d", ip_clean, "-j", "DROP"], capture_output=True, timeout=4.0, check=False)
-                return r1.returncode == 0 or r2.returncode == 0
-        except Exception:
-            return False
-        return False
+        return self.kernel_firewall.apply_block(norm, block=block).os_enforced
 
     def unblock_host(self, host: str) -> bool:
-        nh = host.strip().lower()
-        existed = nh in self.blocked_hosts or nh in self._auto_blocked_ips
+        raw = host.strip().lower()
+        norm = normalize_network_target(raw)
+        nh = norm.lower() if norm else raw
+        existed = nh in self.blocked_hosts or nh in self._auto_blocked_ips or raw in self.blocked_hosts
         self.blocked_hosts.discard(nh)
+        self.blocked_hosts.discard(raw)
         self._auto_blocked_ips.discard(nh)
+        self._auto_blocked_ips.discard(raw)
+        self.blocked_host_reasons.pop(nh, None)
+        self.blocked_host_reasons.pop(raw, None)
         if existed:
             self._apply_os_firewall_block(nh, block=False)
             self._record_tx("unblock_host", nh, {"host": nh})

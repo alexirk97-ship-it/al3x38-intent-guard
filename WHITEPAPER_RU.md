@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Архитектурная спецификация (Whitepaper)
 
 **Автор:** AL3X38-CORE 
-**Версия ядра:** 1.5.2  
+**Версия ядра:** 1.5.3  
 **Пакет PyPI:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **Репозиторий на GitHub:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **Страница на PyPI:** https://pypi.org/project/al3x38-intent-guard/  
@@ -260,3 +260,11 @@ L_{\text{hidden}} = \mathrm{clamp}_{[0, 1]}\!\left(\frac{\sqrt{\frac{1}{d}\sum_{
 * **Автономный проектор против нейросетевых эмбеддеров:** Встроенный 384D n-gram проектор `DeterministicHashEmbedder` обеспечивает нулевую зависимость и структурно-лексическую защиту в закрытых контурах (air-gapped), а для глубокого семантического перефразирования подключается нейросетевой эмбеддер (`OfflineFastEmbedder`, `OllamaLocalEmbedder` или `OpenAICompatEmbedder`).
 * **Событийный перехват процессов (`KernelProcessEventListener`):** На Linux с правами `CAP_NET_ADMIN` / `root` демон подписывается на сокет ядра `AF_NETLINK` (`NETLINK_CONNECTOR` `PROC_EVENT_EXEC`) и пробуждается мгновенно при запуске процессов, плавно откатываясь на поллинг `poll_interval_sec` в непривилегированном режиме.
 * **Граница аппаратной виртуализации:** `al3x38-intent-guard` контролирует виртуальную машину CPython (`PEP 669`/`578`) и уровень планировщика/`cgroups` ОС; для защиты от неподписанных руткитов уровня ядра (`Ring 0`), обходящих Secure Boot, сопроцессор разворачивается внутри аппаратно изолированной ВМ (`KVM`, `Hyper-V`, `Firecracker`).
+
+## 9. Ядерная фильтрация трафика, экспорт Prometheus и Red-Team верификация (v1.5.3)
+
+Для высоконагруженных промышленных сред без сторонних зависимостей версия **v1.5.3** расширяет системный сопроцессор прямым управлением ядерными фильтрами пакетов и стандартизированной телеметрией:
+
+1. **Windows Filtering Platform (WFP) и Linux eBPF/XDP (`KernelFirewallManager`):** вместо вызова консольных утилит при сетевых всплесках модуль напрямую взаимодействует с `fwpuclnt.dll` в Windows и обновляет закреплённые карты `BPF_MAP_TYPE_HASH` (`/sys/fs/bpf/al3x38_blocked_ips` через системный вызов `SYS_bpf`) для XDP-фильтрации пакетов (`deploy/al3x38_xdp_filter.c`) в Linux, принудительно разрывая уже установленные TCP-сессии (`SetTcpEntry` / `ss -K`) по атакующему IP.
+2. **Экспортёр метрик Prometheus без зависимостей (`PrometheusMetricsServer`):** отдаёт состояние здоровья узла, статус нативного C++20 SIMD АЛУ, распределение доверия сессий и счётчики блокировок в формате `Prometheus Text Exposition Format 0.0.4` (`127.0.0.1:9108/metrics`) с поддержкой Bearer-авторизации.
+3. **Воспроизводимый Red-Team бенчмарк (`examples/benchmark_redteam.py`):** проверяет прямые и многоязычные промпт-инъекции, отравление инструментов, обход путей, утечки секретов, стеганографию UTF-32/гомоглифы и легитимные диалоги (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).

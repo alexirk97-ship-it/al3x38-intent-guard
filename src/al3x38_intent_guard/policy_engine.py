@@ -95,6 +95,11 @@ class CoprocessorPolicy:
     widget_opacity: float = 0.92
     widget_always_on_top: bool = True
     widget_refresh_ms: int = 1500
+    prometheus_enabled: bool = True
+    prometheus_host: str = "127.0.0.1"
+    prometheus_port: int = 9108
+    prometheus_token: str = ""
+    kernel_firewall_enabled: bool = True
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> CoprocessorPolicy:
@@ -105,6 +110,7 @@ class CoprocessorPolicy:
         bl = raw.get("blacklist", {}) if isinstance(raw.get("blacklist"), dict) else {}
         cn = raw.get("connectors", {}) if isinstance(raw.get("connectors"), dict) else {}
         wg = raw.get("widget", {}) if isinstance(raw.get("widget"), dict) else {}
+        pm = raw.get("prometheus", {}) if isinstance(raw.get("prometheus"), dict) else {}
 
         mode_raw = str(gen.get("mode", "observe")).strip().lower()
         mode: Literal["observe", "enforce"] = "enforce" if mode_raw == "enforce" else "observe"
@@ -152,6 +158,11 @@ class CoprocessorPolicy:
             widget_opacity=max(0.3, min(1.0, float(wg.get("opacity", 0.92)))),
             widget_always_on_top=bool(wg.get("always_on_top", True)),
             widget_refresh_ms=max(250, int(wg.get("refresh_ms", 1500))),
+            prometheus_enabled=bool(pm.get("enabled", True)),
+            prometheus_host=str(pm.get("host", "127.0.0.1")).strip() or "127.0.0.1",
+            prometheus_port=max(0, min(65535, int(pm.get("port", 9108)))),
+            prometheus_token=str(pm.get("token", "")).strip(),
+            kernel_firewall_enabled=bool(gen.get("kernel_firewall_enabled", True)),
         )
 
 class PolicyWatcher:

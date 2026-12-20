@@ -114,26 +114,27 @@ class CoprocessorIPCServer:
         if cmd == "status":
             health = await cp.self_diagnose_and_heal()
             conns = cp.collect_network_connections()
-            return {"ok": True, "health": health, "whitelist": sorted(self.coprocessor.user_whitelist_processes), "blacklist": sorted(self.coprocessor.blacklist_processes), "thresholds": {"cpu_percent": round(self.coprocessor.cpu_throttle_threshold * 100.0, 1), "ram_percent": round(self.coprocessor.ram_throttle_threshold * 100.0, 1), "process_ram_mb": round(self.coprocessor.process_ram_limit_mb, 1)}, "network": {"active_connections": len(conns), "blocked_hosts": sorted(cp.blocked_hosts), "auto_blocked_ips": sorted(cp._auto_blocked_ips), "alerts": [asdict(a) for a in list(cp._last_network_alerts)[-10:]]}, "active_system_prompt": cp.active_system_prompt, "processes": [asdict(e) for e in cp.process_ledger.values()], "transactions": [asdict(t) for t in list(cp._transactions)[-15:]]}
+            return {"ok": True, "health": health, "whitelist": sorted(self.coprocessor.user_whitelist_processes), "blacklist": sorted(self.coprocessor.blacklist_processes), "thresholds": {"cpu_percent": round(self.coprocessor.cpu_throttle_threshold * 100.0, 1), "ram_percent": round(self.coprocessor.ram_throttle_threshold * 100.0, 1), "process_ram_mb": round(self.coprocessor.process_ram_limit_mb, 1)}, "network": {"active_connections": len(conns), "blocked_hosts": sorted(cp.blocked_hosts), "blocked_host_reasons": dict(getattr(cp, "blocked_host_reasons", {})), "auto_blocked_ips": sorted(cp._auto_blocked_ips), "firewall_backend": getattr(cp, "firewall_backend", "unknown"), "alerts": [asdict(a) for a in list(cp._last_network_alerts)[-10:]]}, "active_system_prompt": cp.active_system_prompt, "processes": [asdict(e) for e in cp.process_ledger.values()], "transactions": [asdict(t) for t in list(cp._transactions)[-15:]]}
         if cmd == "list_running_processes":
             limit = max(10, min(500, int(req.get("limit", 200))))
             return {"ok": True, "processes": cp.list_running_processes(limit=limit)}
         if cmd == "list_network_connections":
             limit = max(10, min(500, int(req.get("limit", 150))))
-            conns = cp.collect_network_connections()[:limit]
+            conns = cp.sort_network_connections(cp.collect_network_connections())[:limit]
             return {
                 "ok": True,
                 "connections": [asdict(c) for c in conns],
                 "blocked_hosts": sorted(cp.blocked_hosts),
+                "blocked_host_reasons": dict(getattr(cp, "blocked_host_reasons", {})),
                 "auto_blocked_ips": sorted(cp._auto_blocked_ips),
+                "firewall_backend": getattr(cp, "firewall_backend", "unknown"),
                 "alerts": [asdict(a) for a in list(cp._last_network_alerts)[-15:]],
             }
         if cmd == "block_host":
-            host = str(req.get("host", "")).strip().lower()
-            if host and host not in cp.whitelist_hosts and not cp._is_local_or_private_ip(host):
-                cp.blocked_hosts.add(host)
-                cp._record_tx("block_network_endpoint", host, {"host": host})
-                return {"ok": True, "blocked": True, "host": host}
+            host = str(req.get("host", "")).strip()
+            reason = str(req.get("reason", "MANUAL BLOCK")).strip() or "MANUAL BLOCK"
+            if cp.block_host(host, reason=reason, auto=False):
+                return {"ok": True, "blocked": True, "host": host, "reason": reason}
             return {"ok": False, "error": "invalid_or_whitelisted_host"}
         if cmd == "unblock_host":
             host = str(req.get("host", "")).strip()

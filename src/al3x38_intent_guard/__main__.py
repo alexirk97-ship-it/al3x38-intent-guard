@@ -15,6 +15,7 @@ from .core import GuardConfig
 from .ipc_bus import CoprocessorIPCServer, send_ipc_command
 from .os_coprocessor import KernelProcessEventListener, OSCoprocessor
 from .policy_engine import PolicyWatcher
+from .prometheus_exporter import PrometheusMetricsServer, render_prometheus_metrics
 
 
 def default_state_dir() -> Path:
@@ -85,6 +86,13 @@ async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
     cp, watcher = await build_coprocessor_from_policy(state_dir)
     ipc = CoprocessorIPCServer(cp, state_dir=state_dir)
     await ipc.start()
+    prom_srv: PrometheusMetricsServer | None = None
+    if watcher.current.prometheus_enabled:
+        prom_srv = PrometheusMetricsServer(cp, host=watcher.current.prometheus_host, port=watcher.current.prometheus_port, auth_token=watcher.current.prometheus_token)
+        try:
+            await prom_srv.start()
+        except OSError:
+            prom_srv = None
     ev_listener = KernelProcessEventListener()
     loop = asyncio.get_running_loop()
     ev_listener.start(loop)
@@ -104,6 +112,8 @@ async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
             await ev_listener.wait_next_event(watcher.current.poll_interval_sec)
     finally:
         ev_listener.stop(loop)
+        if prom_srv is not None:
+            await prom_srv.stop()
         await ipc.stop()
 
 async def run_doctor(state_dir: Path) -> dict[str, Any]:
@@ -121,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="Query live status from running Co-Processor daemon")
     sub.add_parser("stop", help="Gracefully stop running Co-Processor daemon")
     sub.add_parser("widget", help="Launch desktop HUD widget connected to the daemon")
+    sub.add_parser("metrics", help="Render Prometheus 0.0.4 metrics snapshot")
 
     args = parser.parse_args(argv)
     cmd = args.command or "doctor"
@@ -137,6 +148,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if cmd == "status":
         print(json.dumps(asyncio.run(send_ipc_command(sdir, {"cmd": "status"})), ensure_ascii=False, indent=2))
+        return 0
+    if cmd == "metrics":
+        cp_m, _ = asyncio.run(build_coprocessor_from_policy(sdir))
+        print(render_prometheus_metrics(cp_m), end="")
         return 0
     if cmd == "widget":
         try:

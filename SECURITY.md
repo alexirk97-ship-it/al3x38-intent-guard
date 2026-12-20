@@ -40,7 +40,7 @@ Instead, please report them privately using one of the following methods:
 
 ---
 
-## Hardened Attack Surfaces Covered in `v1.5.2`
+## Hardened Attack Surfaces Covered in `v1.5.3`
 
 * **Encoding & Unicode Steganography (`Tier-0`):** Unpaired UTF-16 surrogates, Unicode tag characters (`U+E0000..U+E007F`), ASCII smuggling Variation Selectors (`U+FE00..U+FE0F`, `U+E0100..U+E01EF`), zero-width joiners, mixed-script homoglyph spoofing (`Cyrillic + Latin`), and high-entropy encrypted payloads (`H > 5.85` bits/byte).
 * **Tool & Path Obfuscation (`Tier-3`):** Double URL-encoded traversal (`%252e%252e%252f`), Base64-encoded traversal payloads (`../../etc/passwd`), JSON argument dilution, and unprivileged tool boundary violations.
@@ -54,6 +54,8 @@ Instead, please report them privately using one of the following methods:
 * **OS Coprocessor, Driver Integrity & Authenticated IPC (`v1.5.1`):** Enforces Win32 Job Objects / Linux `cgroups v2` containment, protects critical OS services against accidental termination, verifies kernel drivers (`.sys` / `.ko`) via SHA-256, authenticates local IPC commands (`CoprocessorIPCServer` token + `ALLOWED_IPC_COMMANDS` allowlist), and requires explicit operator confirmation (`RECOMMEND_KILL`) before terminating processes.
 
 * **Trust Boundary & Hardware Virtualization:** `al3x38-intent-guard` operates at the CPython VM (`PEP 669`/`578`) and OS scheduler/cgroup layer; hostile Ring-0 kernel drivers bypassing Secure Boot require hardware hypervisor isolation (`KVM` / `Hyper-V`) underneath the host OS.
+
+* **Kernel Firewall & Prometheus Perimeter (`v1.5.3`):** Direct Windows Filtering Platform (`fwpuclnt.dll`) and Linux `eBPF / XDP` pinned map enforcement (`KernelFirewallManager`), active `ESTABLISHED` TCP socket termination (`SetTcpEntry` / `ss -K`), `/32` point DDoS containment with `whitelist_hosts` exemption, and Bearer-authenticated Prometheus `/metrics` telemetry.
 
 ## Authorship Integrity & Anti-Tampering (`AL3X38-WITNESS`)
 

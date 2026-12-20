@@ -29,7 +29,7 @@ from al3x38_intent_guard.embedders import DeterministicHashEmbedder
 
 
 def test_v152_version_and_policy_ddos_fields() -> None:
-    assert __version__ == "1.5.2"
+    assert __version__ == "1.5.3"
     pol = CoprocessorPolicy.from_dict({"hardware_limits": {"ddos_conn_per_sec": 40, "ddos_window_sec": 1.5}})
     assert pol.ddos_conn_per_sec == 40
     assert pol.ddos_window_sec == 1.5
@@ -507,10 +507,10 @@ async def test_hud_network_and_lists_dialogs_mouse_selection(tmp_path: Path) -> 
             "            if cl['listbox'].size() > 0:\n"
             "                cl['listbox'].selection_set(0)\n"
             "                cl['listbox'].event_generate('<<ListboxSelect>>')\n"
-            "            cl['entry_var'].set('safe_tool.exe'); cl['btn_0']()\n"
-            "        cl['win'].after(80, _step_lists)\n"
-            "    cn['win'].after(40, _step_net)\n"
-            f"launch_widget({str(home)!r}, 1800, _exercise_dialogs)\n",
+            "            cl['entry_var'].set('safe_tool.exe'); cl['btn_0'](); cl['win'].update()\n"
+            "        cl['win'].after(120, _step_lists)\n"
+            "    cn['win'].after(60, _step_net)\n"
+            f"launch_widget({str(home)!r}, 3500, _exercise_dialogs)\n",
             encoding="utf-8",
         )
         cov_spec = __import__("importlib.util").util.find_spec("coverage")

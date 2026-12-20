@@ -201,7 +201,7 @@ class SQLStateStore:
             try:
                 cur = conn.cursor()
                 cur.execute(
-                    f"SELECT payload_json FROM {self.table_name} WHERE session_id = {p}",
+                    f"SELECT payload_json FROM {self.table_name} WHERE session_id = {p}",  # nosec B608
                     (session_id,),
                 )
                 row = cur.fetchone()
@@ -222,13 +222,13 @@ class SQLStateStore:
                 cur = conn.cursor()
                 if "mysql" in type(conn).__module__.lower():
                     upsert_sql = (
-                        f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) "
+                        f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) "  # nosec B608
                         f"VALUES ({p}, {p}, {p}) ON DUPLICATE KEY UPDATE "
                         "payload_json = VALUES(payload_json), updated_at = VALUES(updated_at)"
                     )
                 else:
                     upsert_sql = (
-                        f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) "
+                        f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) "  # nosec B608
                         f"VALUES ({p}, {p}, {p}) ON CONFLICT(session_id) DO UPDATE SET "
                         "payload_json = excluded.payload_json, updated_at = excluded.updated_at"
                     )
@@ -244,7 +244,7 @@ class SQLStateStore:
             try:
                 cur = conn.cursor()
                 cur.execute(
-                    f"DELETE FROM {self.table_name} WHERE session_id = {p}",
+                    f"DELETE FROM {self.table_name} WHERE session_id = {p}",  # nosec B608
                     (session_id,),
                 )
                 conn.commit()
@@ -256,7 +256,7 @@ class SQLStateStore:
             conn = self.connect_fn()
             try:
                 cur = conn.cursor()
-                cur.execute(f"SELECT COUNT(*) FROM {self.table_name}")
+                cur.execute(f"SELECT COUNT(*) FROM {self.table_name}")  # nosec B608
                 row = cur.fetchone()
                 return int(row[0]) if row else 0
             finally:

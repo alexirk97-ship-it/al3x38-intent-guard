@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.5.2)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.5.3)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -189,3 +189,9 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 1. **Kernel TCPv4/TCPv6 Socket Introspection (`collect_network_connections`):** Inspects active OS socket tables directly (`GetExtendedTcpTable` via `iphlpapi.dll` on Windows; `/proc/net/tcp` and `/proc/net/tcp6` on Linux) and correlates endpoints with owning PIDs.
 2. **L4/L7 Flood Containment & Private Subnet Exemption (`scan_network_traffic`):** Evaluates per-source connection rates and half-open `SYN_RECV` queues against `ddos_conn_per_sec` and `ddos_syn_threshold`, enforcing OS firewall rules (`netsh advfirewall` / `iptables`) with transactional rollback while exempting loopback, RFC1918, ULA, and link-local prefixes.
 3. **Socket Payload Filtering (`inspect_network_payload`, `install_network_audit_hook`):** Intercepts `socket.send` and `socket.sendto` byte buffers to block secret exfiltration, prompt injections, and unpaired UTF-16 surrogates. See [`API_REFERENCE.md`](API_REFERENCE.md) for the complete symbol index.
+
+## Enterprise Extensions (v1.5.3)
+
+* **Kernel Packet Filtering (`kernel_firewall.py` & `deploy/al3x38_xdp_filter.c`):** Bridges user-space DDoS/perimeter decisions directly into **Windows Filtering Platform (`fwpuclnt.dll`)** and **Linux eBPF / XDP (`SYS_bpf` pinned hash maps)**, terminating established TCP sessions (`SetTcpEntry` / `ss -K`) upon blocking with automatic fallback to `netsh` / `iptables`.
+* **Prometheus Telemetry (`prometheus_exporter.py`):** Exposes zero-dependency `Prometheus Text Exposition Format 0.0.4` metrics at `/metrics` (with optional `Authorization: Bearer` protection via `prometheus_token` in `policy.toml`) for multi-node fleet observability.
+* **Sidecar Gateway & Red-Team Verification (`examples/guarded_llm_proxy.py`, `examples/benchmark_redteam.py`, `deploy/Dockerfile`):** Provides a drop-in HTTP guardrail proxy for Ollama/OpenAI/MCP endpoints and a reproducible bilingual Red-Team evaluation suite.
