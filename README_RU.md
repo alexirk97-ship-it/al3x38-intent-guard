@@ -417,7 +417,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ```
 * **Дашборд Grafana:** `http://127.0.0.1:3000` (логин/пароль `admin` / `admin`, дашборд `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
 * **Защищённый LLM / Ollama прокси:** `http://127.0.0.1:8088` (проксирует чистые запросы на `AL3X38_UPSTREAM_URL`)
-* **Метрики Prometheus:** `http://127.0.0`
+* **Веб-интерфейс Prometheus и `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0`)
 
 ## Что нового в v1.5.3 (Ядерный фаервол WFP / eBPF-XDP, экспорт Prometheus `/metrics` и Red-Team бенчмарк)
 
