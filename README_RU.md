@@ -389,6 +389,36 @@ asyncio.run(main())
 * **Автоматический Failover и самовосстановление (`ResilientStateStore`):**
   * По умолчанию (`auto_resilient_connectors = true`) любая БД оборачивается в `ResilientStateStore`. При сетевом обрыве PostgreSQL/MySQL ядро продолжает работу на локальном резервном хранилище, запоминает изменённые сессии и при восстановлении связи (`self_diagnose_and_heal` / `watchdog`) автоматически выгружает накопленные изменения обратно в основную БД.
 
+### 11. Подключение MCP-адаптера (Claude Desktop / Cursor) и стека Docker Compose + Grafana
+
+#### А. Защита MCP-серверов (`examples/mcp_guard_bridge.py`)
+Укажите `mcp_guard_bridge.py` в качестве обёртки перед любым `stdio` MCP-сервером в настройках Claude Desktop, Cursor или Windsurf. Мост автоматически фильтрует отравленные описания инструментов в `tools/list`, блокирует опасные вызовы `tools/call` (`-32001`) и перехватывает утечки секретов в ответах инструментов (`-32002`):
+```json
+{
+  "mcpServers": {
+    "filesystem-guarded": {
+      "command": "python",
+      "args": [
+        "/path/to/al3x38-intent-guard/examples/mcp_guard_bridge.py",
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/path/to/workspace"
+      ]
+    }
+  }
+}
+```
+
+#### Б. Запуск стека Docker Compose + Prometheus + Grafana одной командой (`deploy/docker-compose.yml`)
+Разверните демон сопроцессора, HTTP-шлюз безопасности `GuardedLLMProxy` (`:8088`), Prometheus (`:9090`) и Grafana (`:3000`) с готовым дашбордом из 6 панелей:
+```bash
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+* **Дашборд Grafana:** `http://127.0.0.1:3000` (логин/пароль `admin` / `admin`, дашборд `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
+* **Защищённый LLM / Ollama прокси:** `http://127.0.0.1:8088` (проксирует чистые запросы на `AL3X38_UPSTREAM_URL`)
+* **Метрики Prometheus:** `http://127.0.0`
+
 ## Что нового в v1.5.3 (Ядерный фаервол WFP / eBPF-XDP, экспорт Prometheus `/metrics` и Red-Team бенчмарк)
 
 Релиз **v1.5.3** добавляет ядерную фильтрацию сетевых пакетов, экспорт метрик Prometheus без сторонних зависимостей, защиту от дублирования окон HUD и воспроизводимый Red-Team бенчмарк (`88` публичных символов в [`API_REFERENCE.md`](API_REFERENCE.md)):

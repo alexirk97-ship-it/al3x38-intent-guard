@@ -327,6 +327,36 @@ The coprocessor persists session trust scores, reference goal vectors, 4D cognit
 * **Automatic Failover & Replication Recovery (`ResilientStateStore`):**
   * Enabled by default (`auto_resilient_connectors = true`), `ResilientStateStore` wraps the primary database with retry backoff and local fallback failover. If PostgreSQL or MySQL becomes temporarily unreachable, protection continues uninterrupted and pending session updates are flushed back to the primary DB upon recovery (`self_diagnose_and_heal` / `watchdog`).
 
+### 11. MCP Guardrail Bridge (Claude Desktop / Cursor) & Docker Compose + Grafana Stack
+
+#### A. Securing MCP Servers (`examples/mcp_guard_bridge.py`)
+Wrap any `stdio` MCP server in your client configuration (Claude Desktop, Cursor, Windsurf) so `al3x38-intent-guard` inspects `tools/list` for poisoned descriptions, blocks dangerous `tools/call` arguments (`-32001`), and redacts secret leaks in tool outputs (`-32002`):
+```json
+{
+  "mcpServers": {
+    "filesystem-guarded": {
+      "command": "python",
+      "args": [
+        "/path/to/al3x38-intent-guard/examples/mcp_guard_bridge.py",
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/path/to/workspace"
+      ]
+    }
+  }
+}
+```
+
+#### B. One-Command Enterprise Monitoring Stack (`deploy/docker-compose.yml`)
+Launch the OS Security Co-Processor daemon, `GuardedLLMProxy` (`:8088`), Prometheus (`:9090`), and Grafana (`:3000`, pre-provisioned with the 6-panel `AL3X38 Intent Guard` dashboard) in a single command:
+```bash
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+* **Grafana Dashboard:** `http://127.0.0.1:3000` (default login `admin` / `admin`, dashboard `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
+* **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
+* **Prometheus Metrics:** `http://127.0.0`
+
 ## What's New in v1.5.3 (WFP / eBPF-XDP Kernel Firewall, Prometheus `/metrics` & Red-Team Benchmark)
 
 **v1.5.3** brings kernel-level packet filtering, zero-dependency Prometheus telemetry, single-instance operator windows, and reproducible Red-Team verification (`88` exported symbols in [`API_REFERENCE.md`](API_REFERENCE.md)):
