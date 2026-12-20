@@ -185,7 +185,7 @@ class KernelFirewallManager:
                     return KernelRuleResult(norm, block, "wfp", True, killed, detail)
             ok_netsh = self._apply_netsh_rule(norm, block)
             return KernelRuleResult(norm, block, "netsh" if ok_netsh else "userspace_only", ok_netsh, killed, "netsh_advfirewall" if ok_netsh else "userspace_state_only")
-        if self.prefer_kernel and Path(self.bpf_pin_path).exists() and "/" not in norm:
+        if self.prefer_kernel and self._has_bpf_pin() and "/" not in norm:
             ok_bpf, detail = self._apply_ebpf_map_rule(norm, block)
             if ok_bpf:
                 return KernelRuleResult(norm, block, "ebpf_xdp", True, killed, detail)
