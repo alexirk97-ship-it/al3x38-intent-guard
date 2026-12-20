@@ -130,14 +130,14 @@ class PrometheusMetricsServer:
 
     async def _handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
-            raw_line = await asyncio.wait_for(reader.readline(), timeout=2.0)
+            raw_line = await asyncio.wait_for(reader.readline(), timeout=5.0)
             if not raw_line:
                 return
             parts = raw_line.decode("utf-8", errors="replace").strip().split()
             path = parts[1] if len(parts) >= 2 else "/"
             auth_hdr = ""
             while True:
-                hdr = await asyncio.wait_for(reader.readline(), timeout=1.0)
+                hdr = await asyncio.wait_for(reader.readline(), timeout=5.0)
                 if not hdr or hdr in (b"\r\n", b"\n"):
                     break
                 k, _, v = hdr.decode("utf-8", errors="replace").partition(":")

@@ -108,7 +108,10 @@ class KernelFirewallManager:
             return "netsh" if platform.system().lower() == "windows" else "iptables"
         if platform.system().lower() == "windows":
             return "wfp" if self._check_wfp_dll() else "netsh"
-        return "ebpf_xdp" if Path(self.bpf_pin_path).exists() else "iptables"
+        try:
+            return "ebpf_xdp" if Path(self.bpf_pin_path).exists() else "iptables"
+        except OSError:
+            return False
 
     def _check_wfp_dll(self) -> bool:
         if self._wfp_available is not None:
