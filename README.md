@@ -355,7 +355,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ```
 * **Grafana Dashboard:** `http://127.0.0.1:3000` (default login `admin` / `admin`, dashboard `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
 * **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
-* **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0`)
+* **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
 
 ## What's New in v1.5.3 (WFP / eBPF-XDP Kernel Firewall, Prometheus `/metrics` & Red-Team Benchmark)
 
