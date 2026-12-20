@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: AL3X38
+    folder: AL3X38 Security
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards

@@ -398,7 +398,7 @@ asyncio.run(main())
 * **Экспорт метрик Prometheus `/metrics` (`PrometheusMetricsServer`):** встроенный `asyncio` HTTP-сервер (`127.0.0.1:9108/metrics` по умолчанию, CLI-команда `al3x38-guard metrics`), отдающий телеметрию ядра и демона в формате `Prometheus Text Exposition Format 0.0.4` без сторонних библиотек.
 * **Одиночные двуязычные окна HUD (`RU / EN`):** повторное нажатие «Сеть / DDoS» или «Списки (Б/Ч)» поднимает существующее окно на передний план без дублей, отображает локализованную причину блокировки IP, поднимает внешние активные соединения наверх списка и сохраняет позицию прокрутки.
 * **Воспроизводимый Red-Team бенчмарк (`examples/benchmark_redteam.py`):** проверяет 20 двуязычных сценариев атак и штатных диалогов (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
-* **Внешний HTTP-прокси безопасности и контейнер (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** готовый шлюз без зависимостей перед Ollama/OpenAI/MCP и sidecar-образ для Docker/Kubernetes; настройка секции `[prometheus]` (`enabled`, `host`, `port`, `token` для Bearer-защиты) и флага `kernel_firewall_enabled = true` прямо в `policy.toml`.
+* **Внешний HTTP-прокси безопасности и контейнер (`examples/mcp_guard_bridge.py`, `examples/guarded_llm_proxy.py`, `deploy/docker-compose.yml` + Grafana дашборд):** готовый шлюз без зависимостей перед Ollama/OpenAI/MCP и sidecar-образ для Docker/Kubernetes; настройка секции `[prometheus]` (`enabled`, `host`, `port`, `token` для Bearer-защиты) и флага `kernel_firewall_enabled = true` прямо в `policy.toml`.
 
 ## Что нового в v1.5.2 (Сетевой периметр L4/L7, контроль сокетов, квантильная калибровка и двуязычный HUD)
 

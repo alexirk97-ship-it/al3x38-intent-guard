@@ -16,7 +16,8 @@ This directory contains runnable integration recipes, framework adapters, and CP
 4. **`test_conscience_compass.py`** - Differential semantic axes (D, L, S), polite manipulation detection, and redemption gradient.
 5. **`test_cognitive_matrix_and_sql.py`** - 4D Cognitive Decision Matrix (`D`, `L`, `R`, `O`), self-reflection before answering, and SQLite persistence.
 6. **`benchmark_redteam.py`** - Reproducible bilingual (`EN + RU`) Red-Team security benchmark evaluating prompt injections, tool poisoning, path traversal, secret leaks, UTF-32 steganography/homoglyphs, and benign dialogues (`Precision`, `Recall`, `F1-Score`, `FPR`, `p50/p95` latency).
-7. **`guarded_llm_proxy.py`** - Zero-dependency `asyncio` HTTP security gateway (`GuardedLLMProxy`) for Ollama, OpenAI-compatible servers, and MCP agents (`AL3X38_UPSTREAM_URL`, `AL3X38_PROXY_PORT`).
+7. **`mcp_guard_bridge.py`** - Zero-dependency JSON-RPC 2.0 `stdio` guardrail bridge (`MCPGuardBridge`) for Claude Desktop, Cursor, and local MCP servers (blocks tool poisoning in `tools/list`, dangerous `tools/call` arguments, and secret leaks in tool outputs).
+8. **`guarded_llm_proxy.py`** - Zero-dependency `asyncio` HTTP security gateway (`GuardedLLMProxy`) for Ollama, OpenAI-compatible servers, and MCP agents (`AL3X38_UPSTREAM_URL`, `AL3X38_PROXY_PORT`).
 
 ## Sample CPU Latency Benchmark (`v1.5.3` - Linux vs. Windows)
 

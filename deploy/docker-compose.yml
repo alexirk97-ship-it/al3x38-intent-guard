@@ -1,0 +1,63 @@
+services:
+  intent-guard:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: al3x38-intent-guard
+    restart: unless-stopped
+    environment:
+      AL3X38_GUARD_HOME: /var/lib/al3x38-intent-guard
+    volumes:
+      - guard_state:/var/lib/al3x38-intent-guard
+    ports:
+      - "127.0.0.1:9108:9108"
+
+  llm-proxy:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: al3x38-llm-proxy
+    restart: unless-stopped
+    command: ["python", "examples/guarded_llm_proxy.py"]
+    environment:
+      AL3X38_UPSTREAM_URL: ${AL3X38_UPSTREAM_URL:-http://docker.internal}
+      AL3X38_PROXY_HOST: 0.0.0.0
+      AL3X38_PROXY_PORT: "8088"
+    ports:
+      - "127.0.0.1:8088:8088"
+    depends_on:
+      - intent-guard
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: al3x38-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - intent-guard
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: al3x38-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  guard_state:
+  prom_data:
+  grafana_data:
