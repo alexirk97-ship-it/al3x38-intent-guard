@@ -103,6 +103,12 @@ class KernelFirewallManager:
         self._wfp_filter_ids: dict[str, list[int]] = {}
         self._wfp_available: bool | None = None
 
+    def _has_bpf_pin(self) -> bool:
+        try:
+            return Path(self.bpf_pin_path).exists()
+        except OSError:
+            return False
+
     def probe_backend(self) -> FirewallBackendKind:
         if not self.prefer_kernel:
             return "netsh" if platform.system().lower() == "windows" else "iptables"
