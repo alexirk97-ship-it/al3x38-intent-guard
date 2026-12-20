@@ -1,0 +1,116 @@
+{
+  "uid": "al3x38-intent-guard-v153",
+  "title": "AL3X38 Intent Guard - OS & AI Security Coprocessor",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "System Health (1=OK)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "al3x38_guard_healthy"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "C++20 SIMD ALU Active",
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "al3x38_guard_native_alu_active"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Blocked IPs / CIDRs",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "al3x38_guard_blocked_hosts_total"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Mean Session Trust",
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "al3x38_guard_sessions_mean_trust"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Host CPU & RAM Load Ratio",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "al3x38_guard_cpu_load_ratio",
+          "legendFormat": "CPU"
+        },
+        {
+          "expr": "al3x38_guard_ram_used_ratio",
+          "legendFormat": "RAM"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Daemon RSS Memory (MB) & Transactions",
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "al3x38_guard_self_rss_mb",
+          "legendFormat": "RSS MB"
+        },
+        {
+          "expr": "al3x38_guard_transactions_total",
+          "legendFormat": "Transactions"
+        }
+      ]
+    }
+  ]
+}
