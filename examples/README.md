@@ -25,7 +25,7 @@ Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 | Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | `v1.5.3` Linux (C++20 `.so`) | `v1.5.3` Windows (C++20 `.dll`) |
 | :--- | :---: | :---: | :---: | :---: |
 | **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | `0.090 ms` (`13,800 ops/s`) | **`0.076 ms` (`1,380.5 ops/s`)** | **`0.044 ms` (`2,707.1 ops/s`)** |
-| **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms` (`13,384.6 ops/s`)** | **`0.084 ms` (`11,986.5 ops/s`)** |
+| **Tier-1 / DDoS Flood Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms` (`13,384.6 ops/s`)** | **`0.084 ms` (`11,986.5 ops/s`)** |
 | **Cold Path (Core Math Overhead, p50)** | `0.023 ms` | `0.093 ms` (`2,491 ops/s`) | **`0.080 ms` (`6,718.0 ops/s`)** | **`0.045 ms` (`2,649.1 ops/s`)** |
 | **4D Gram-Schmidt Basis (`384-dim`)** | Not available (2D only) | `0.037 ms` (`26,900 ops/s`) | **`0.037 ms` (`26,900 ops/s`)** | Machine-precision orthogonality (`~1e-17`) |
 | **Vinogradov Phase Coherence** | Not available | `0.027 ms` (`37,100 ops/s`) | **`0.027 ms` (`37,100 ops/s`)** | Detects erratic drift & repetitive stubs |

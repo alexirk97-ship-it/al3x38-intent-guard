@@ -549,9 +549,9 @@ Measured on CPU (`Python 3.12`, 384-dim `numpy` vector math, `p50` latency via `
 
 | Execution Path | `v1.4.0` (C++20 + NumPy) | `v1.5.3` Linux (C++20 `.so`) | `v1.5.3` Windows (C++20 `.dll`) | Notes |
 | :--- | :---: | :---: | :---: | :--- |
-| **Warm Path (LRU Clean Cache Hit, p50)** | `0.090 ms` (`13,800 ops/s`) | **`0.044 ms`** (`0 ops/s`) | **`0.044 ms`** (`0 ops/s`) | SHA-256 $O(1)$ cache hit + full 10-stage verification |
-| **Tier-1 / Threat Quarantine Block (p50)** | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms`** (`0 ops/s`) | **`0.044 ms`** (`0 ops/s`) | Instant regex / isolated threat-cache rejection $O(1)$ |
-| **Cold Path (Core Math Overhead, p50)** | `0.093 ms` (`2,491 ops/s`) | **`0.050 ms`** (`0 ops/s`) | **`0.045 ms`** (`0 ops/s`) | Pure guardrail overhead excluding external model inference |
+| **Warm Path (LRU Clean Cache Hit, p50)** | `0.090 ms` (`13,800 ops/s`) | **`0.044 ms`** (`20,833.3 ops/s`) | **`0.044 ms`** (`21,276.6 ops/s`) | SHA-256 $O(1)$ cache hit + full 10-stage verification |
+| **Tier-1 / DDoS Flood Quarantine Block (p50)** | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms`** (`23,809.5 ops/s`) | **`0.044 ms`** (`22,727.3 ops/s`) | Instant regex / isolated threat-cache rejection $O(1)$ |
+| **Cold Path (Core Math Overhead, p50)** | `0.093 ms` (`2,491 ops/s`) | **`0.050 ms`** (`21,739.1 ops/s`) | **`0.045 ms`** (`21,739.1 ops/s`) | Pure guardrail overhead excluding external model inference |
 
 Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 
