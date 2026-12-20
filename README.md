@@ -337,7 +337,6 @@ The coprocessor persists session trust scores, reference goal vectors, 4D cognit
 * **Single-Instance Bilingual HUD Windows (`RU / EN`):** Prevents duplicate `Network / DDoS` or `Whitelist / Blacklist` popups, displays localized block reasons, prioritizes external active sockets at the top, and preserves scroll position during live refresh.
 * **Reproducible Red-Team Security Benchmark (`examples/benchmark_redteam.py`):** Evaluates 20 adversarial and benign bilingual scenarios (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
 * **Drop-In HTTP Guard Proxy & Sidecar Container (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** Zero-dependency `asyncio` security gateway for Ollama/OpenAI/MCP endpoints plus a ready-to-build sidecar image; configure `[prometheus]` (`enabled`, `host`, `port`, `token` for Bearer auth) and `kernel_firewall_enabled = true` directly in `policy.toml`.
-* **Drop-In HTTP Guard Proxy & Sidecar Container (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** Zero-dependency `asyncio` security gateway for Ollama/OpenAI/MCP endpoints plus a ready-to-build sidecar image; configure `[prometheus]` (`enabled`, `host`, `port`, `token` for Bearer auth) and `kernel_firewall_enabled = true` directly in `policy.toml`.
 
 ## What's New in v1.5.2 (L4/L7 Network Perimeter, Socket Payload Inspection, Quantile Calibration & Dual-Language HUD)
 **v1.5.2** extends `OSCoprocessor` and the Desktop HUD with deterministic L4/L7 network perimeter protection, kernel TCP table telemetry, socket payload filtering, and bilingual (`RU` / `EN`) operator controls (see [`API_REFERENCE.md`](API_REFERENCE.md) for the complete index of all 82 exported symbols):
@@ -561,7 +560,8 @@ Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 * **PyPI:** [al3x38-intent-guard](https://pypi.org/project/al3x38-intent-guard/)
 * **Raspberry Pi Mirror (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/
 * **Integration Recipes & Examples:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/tree/main/examples
-* **Complete Public API Reference:** [API_REFERENCE.md](API_REFERENCE.md)
+* **Complete Public API Reference (EN):** [API_REFERENCE.md](API_REFERENCE.md)
+* **Complete Public API Reference (RU):** [API_REFERENCE_RU.md](API_REFERENCE_RU.md)
 * **Architecture Invariants:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/ARCHITECTURE.md
 * **Technical Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Technical Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md

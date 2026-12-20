@@ -399,7 +399,6 @@ asyncio.run(main())
 * **Одиночные двуязычные окна HUD (`RU / EN`):** повторное нажатие «Сеть / DDoS» или «Списки (Б/Ч)» поднимает существующее окно на передний план без дублей, отображает локализованную причину блокировки IP, поднимает внешние активные соединения наверх списка и сохраняет позицию прокрутки.
 * **Воспроизводимый Red-Team бенчмарк (`examples/benchmark_redteam.py`):** проверяет 20 двуязычных сценариев атак и штатных диалогов (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
 * **Внешний HTTP-прокси безопасности и контейнер (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** готовый шлюз без зависимостей перед Ollama/OpenAI/MCP и sidecar-образ для Docker/Kubernetes; настройка секции `[prometheus]` (`enabled`, `host`, `port`, `token` для Bearer-защиты) и флага `kernel_firewall_enabled = true` прямо в `policy.toml`.
-* **Внешний HTTP-прокси безопасности и контейнер (`examples/guarded_llm_proxy.py`, `deploy/Dockerfile`):** готовый шлюз без зависимостей перед Ollama/OpenAI/MCP и sidecar-образ для Docker/Kubernetes; настройка секции `[prometheus]` (`enabled`, `host`, `port`, `token` для Bearer-защиты) и флага `kernel_firewall_enabled = true` прямо в `policy.toml`.
 
 ## Что нового в v1.5.2 (Сетевой периметр L4/L7, контроль сокетов, квантильная калибровка и двуязычный HUD)
 
@@ -647,7 +646,8 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 * **Страница пакета на PyPI:** [al3x38-intent-guard](https://pypi.org/project/al3x38-intent-guard/)
 * **Зеркало для Raspberry Pi (piwheels):** https://www.piwheels.org/project/al3x38-intent-guard/
 * **Примеры и рецепты интеграции:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/tree/main/examples
-* **Полный справочник публичных API:** [API_REFERENCE.md](API_REFERENCE.md)
+* **Полный справочник публичных API (RU):** [API_REFERENCE_RU.md](API_REFERENCE_RU.md)
+* **Полный справочник публичных API (EN):** [API_REFERENCE.md](API_REFERENCE.md)
 * **Архитектурные инварианты:** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/ARCHITECTURE.md
 * **Техническая спецификация Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Техническая спецификация Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md
