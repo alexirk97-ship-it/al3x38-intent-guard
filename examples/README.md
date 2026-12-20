@@ -22,7 +22,7 @@ This directory contains runnable integration recipes, framework adapters, and CP
 
 Run `python examples/benchmark_latency.py` on your hardware to reproduce:
 
-| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | `v1.5.2` Linux (C++20 `.so`) | `v1.5.2` Windows (C++20 `.dll`) |
+| Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | `v1.5.3` Linux (C++20 `.so`) | `v1.5.3` Windows (C++20 `.dll`) |
 | :--- | :---: | :---: | :---: | :---: |
 | **Warm Path (LRU Cache Hit, p50)** | `0.021 ms` (`46,180 ops/s`) | `0.090 ms` (`13,800 ops/s`) | **`0.076 ms` (`1,380.5 ops/s`)** | **`0.044 ms` (`2,707.1 ops/s`)** |
 | **Tier-1 / Threat Quarantine Block (p50)** | `0.029 ms` (`34,480 ops/s`) | `0.044 ms` (`21,646 ops/s`) | **`0.045 ms` (`13,384.6 ops/s`)** | **`0.084 ms` (`11,986.5 ops/s`)** |
