@@ -17,4 +17,5 @@ debug_symbols/
 node_modules/
 .coverage*
 !packages/
-!packages/**
+packages/node/node_modules/
+packages/node/dist/
