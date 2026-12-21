@@ -16,3 +16,5 @@ env/
 debug_symbols/
 node_modules/
 .coverage*
+!packages/
+!packages/**
