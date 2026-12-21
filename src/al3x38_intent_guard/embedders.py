@@ -239,6 +239,12 @@ class OfflineFastEmbedder:
             except TypeError:
                 kwargs.pop("local_files_only", None)
                 eng = TextEmbedding(**kwargs)  # type: ignore[arg-type]
+            except Exception as dl_err:
+                if "429" in str(dl_err) or "Could not load model" in str(dl_err):
+                    os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
+                    eng = TextEmbedding(**kwargs)  # type: ignore[arg-type]
+                else:
+                    raise
             if len(_MODEL_SINGLETON_POOL) >= 2:
                 _MODEL_SINGLETON_POOL.clear()
             _MODEL_SINGLETON_POOL[pool_key] = eng
