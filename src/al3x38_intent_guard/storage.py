@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import sqlite3
-import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -104,28 +103,18 @@ class JsonFileStateStore:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             payload = {"version": "1.5.5", "sessions": self._sessions}
             data = json.dumps(payload, ensure_ascii=False, indent=2)
-            fd, tmp_name = tempfile.mkstemp(
-                prefix=".ig_state_", dir=str(self.path.parent)
-            )
+            tmp_path = self.path.with_suffix(self.path.suffix + ".tmp")
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                with open(tmp_path, "w", encoding="utf-8") as f:
                     f.write(data)
                     f.flush()
-                    os.fsync(f.fileno())
-                for _attempt in range(5):
-                    try:
-                        os.replace(tmp_name, self.path)
-                        break
-                    except PermissionError:
-                        if _attempt == 4:
-                            raise
-                        time.sleep(0.01)
-                self._dirty = False
-                self._last_flush = time.monotonic()
-            except Exception:
-                if os.path.exists(tmp_name):
-                    os.remove(tmp_name)
-                raise
+                os.replace(tmp_path, self.path)
+            except OSError:
+                if tmp_path.exists():
+                    tmp_path.unlink(missing_ok=True)
+                self.path.write_text(data, encoding="utf-8")
+            self._dirty = False
+            self._last_flush = time.monotonic()
 
     async def flush(self) -> None:
         if self._dirty:

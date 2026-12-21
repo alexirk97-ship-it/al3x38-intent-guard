@@ -30,7 +30,16 @@ def default_state_dir() -> Path:
         except Exception:
             is_admin = False
         base = (os.environ.get("ProgramData") if is_admin else os.environ.get("LOCALAPPDATA")) or str(Path.home() / "AppData" / "Local")
-        return Path(base) / "al3x38-intent-guard"
+        cand = Path(base) / "al3x38-intent-guard"
+        try:
+            cand.mkdir(parents=True, exist_ok=True)
+            _pr = cand / ".write_probe.tmp"
+            _pr.write_text("1", encoding="utf-8")
+            _pr.unlink(missing_ok=True)
+            return cand
+        except OSError:
+            import tempfile
+            return Path(tempfile.gettempdir()) / "al3x38-intent-guard"
     if os.geteuid() == 0 if hasattr(os, "geteuid") else False:
         return Path("/etc/al3x38-intent-guard")
     return Path.home() / ".config" / "al3x38-intent-guard"
@@ -40,6 +49,7 @@ async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor,
     watcher = PolicyWatcher(state_dir / "policy.toml", create_default=True)
     pol = watcher.current
     cfg = GuardConfig(
+        state_file=str(state_dir / "intent_guard_state.json"),
         max_semantic_drift=pol.max_semantic_drift,
         min_harmony_threshold=pol.min_harmony_threshold,
         blocked_modules=pol.blocked_modules,
