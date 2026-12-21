@@ -14,3 +14,4 @@ venv/
 env/
 *.json
 debug_symbols/
+node_modules/

@@ -101,6 +101,7 @@ from .router import (
 )
 from .runtime_guard import RuntimeMonitoringGuard, WatchContext
 from .storage import (
+    AsyncSQLStateStore,
     JsonFileStateStore,
     MemoryStateStore,
     RedisStateStore,
@@ -110,7 +111,7 @@ from .storage import (
     StateStore,
 )
 
-__version__ = "1.5.4"
+__version__ = "1.5.5"
 
 __all__ = [
     "DEFAULT_INJECTION_PATTERNS",
@@ -167,6 +168,7 @@ __all__ = [
     "DeterministicHashEmbedder",
     "ResilientEmbedder",
     "ResilientStateStore",
+    "AsyncSQLStateStore",
     "SQLStateStore",
     "ShardedLockPool",
     "StateStore",

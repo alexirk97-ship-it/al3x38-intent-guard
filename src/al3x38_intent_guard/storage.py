@@ -314,13 +314,18 @@ class SQLStateStore:
         resilient: bool = True,
     ) -> StateStore:
         """Auto-detects SQLite, PostgreSQL, or MySQL DSN and wraps in ResilientStateStore."""
+        import importlib.util
         from urllib.parse import urlparse
-
         low = dsn.strip().lower()
         if low.startswith(("redis://", "rediss://")):
             base: StateStore = RedisStateStore.from_url(dsn)
+        elif low.startswith("postgresql+asyncpg://"):
+            base = AsyncSQLStateStore.from_asyncpg(dsn, table_name=table_name)
         elif low.startswith(("postgres://", "postgresql://")):
-            base = cls.from_postgres(dsn, table_name=table_name)
+            base = AsyncSQLStateStore.from_asyncpg(dsn, table_name=table_name) if importlib.util.find_spec("asyncpg") else cls.from_postgres(dsn, table_name=table_name)
+        elif low.startswith("mysql+aiomysql://"):
+            u = urlparse(dsn.replace("mysql+aiomysql://", "mysql://", 1))
+            base = AsyncSQLStateStore.from_aiomysql(host=u.hostname or "127.0.0.1", port=u.port or 3306, user=u.username or "root", password=u.password or "", db=(u.path or "/intent_guard").lstrip("/") or "intent_guard", table_name=table_name)
         elif low.startswith("mysql://"):
             u = urlparse(dsn)
             base = cls.from_mysql(
@@ -479,3 +484,111 @@ class ResilientStateStore:
         except Exception:
             self.degraded = True
             return False
+
+
+class AsyncSQLStateStore:
+    """Native non-blocking SQL StateStore backed by asyncpg (PostgreSQL) or aiomysql (MySQL)."""
+
+    def __init__(self, pool_factory: Callable[[], Any], dialect: str = "postgres", table_name: str = "intent_guard_sessions") -> None:
+        if dialect not in ("postgres", "mysql"):
+            raise ValueError("dialect must be 'postgres' or 'mysql'")
+        if not table_name.replace("_", "").isalnum():
+            raise ValueError("Invalid SQL table_name")
+        self.pool_factory, self.dialect, self.table_name = pool_factory, dialect, table_name
+        self._pool: Any = None
+        self._pool_loop_id: int | None = None
+        self._lock: asyncio.Lock | None = None
+        self._lock_loop_id: int | None = None
+
+    async def _ensure_pool(self) -> Any:
+        lid = id(asyncio.get_running_loop())
+        if self._pool is not None and self._pool_loop_id == lid:
+            return self._pool
+        if self._lock is None or self._lock_loop_id != lid:
+            self._lock, self._lock_loop_id = asyncio.Lock(), lid
+        async with self._lock:
+            if self._pool is not None and self._pool_loop_id == lid:
+                return self._pool
+            pool = await self.pool_factory()
+            ddl = f"CREATE TABLE IF NOT EXISTS {self.table_name} (session_id VARCHAR(255) PRIMARY KEY, payload_json TEXT NOT NULL, updated_at DOUBLE PRECISION NOT NULL)"
+            async with pool.acquire() as conn:
+                if self.dialect == "postgres":
+                    await conn.execute(ddl)
+                else:
+                    async with conn.cursor() as cur:
+                        await cur.execute(ddl)
+                    await conn.commit()
+            self._pool, self._pool_loop_id = pool, lid
+            return pool
+
+    async def load_session(self, session_id: str) -> dict[str, Any] | None:
+        pool = await self._ensure_pool()
+        async with pool.acquire() as conn:
+            if self.dialect == "postgres":
+                row = await conn.fetchrow(f"SELECT payload_json FROM {self.table_name} WHERE session_id = $1", session_id)  # nosec B608
+            else:
+                async with conn.cursor() as cur:
+                    await cur.execute(f"SELECT payload_json FROM {self.table_name} WHERE session_id = %s", (session_id,))  # nosec B608
+                    row = await cur.fetchone()
+        if not row:
+            return None
+        raw = row[0] if not isinstance(row, dict) else row.get("payload_json")
+        data = json.loads(raw) if isinstance(raw, str) else None
+        return dict(data) if isinstance(data, dict) else None
+
+    async def save_session(self, session_id: str, payload: dict[str, Any]) -> None:
+        pool = await self._ensure_pool()
+        raw_json, now = json.dumps(payload, ensure_ascii=False), time.time()
+        async with pool.acquire() as conn:
+            if self.dialect == "postgres":
+                await conn.execute(f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) VALUES ($1, $2, $3) ON CONFLICT (session_id) DO UPDATE SET payload_json = EXCLUDED.payload_json, updated_at = EXCLUDED.updated_at", session_id, raw_json, now)  # nosec B608
+            else:
+                async with conn.cursor() as cur:
+                    await cur.execute(f"INSERT INTO {self.table_name} (session_id, payload_json, updated_at) VALUES (%s, %s, %s) ON DUPLICATE KEY UPDATE payload_json = VALUES(payload_json), updated_at = VALUES(updated_at)", (session_id, raw_json, now))  # nosec B608
+                await conn.commit()
+
+    async def delete_session(self, session_id: str) -> None:
+        pool = await self._ensure_pool()
+        async with pool.acquire() as conn:
+            if self.dialect == "postgres":
+                await conn.execute(f"DELETE FROM {self.table_name} WHERE session_id = $1", session_id)  # nosec B608
+            else:
+                async with conn.cursor() as cur:
+                    await cur.execute(f"DELETE FROM {self.table_name} WHERE session_id = %s", (session_id,))  # nosec B608
+                await conn.commit()
+
+    async def count_sessions(self) -> int:
+        pool = await self._ensure_pool()
+        async with pool.acquire() as conn:
+            if self.dialect == "postgres":
+                row = await conn.fetchrow(f"SELECT COUNT(*) FROM {self.table_name}")  # nosec B608
+            else:
+                async with conn.cursor() as cur:
+                    await cur.execute(f"SELECT COUNT(*) FROM {self.table_name}")  # nosec B608
+                    row = await cur.fetchone()
+        return int(row[0]) if row else 0
+
+    async def close(self) -> None:
+        if self._pool is not None:
+            for m in ("close", "wait_closed"):
+                fn = getattr(self._pool, m, None)
+                if callable(fn):
+                    r = fn()
+                    if asyncio.iscoroutine(r):
+                        await r
+            self._pool = self._pool_loop_id = None
+
+    @classmethod
+    def from_asyncpg(cls, dsn: str, table_name: str = "intent_guard_sessions", min_size: int = 2, max_size: int = 20) -> AsyncSQLStateStore:
+        clean = dsn.replace("postgresql+asyncpg://", "postgresql://", 1)
+        async def _fac() -> Any:
+            import asyncpg  # type: ignore[import-not-found]
+            return await asyncpg.create_pool(clean, min_size=min_size, max_size=max_size)
+        return cls(_fac, "postgres", table_name)
+
+    @classmethod
+    def from_aiomysql(cls, host: str = "127.0.0.1", port: int = 3306, user: str = "root", password: str = "", db: str = "intent_guard", table_name: str = "intent_guard_sessions", minsize: int = 2, maxsize: int = 20) -> AsyncSQLStateStore:
+        async def _fac() -> Any:
+            import aiomysql  # type: ignore[import-not-found]
+            return await aiomysql.create_pool(host=host, port=port, user=user, password=password, db=db, minsize=minsize, maxsize=maxsize)
+        return cls(_fac, "mysql", table_name)
