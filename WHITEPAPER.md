@@ -273,4 +273,4 @@ To support high-throughput production deployments without heavy external depende
 
 1. **MCP JSON-RPC 2.0 Security Bridge (`examples/mcp_guard_bridge.py`):** Transparent `stdio` proxy sanitizing `tools/list` metadata against Tool Poisoning, blocking dangerous `tools/call` arguments (`-32001`), and redacting secret leaks in tool outputs (`-32002`).
 2. **Native Non-Blocking SQL Pools (`AsyncSQLStateStore`):** Loop-safe `asyncpg` (PostgreSQL) and `aiomysql` (MySQL/MariaDB) connection pools (`pip install al3x38-intent-guard[async-sql]`) with automatic DSN routing in `SQLStateStore.from_dsn`.
-3. **TypeScript / Node.js SDK (`packages/node/` — `@al3x38/intent-guard`):** Zero-runtime-dependency TS/Node.js guardrail client (`Tier-0` Unicode/homoglyphs, `Tier-1` injections/secrets, `Tier-3` tool checks) and CLI MCP wrapper (`al3x38-intent-guard-mcp`).
+3. **TypeScript / Node.js SDK (`packages/node/` — `al3x38-intent-guard`):** Zero-runtime-dependency TS/Node.js guardrail client (`Tier-0` Unicode/homoglyphs, `Tier-1` injections/secrets, `Tier-3` tool checks) and CLI MCP wrapper (`al3x38-intent-guard-mcp`).

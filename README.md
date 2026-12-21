@@ -365,7 +365,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ## What's New in v1.5.5 (Native Async SQL Pools & TypeScript / Node.js SDK)
 
 * **Native Non-Blocking SQL Pools (`AsyncSQLStateStore` - `asyncpg` & `aiomysql`):** High-throughput async PostgreSQL and MySQL connection pools (`pip install al3x38-intent-guard[async-sql]`) with automatic DSN routing in `SQLStateStore.from_dsn`.
-* **TypeScript / Node.js SDK & MCP Bridge (`packages/node/` - `@al3x38/intent-guard`):** Zero-runtime-dependency TS/Node.js guardrail client (`Tier-0` Unicode/homoglyphs, `Tier-1` injections/secrets, `Tier-3` tool checks) and JSON-RPC 2.0 `stdio` MCP wrapper (`al3x38-intent-guard-mcp`).
+* **TypeScript / Node.js SDK & MCP Bridge (`packages/node/` - `al3x38-intent-guard`):** Zero-runtime-dependency TS/Node.js guardrail client (`Tier-0` Unicode/homoglyphs, `Tier-1` injections/secrets, `Tier-3` tool checks) and JSON-RPC 2.0 `stdio` MCP wrapper (`al3x38-intent-guard-mcp`).
 
 ## What's New in v1.5.4 (MCP Guardrail Bridge, Docker Compose + Grafana & Non-Blocking HUD)
 

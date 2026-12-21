@@ -427,7 +427,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ## Что нового в v1.5.5 (Нативные async-пулы БД и TypeScript / Node.js SDK)
 
 * **Нативные неблокирующие пулы SQL (`AsyncSQLStateStore` - `asyncpg` и `aiomysql`):** высокопроизводительные асинхронные пулы соединений PostgreSQL и MySQL (`pip install al3x38-intent-guard[async-sql]`) с автомаршрутизацией в `SQLStateStore.from_dsn`.
-* **TypeScript / Node.js SDK и MCP-мост (`packages/node/` - `@al3x38/intent-guard`):** автономный TS/Node.js клиент без runtime-зависимостей (`Tier-0` стеганография/гомоглифы, `Tier-1` инъекции/секреты, `Tier-3` проверка аргументов) и JSON-RPC 2.0 `stdio` обёртка (`al3x38-intent-guard-mcp`).
+* **TypeScript / Node.js SDK и MCP-мост (`packages/node/` - `al3x38-intent-guard`):** автономный TS/Node.js клиент без runtime-зависимостей (`Tier-0` стеганография/гомоглифы, `Tier-1` инъекции/секреты, `Tier-3` проверка аргументов) и JSON-RPC 2.0 `stdio` обёртка (`al3x38-intent-guard-mcp`).
 
 ## Что нового в v1.5.4 (MCP-мост, стек Docker Compose + Grafana и плавный HUD)
 
