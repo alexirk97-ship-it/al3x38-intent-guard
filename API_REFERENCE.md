@@ -2,12 +2,13 @@
 
 **English** | [Русский](API_REFERENCE_RU.md)
 
-Generated from `al3x38_intent_guard.__all__` (**88 public symbols**).
+Generated from `al3x38_intent_guard.__all__` (**89 public symbols**).
 
 | Symbol | Kind | Parameters | Summary |
 | :--- | :---: | :--- | :--- |
 | `ActionVerdict` | Class | `(values)` | Final guardrail verdict (`ALLOW`, `BLOCK`, `NEED_APPROVAL`, `COURSE_CORRECTION`, `SUSPENDED`). |
 | `AdaptiveToolRouter` | Class | `(embedder, cfg, state_store)` | Unified task dispatcher across LLM probing, code audit, dialogue, and VM guard. |
+| `AsyncSQLStateStore` | Class | `(pool_factory, dialect, table_name)` | Native non-blocking SQL StateStore backed by `asyncpg` or `aiomysql` pools. |
 | `BalancePoleState` | Class | `(task_load, counterweight, center_of_mass, pivot_offset)` | Lever equilibrium state: task load, anchor counterweight, and center of mass. |
 | `BalanceResult` | Class | `(goal_alignment, conscience_alignment, phase_coherence, correction_deficit, ...)` | Result of preemptive action check against Goal and Conscience vectors. |
 | `ByteAnomalyResult` | Class | `(byte_entropy, invisible_ratio, invisible_count)` | Result of single-pass UTF-32 byte entropy and invisible character scan. |

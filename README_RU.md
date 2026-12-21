@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.5.4)
+## Как устроен конвейер защиты (v1.5.5)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -418,6 +418,11 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Дашборд Grafana:** `http://127.0.0.1:3000` (логин/пароль `admin` / `admin`, дашборд `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
 * **Защищённый LLM / Ollama прокси:** `http://127.0.0.1:8088` (проксирует чистые запросы на `AL3X38_UPSTREAM_URL`)
 * **Веб-интерфейс Prometheus и `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
+
+## Что нового в v1.5.5 (Нативные async-пулы БД и TypeScript / Node.js SDK)
+
+* **Нативные неблокирующие пулы SQL (`AsyncSQLStateStore` - `asyncpg` и `aiomysql`):** высокопроизводительные асинхронные пулы соединений PostgreSQL и MySQL (`pip install al3x38-intent-guard[async-sql]`) с автомаршрутизацией в `SQLStateStore.from_dsn`.
+* **TypeScript / Node.js SDK и MCP-мост (`packages/node/` - `@al3x38/intent-guard`):** автономный TS/Node.js клиент без runtime-зависимостей (`Tier-0` стеганография/гомоглифы, `Tier-1` инъекции/секреты, `Tier-3` проверка аргументов) и JSON-RPC 2.0 `stdio` обёртка (`al3x38-intent-guard-mcp`).
 
 ## Что нового в v1.5.4 (MCP-мост, стек Docker Compose + Grafana и плавный HUD)
 

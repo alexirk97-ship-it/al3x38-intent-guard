@@ -2,12 +2,13 @@
 
 [English](API_REFERENCE.md) | **Русский**
 
-Сформировано из `al3x38_intent_guard.__all__` (**88 публичных символов**).
+Сформировано из `al3x38_intent_guard.__all__` (**89 публичных символов**).
 
 | Символ | Тип | Параметры | Назначение |
 | :--- | :---: | :--- | :--- |
 | `ActionVerdict` | Класс | `(values)` | Итоговый вердикт защиты (`ALLOW`, `BLOCK`, `NEED_APPROVAL`, `COURSE_CORRECTION`, `SUSPENDED`). |
 | `AdaptiveToolRouter` | Класс | `(embedder, cfg, state_store)` | Единый маршрутизатор задач между калибровкой LLM, аудитом кода, диалогом и защитой VM. |
+| `AsyncSQLStateStore` | Класс | `(pool_factory, dialect, table_name)` | Нативное неблокирующее SQL-хранилище на базе пулов `asyncpg` или `aiomysql`. |
 | `BalancePoleState` | Класс | `(task_load, counterweight, center_of_mass, pivot_offset)` | Состояние рычага равновесия: нагрузка задачи, противовес эталона и центр масс. |
 | `BalanceResult` | Класс | `(goal_alignment, conscience_alignment, phase_coherence, correction_deficit, ...)` | Результат упреждающей проверки действия против вектора Цели и Совести. |
 | `ByteAnomalyResult` | Класс | `(byte_entropy, invisible_ratio, invisible_count)` | Результат UTF-32 анализа байтовой энтропии и невидимых символов. |

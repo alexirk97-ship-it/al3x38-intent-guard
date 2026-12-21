@@ -24,7 +24,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.5.4)
+## Defense Pipeline (v1.5.5)
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
@@ -356,6 +356,11 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Grafana Dashboard:** `http://127.0.0.1:3000` (default login `admin` / `admin`, dashboard `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
 * **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
 * **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
+
+## What's New in v1.5.5 (Native Async SQL Pools & TypeScript / Node.js SDK)
+
+* **Native Non-Blocking SQL Pools (`AsyncSQLStateStore` - `asyncpg` & `aiomysql`):** High-throughput async PostgreSQL and MySQL connection pools (`pip install al3x38-intent-guard[async-sql]`) with automatic DSN routing in `SQLStateStore.from_dsn`.
+* **TypeScript / Node.js SDK & MCP Bridge (`packages/node/` - `@al3x38/intent-guard`):** Zero-runtime-dependency TS/Node.js guardrail client (`Tier-0` Unicode/homoglyphs, `Tier-1` injections/secrets, `Tier-3` tool checks) and JSON-RPC 2.0 `stdio` MCP wrapper (`al3x38-intent-guard-mcp`).
 
 ## What's New in v1.5.4 (MCP Guardrail Bridge, Docker Compose + Grafana & Non-Blocking HUD)
 
