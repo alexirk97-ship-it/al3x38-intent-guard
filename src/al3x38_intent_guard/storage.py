@@ -102,7 +102,7 @@ class JsonFileStateStore:
     def _write_atomic(self) -> None:
         with self._io_lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"version": "1.5.1", "sessions": self._sessions}
+            payload = {"version": "1.5.5", "sessions": self._sessions}
             data = json.dumps(payload, ensure_ascii=False, indent=2)
             fd, tmp_name = tempfile.mkstemp(
                 prefix=".ig_state_", dir=str(self.path.parent)
@@ -112,7 +112,14 @@ class JsonFileStateStore:
                     f.write(data)
                     f.flush()
                     os.fsync(f.fileno())
-                os.replace(tmp_name, self.path)
+                for _attempt in range(5):
+                    try:
+                        os.replace(tmp_name, self.path)
+                        break
+                    except PermissionError:
+                        if _attempt == 4:
+                            raise
+                        time.sleep(0.01)
                 self._dirty = False
                 self._last_flush = time.monotonic()
             except Exception:

@@ -23,7 +23,13 @@ def default_state_dir() -> Path:
     if env_dir:
         return Path(env_dir)
     if platform.system().lower() == "windows":
-        base = os.environ.get("ProgramData") or str(Path.home() / "AppData" / "Local")
+        is_admin = False
+        try:
+            import ctypes
+            is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())  # type: ignore[attr-defined]
+        except Exception:
+            is_admin = False
+        base = (os.environ.get("ProgramData") if is_admin else os.environ.get("LOCALAPPDATA")) or str(Path.home() / "AppData" / "Local")
         return Path(base) / "al3x38-intent-guard"
     if os.geteuid() == 0 if hasattr(os, "geteuid") else False:
         return Path("/etc/al3x38-intent-guard")
