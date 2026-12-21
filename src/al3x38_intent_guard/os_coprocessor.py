@@ -269,6 +269,7 @@ class OSCoprocessor:
         self._auto_blocked_ips: set[str] = set()
         self.blocked_host_reasons: dict[str, str] = {}
         self.kernel_firewall = KernelFirewallManager()
+        self._pid_name_cache: dict[int, str] = {}
         self._last_network_alerts: deque[NetworkThreatAlert] = deque(maxlen=64)
 
     @classmethod
@@ -1134,6 +1135,58 @@ class OSCoprocessor:
         except ValueError:
             return False
 
+    def _resolve_pid_name(self, pid: int) -> str:
+        if pid <= 0:
+            return "System"
+        cached = self._pid_name_cache.get(pid)
+        if cached is not None:
+            return cached
+        name = ""
+        try:
+            if platform.system().lower() == "windows":
+                import ctypes
+                k32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+                h = k32.OpenProcess(0x1000, False, int(pid))
+                if h:
+                    try:
+                        buf = ctypes.create_unicode_buffer(512)
+                        sz = ctypes.c_ulong(512)
+                        if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz)):
+                            name = Path(buf.value).name
+                    finally:
+                        k32.CloseHandle(h)
+            else:
+                comm = Path(f"/proc/{pid}/comm")
+                if comm.is_file():
+                    name = comm.read_text(encoding="utf-8", errors="replace").strip()
+        except Exception:
+            name = ""
+        if not name and platform.system().lower() == "windows":
+            try:
+                import ctypes
+                class _PE32(ctypes.Structure):
+                    _fields_ = [("dwSize", ctypes.c_ulong), ("cntUsage", ctypes.c_ulong), ("th32ProcessID", ctypes.c_ulong), ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)), ("th32ModuleID", ctypes.c_ulong), ("cntThreads", ctypes.c_ulong), ("th32ParentProcessID", ctypes.c_ulong), ("pcPriClassBase", ctypes.c_long), ("dwFlags", ctypes.c_ulong), ("szExeFile", ctypes.c_wchar * 260)]
+                k32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+                snap = k32.CreateToolhelp32Snapshot(0x00000002, 0)
+                if snap != ctypes.c_void_p(-1).value:
+                    try:
+                        pe = _PE32()
+                        pe.dwSize = ctypes.sizeof(_PE32)
+                        ok = k32.Process32FirstW(snap, ctypes.byref(pe))
+                        while ok:
+                            p_id = int(pe.th32ProcessID)
+                            p_nm = str(pe.szExeFile)
+                            if p_id > 0 and p_nm:
+                                self._pid_name_cache[p_id] = p_nm
+                            ok = k32.Process32NextW(snap, ctypes.byref(pe))
+                        name = self._pid_name_cache.get(pid, "")
+                    finally:
+                        k32.CloseHandle(snap)
+            except Exception:
+                pass
+        self._pid_name_cache[pid] = name
+        return name
+
     def collect_network_connections(self) -> list[NetworkConnectionEntry]:
         """Reads active OS TCP connections natively (Linux /proc/net/tcp* or Windows iphlpapi.dll) without psutil."""
         sys_name = platform.system().lower()
@@ -1197,7 +1250,7 @@ class OSCoprocessor:
 
         state_map = {1: "CLOSED", 2: "LISTEN", 3: "SYN_SENT", 4: "SYN_RECV", 5: "ESTABLISHED", 6: "FIN_WAIT1", 7: "FIN_WAIT2", 8: "CLOSE_WAIT", 9: "CLOSING", 10: "LAST_ACK", 11: "TIME_WAIT"}
         conns: list[NetworkConnectionEntry] = []
-        pid_names = {pid: ent.name for pid, ent in self.process_ledger.items()}
+        pid_names = {pid: ent.name for pid, ent in self.process_ledger.items() if ent.name}
         try:
             iphlp = ctypes.WinDLL("iphlpapi", use_last_error=True)  # type: ignore[attr-defined]
             size = ctypes.c_uint32(0)
@@ -1217,7 +1270,7 @@ class OSCoprocessor:
                 lip = socket.inet_ntoa(struct.pack("<I", row.dwLocalAddr))
                 rip = socket.inet_ntoa(struct.pack("<I", row.dwRemoteAddr))
                 pid_i = int(row.dwOwningPid)
-                conns.append(NetworkConnectionEntry("tcp", lip, socket.ntohs(row.dwLocalPort & 0xFFFF), rip, socket.ntohs(row.dwRemotePort & 0xFFFF), state_map.get(int(row.dwState), str(row.dwState)), pid_i, pid_names.get(pid_i, "")))
+                conns.append(NetworkConnectionEntry("tcp", lip, socket.ntohs(row.dwLocalPort & 0xFFFF), rip, socket.ntohs(row.dwRemotePort & 0xFFFF), state_map.get(int(row.dwState), str(row.dwState)), pid_i, pid_names.get(pid_i) or self._resolve_pid_name(pid_i)))
         except Exception:
             pass
         return conns
@@ -1342,7 +1395,8 @@ class OSCoprocessor:
         self.blocked_host_reasons.pop(nh, None)
         self.blocked_host_reasons.pop(raw, None)
         if existed:
-            self._apply_os_firewall_block(nh, block=False)
+            import threading as _th_fw
+            _th_fw.Thread(target=self._apply_os_firewall_block, args=(nh,), kwargs={"block": False}, daemon=True).start()
             self._record_tx("unblock_host", nh, {"host": nh})
         return existed
 

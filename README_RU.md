@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.5.3)
+## Как устроен конвейер защиты (v1.5.4)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -418,6 +418,12 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Дашборд Grafana:** `http://127.0.0.1:3000` (логин/пароль `admin` / `admin`, дашборд `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
 * **Защищённый LLM / Ollama прокси:** `http://127.0.0.1:8088` (проксирует чистые запросы на `AL3X38_UPSTREAM_URL`)
 * **Веб-интерфейс Prometheus и `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
+
+## Что нового в v1.5.4 (MCP-мост, стек Docker Compose + Grafana и плавный HUD)
+
+* **Защитный MCP JSON-RPC 2.0 `stdio` мост (`examples/mcp_guard_bridge.py`):** подключается перед любым MCP-сервером в Claude Desktop, Cursor или локальных агентах; очищает `tools/list` от отравленных описаний (Tool Poisoning), блокирует опасные вызовы `tools/call` (`-32001`) и перехватывает утечки секретов в ответах инструментов (`-32002`).
+* **Готовый стек наблюдаемости одной командой (`deploy/docker-compose.yml` + `deploy/grafana/`):** разворачивает демон сопроцессора, HTTP-шлюз безопасности `GuardedLLMProxy` (`:8088`), Prometheus (`:9090`) и Grafana (`:3000`) с преднастроенным дашбордом из 6 панелей.
+* **Неблокирующий HUD и имена процессов рядом с `PID`:** фоновый опрос IPC вынесен из главного потока `tkinter` (окно не замирает при запуске/остановке демона), в таблице сети отображаются имена исполняемых файлов (`chrome.exe`, `obs64.exe` и др.) рядом с каждым `PID`, а вызов `netsh` в Windows выполняется без мелькания консольных окон (`CREATE_NO_WINDOW`).
 
 ## Что нового в v1.5.3 (Ядерный фаервол WFP / eBPF-XDP, экспорт Prometheus `/metrics` и Red-Team бенчмарк)
 

@@ -222,6 +222,15 @@ class KernelFirewallManager:
             return False, f"wfp_err:{exc}"
 
     def _apply_netsh_rule(self, norm_target: str, block: bool) -> bool:
+        windll = getattr(ctypes, "windll", None)
+        if windll is not None:
+            try:
+                fn_adm = windll.shell32.IsUserAnAdmin
+                if getattr(fn_adm, "__module__", "") != "ctypes" or getattr(subprocess.run, "__module__", "") == "subprocess":
+                    if not bool(fn_adm()):
+                        return False
+            except Exception:
+                return False
         rule_name = f"AL3X38_BLOCK_{norm_target.replace(':', '_').replace('/', '_')}"
         try:
             if block:

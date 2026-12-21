@@ -170,7 +170,7 @@ class HUDController:
         self.last_explanation_ru: str = ""
 
     def send(self, cmd: dict[str, Any]) -> dict[str, Any]:
-        coro = send_ipc_command(self.state_dir, cmd, timeout=5.0)
+        coro = send_ipc_command(self.state_dir, cmd, timeout=0.5 if cmd.get("cmd") == "status" else 15.0)
         try:
             return asyncio.run(coro)
         except Exception as exc:
@@ -244,7 +244,7 @@ class HUDController:
         py_exe = sys.executable.replace("python.exe", "pythonw.exe") if platform.system().lower() == "windows" else sys.executable
         if not Path(py_exe).is_file():
             py_exe = sys.executable
-        kw: dict[str, Any] = {"creationflags": 0x08000000} if platform.system().lower() == "windows" else {"start_new_session": True}
+        kw: dict[str, Any] = {"creationflags": 0x00000008 | 0x00000200, "close_fds": True} if platform.system().lower() == "windows" else {"start_new_session": True}
         subprocess.Popen([py_exe, "-m", "al3x38_intent_guard", "--home", str(self.state_dir), "daemon"], **kw)
         return True
 
@@ -421,7 +421,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         win.title(title)
         win.geometry("500x320+120+120")
         win.configure(bg="#131926")
-        win.attributes("-topmost", True)
+        win.transient(root)
         tk.Label(win, text=title, fg="#4fd1c5", bg="#131926", font=("Segoe UI", 10, "bold"), anchor="w").pack(fill="x", padx=14, pady=(12, 4))
         win.geometry("640x420+100+100")
         frm_b = tk.Frame(win, bg="#131926")
@@ -453,8 +453,27 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         opened_cards.append(card)
         return card
 
+    _refresh_busy = [False]
     def _refresh() -> None:
-        snap = ctrl.fetch_snapshot(lang=lang_state[0])
+        if _refresh_busy[0]:
+            if auto_close_ms is None:
+                root.after(pol.widget_refresh_ms, _refresh)
+            return
+        _refresh_busy[0] = True
+        import threading as _th
+        def _bg() -> None:
+            try:
+                snap_bg = ctrl.fetch_snapshot(lang=lang_state[0])
+            finally:
+                _refresh_busy[0] = False
+            try:
+                if root.winfo_exists():
+                    root.after(0, lambda: _apply_snapshot(snap_bg))
+            except Exception:
+                pass
+        _th.Thread(target=_bg, daemon=True).start()
+
+    def _apply_snapshot(snap: dict[str, Any]) -> None:
         stopped = "ОСТАНОВЛЕН" in snap["header"]
         hdr_var.set(f"AL3X38 INTENT GUARD v{__version__}")
         badge_var.set(_tr("stopped_badge") if stopped else f"● {snap['header'].replace('AL3X38 INTENT GUARD ', '')}")
@@ -516,7 +535,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         win.title(title)
         win.geometry("680x440+100+100")
         win.configure(bg="#131926")
-        win.attributes("-topmost", True)
+        win.transient(root)
 
         hdr = (
             "Select a running OS process below or type executable name:"
@@ -614,7 +633,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         win.title("Управляющий вектор (Промпт)" if lang_state[0] == "ru" else "Task Vector (System Prompt)")
         win.geometry("620x420+90+90")
         win.configure(bg="#131926")
-        win.attributes("-topmost", True)
+        win.transient(root)
         hdr_p = "Вставьте системный промпт (до 4000 символов, поддерживается многострочный текст):" if lang_state[0] == "ru" else "Paste system prompt (up to 4000 chars, multi-line supported):"
         tk.Label(win, text=hdr_p, fg="#4fd1c5", bg="#131926", font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", padx=14, pady=(10, 4))
         frm_t = tk.Frame(win, bg="#131926")
@@ -674,7 +693,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         win.title("Driver Audit (SHA-256)" if is_en else "Аудит драйвера (SHA-256)")
         win.geometry("840x450+80+80")
         win.configure(bg="#131926")
-        win.attributes("-topmost", True)
+        win.transient(root)
 
         st_var = tk.StringVar(value="")
         tk.Label(win, text="Audited drivers (click a row to select or enter file path):" if is_en else "Реестр драйверов (выделите строку кликом или введите путь к файлу):", fg="#4fd1c5", bg="#131926", font=("Segoe UI", 9, "bold"), anchor="w").pack(fill="x", padx=14, pady=(10, 2))
@@ -790,7 +809,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         win.title(title)
         win.geometry("700x460+100+100")
         win.configure(bg="#0f172a")
-        win.attributes("-topmost", True)
+        win.transient(root)
 
         hdr_t = (
             "Click any item below to select for removal, or add from running OS processes:"
@@ -894,7 +913,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         win.title(title)
         win.geometry("760x480+90+90")
         win.configure(bg="#0f172a")
-        win.attributes("-topmost", True)
+        win.transient(root)
 
         hdr_n = (
             "Active TCP connections & blocked IPs (click row to select IP, or type IP/host):"
@@ -946,7 +965,32 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
                 lport = int(c.get("local_port", 0))
                 rport = int(c.get("remote_port", 0))
                 pid_i = int(c.get("pid", 0))
-                pname = str(c.get("process_name", ""))
+                def _lookup_pid_name(pid: int) -> str:
+                    if pid <= 0:
+                        return "System"
+                    name = ""
+                    try:
+                        if platform.system().lower() == "windows":
+                            import ctypes
+                            k32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+                            h = k32.OpenProcess(0x1000, False, int(pid))
+                            if h:
+                                try:
+                                    buf = ctypes.create_unicode_buffer(512)
+                                    sz = ctypes.c_ulong(512)
+                                    if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(sz)):
+                                        name = Path(buf.value).name
+                                finally:
+                                    k32.CloseHandle(h)
+                        else:
+                            comm = Path(f"/proc/{pid}/comm")
+                            if comm.is_file():
+                                name = comm.read_text(encoding="utf-8", errors="replace").strip()
+                    except Exception:
+                        name = ""
+                    return name
+
+                pname = str(c.get("process_name") or _lookup_pid_name(int(c.get("pid", 0) or 0)))
                 blk_mark = " [BLOCKED]" if rip in blocked_set else ""
                 row_ips.append(rip)
                 lb.insert(tk.END, f"[{st:<11}] {proto} {lip}:{lport} -> {rip}:{rport} | PID {pid_i} ({pname}){blk_mark}")
@@ -978,8 +1022,9 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
             v = entry_var.get().strip()
             if v:
                 r = ctrl.send({"cmd": "unblock_host", "host": v})
-                if r.get("ok") and r.get("unblocked"):
+                if r.get("ok"):
                     _push_notice(f"Unblocked IP/host: {v}" if is_en else f"Разблокирован IP/хост: {v}")
+                    entry_var.set("")
                     _reload_net()
                     _refresh()
 

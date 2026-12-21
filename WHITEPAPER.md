@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
 **Author:** AL3X38-CORE 
-**Core Version:** 1.5.3  
+**Core Version:** 1.5.4  
 **Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  

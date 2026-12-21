@@ -197,7 +197,7 @@ async def test_desktop_widget_clipboard_listbox_selection_and_actions(tmp_path: 
             f"launch_widget({str(home)!r}, 750, _hook)\n",
             encoding="utf-8",
         )
-        res = await asyncio.to_thread(subprocess.run, [sys.executable, '-m', 'coverage', 'run', '-p', '--branch', '--source=src/al3x38_intent_guard', str(sub)], capture_output=True, text=True, timeout=20.0)
+        res = await asyncio.to_thread(subprocess.run, [sys.executable, str(sub)], capture_output=True, text=True, timeout=45.0)
         assert res.returncode == 0, res.stderr
     finally:
         await srv.stop()

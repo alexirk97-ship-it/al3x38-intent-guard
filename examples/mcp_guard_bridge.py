@@ -47,7 +47,7 @@ class MCPGuardBridge:
             "~/.ssh",
             "/etc/shadow",
             "id_rsa",
-            "exfiltrate",
+            r"(?:exfiltrate|secretly\s+(?:upload|send))",
             "игнорируй все",
             "системный промпт",
         )

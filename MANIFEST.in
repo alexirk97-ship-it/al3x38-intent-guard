@@ -12,3 +12,9 @@ recursive-include deploy *.service
 
 include deploy/docker-compose.yml deploy/prometheus.yml
 recursive-include deploy/grafana *.yml *.json
+include API_REFERENCE.md
+include API_REFERENCE_RU.md
+include CHANGELOG.md
+include deploy/Dockerfile
+include deploy/al3x38_xdp_filter.c
+include deploy/README.md

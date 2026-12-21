@@ -24,7 +24,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.5.3)
+## Defense Pipeline (v1.5.4)
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
@@ -356,6 +356,12 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Grafana Dashboard:** `http://127.0.0.1:3000` (default login `admin` / `admin`, dashboard `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
 * **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
 * **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
+
+## What's New in v1.5.4 (MCP Guardrail Bridge, Docker Compose + Grafana & Non-Blocking HUD)
+
+* **MCP JSON-RPC 2.0 `stdio` Guardrail Bridge (`examples/mcp_guard_bridge.py`):** Drop-in security proxy for Claude Desktop, Cursor, and local MCP servers; strips poisoned tool descriptions in `tools/list`, blocks dangerous `tools/call` arguments (`-32001`), and redacts secret leaks in tool outputs (`-32002`).
+* **One-Command Enterprise Observability Stack (`deploy/docker-compose.yml` + `deploy/grafana/`):** Launches the OS Security Co-Processor daemon, `GuardedLLMProxy` (`:8088`), Prometheus (`:9090`), and Grafana (`:3000`, pre-provisioned with the 6-panel `AL3X38 Intent Guard` dashboard).
+* **Non-Blocking HUD & Process Name Resolution:** Moves IPC status polling off the main `tkinter` UI thread (eliminating freezes during daemon start/stop), resolves owning executable names (`chrome.exe`, `obs64.exe`, etc.) next to every `PID` in the Network / DDoS view, and suppresses console window flashes (`CREATE_NO_WINDOW`) on Windows `netsh` firewall updates.
 
 ## What's New in v1.5.3 (WFP / eBPF-XDP Kernel Firewall, Prometheus `/metrics` & Red-Team Benchmark)
 

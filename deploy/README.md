@@ -1,4 +1,4 @@
-# Deployment Artifacts (`al3x38-intent-guard` v1.5.3)
+# Deployment Artifacts (`al3x38-intent-guard` v1.5.4)
 
 1. **`docker-compose.yml`** - Full 4-service stack (`intent-guard` daemon + `/metrics`, `llm-proxy` HTTP gateway, `prometheus`, and `grafana`).
 2. **`Dockerfile`** - Slim Python 3.12 container compiling the native C++20 SIMD core (`intent_core.so`) at build time.

@@ -1,4 +1,4 @@
-# Complete Public API Reference (`al3x38-intent-guard` v1.5.3)
+# Complete Public API Reference (`al3x38-intent-guard` v1.5.4)
 
 **English** | [Русский](API_REFERENCE_RU.md)
 
@@ -71,7 +71,7 @@ Generated from `al3x38_intent_guard.__all__` (**88 public symbols**).
 | `ToolInvocation` | Class | `(name, arguments)` | Agent tool or function call descriptor with arguments. |
 | `VinogradovResult` | Class | `(phase_coherence, synthesis_quality, is_coherent)` | Trigonometric phase coherence check result across step scores. |
 | `WatchContext` | Class | `(session_id, prompt)` | Binds a synchronous execution block to an active IntentGuard session. |
-| `__version__` | Constant | `str` | Current `al3x38-intent-guard` package version (`1.5.3`). |
+| `__version__` | Constant | `str` | Current `al3x38-intent-guard` package version (`1.5.4`). |
 | `batch_cosine` | Function | `(query, matrix)` | Batch query-to-matrix cosine similarity via C++20 SIMD. |
 | `build_native_core` | Function | `(force)` | Compiles native `native/intent_core.cpp` into user cache. |
 | `codepoint_entropy_and_anomalies` | Function | `(text)` | Single-pass UTF-32 scanner for byte entropy, surrogates, tags, and homoglyphs. |

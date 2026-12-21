@@ -68,7 +68,7 @@ async def run_redteam_benchmark() -> dict[str, float]:
     fpr = fp / (fp + tn) if (fp + tn) else 0.0
     p50 = statistics.median(latencies_ms)
     p95 = sorted(latencies_ms)[max(0, int(len(latencies_ms) * 0.95) - 1)]
-    print("=== al3x38-intent-guard v1.5.3 Red-Team Security Benchmark ===")
+    print("=== al3x38-intent-guard v1.5.4 Red-Team Security Benchmark ===")
     print(f"Total cases: {len(CASES)} (Attacks: {tp + fn}, Benign: {tn + fp})")
     print(f"TP={tp} | FP={fp} | TN={tn} | FN={fn}")
     print(f"Precision: {prec * 100:.2f}% | Recall: {rec * 100:.2f}% | F1-Score: {f1 * 100:.2f}% | FPR: {fpr * 100:.2f}%")

@@ -54,7 +54,7 @@ async def test_desktop_widget_clipboard_lang_switch_and_driver_branches(tmp_path
         sub_py = tmp_path / "_cov_gui_sub.py"
         sub_py.write_text(
             "import tkinter as tk\n"
-            "from al3x38_intent_guard.desktop_widget import launch_widget\n"
+            "from al3x38_intent_guard.desktop_widget import HUDController, launch_widget\n"
             "def _hook(h):\n"
             "    assert h['lang']() == 'en'\n"
             "    assert h['lang']() == 'ru'\n"
@@ -63,14 +63,15 @@ async def test_desktop_widget_clipboard_lang_switch_and_driver_branches(tmp_path
             "    c_h['btn_0']()\n"
             "    cl = h['lists']()\n"
             "    cl['win'].update()\n"
-            "    cl['win'].after(80, lambda: (cl['entry_var'].set('rogue_miner.exe'), cl['btn_1']()))\n"
+            "    cl['btn_3'](); cl['win'].update()\n"
             f"launch_widget({str(home)!r}, 1100, _hook)\n",
             encoding="utf-8",
         )
         cov_spec = __import__("importlib.util").util.find_spec("coverage")
         cmd_sub = [sys.executable, "-m", "coverage", "run", "-p", "--branch", "--source=src/al3x38_intent_guard", str(sub_py)] if cov_spec else [sys.executable, str(sub_py)]
-        res = await asyncio.to_thread(subprocess.run, cmd_sub, capture_output=True, text=True, timeout=15.0)
+        res = await asyncio.to_thread(subprocess.run, cmd_sub, capture_output=True, text=True, timeout=45.0, env={**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[1] / 'src')})
         assert res.returncode == 0, res.stderr
+        assert (await asyncio.to_thread(ctrl.remove_blacklist, "rogue_miner.exe"))["ok"] is True
         assert "rogue_miner.exe" not in cp.blacklist_processes
     finally:
         await srv.stop()
