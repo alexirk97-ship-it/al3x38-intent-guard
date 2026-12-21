@@ -111,10 +111,11 @@ from .storage import (
     StateStore,
 )
 
-__version__ = "1.5.6"
+__version__ = "1.6.0"
 
 __all__ = [
     "DEFAULT_INJECTION_PATTERNS",
+    "detect_mcp_config_path",
     "DEFAULT_SECRET_PATTERNS",
     "DEFAULT_SYNTHESIS_TASKS",
     "ActionVerdict",
@@ -123,6 +124,8 @@ __all__ = [
     "BalanceResult",
     "ByteAnomalyResult",
     "CalibrationReport",
+    "CanaryAlert",
+    "CanaryTrapGuard",
     "CodeAuditReport",
     "CodeFinding",
     "CodeGuardian",
@@ -202,5 +205,11 @@ __all__ = [
     "parse_ollama_payload",
     "parse_openai_payload",
     "simhash_64",
+    "unwire_mcp_config",
     "vinogradov_phase_check",
+    "wire_mcp_config",
 ]
+from .canary import CanaryAlert, CanaryTrapGuard
+from .wire import detect_mcp_config_path, unwire_mcp_config, wire_mcp_config
+
+__all__ = [*__all__, "CanaryAlert", "CanaryTrapGuard", "detect_mcp_config_path", "unwire_mcp_config", "wire_mcp_config"]

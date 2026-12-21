@@ -16,6 +16,7 @@ from .ipc_bus import CoprocessorIPCServer, send_ipc_command
 from .os_coprocessor import KernelProcessEventListener, OSCoprocessor
 from .policy_engine import PolicyWatcher
 from .prometheus_exporter import PrometheusMetricsServer, render_prometheus_metrics
+from .wire import detect_mcp_config_path, unwire_mcp_config, wire_mcp_config
 
 
 def default_state_dir() -> Path:
@@ -147,9 +148,18 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("status", help="Query live status from running Co-Processor daemon")
     sub.add_parser("stop", help="Gracefully stop running Co-Processor daemon")
     sub.add_parser("widget", help="Launch desktop HUD widget connected to the daemon")
+    for _wcmd in ("wire", "unwire"):
+        _wp = sub.add_parser(_wcmd)
+        _wp.add_argument("--client", default="claude")
+        _wp.add_argument("--config", default="")
     sub.add_parser("metrics", help="Render Prometheus 0.0.4 metrics snapshot")
 
     args = parser.parse_args(argv)
+    if args.command in ("wire", "unwire"):
+        target = Path(args.config) if args.config else detect_mcp_config_path(args.client)
+        res = wire_mcp_config(target) if args.command == "wire" else unwire_mcp_config(target)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
     cmd = args.command or "doctor"
     sdir = args.home if args.home is not None else default_state_dir()
 

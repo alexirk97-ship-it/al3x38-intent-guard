@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from .canary import CanaryAlert, CanaryTrapGuard
 from .cognitive_matrix import (
     CognitiveMatrixEngine,
     CognitiveProfile,
@@ -222,6 +223,7 @@ class IntentGuardCore:
         store: StateStore | None = None,
     ) -> None:
         self.cfg = cfg or GuardConfig()
+        self.canary_guard = CanaryTrapGuard()
         self._calibration_anchor: GuardConfig = self.cfg
         self._blackbox_traces: dict[str, deque[tuple[float, float, float, float]]] = {}
         self._pole_states: dict[str, BalancePoleState] = {}
@@ -496,6 +498,14 @@ class IntentGuardCore:
         self._last_seen[session_id] = now
         self._trust_map[session_id] = trust
         return trust
+
+    def mint_canary(self, label: str = "default") -> str:
+        """Creates and registers a cryptographic canary token for exfiltration detection."""
+        return self.canary_guard.mint_token(label=label)
+
+    def inspect_canary(self, *texts: str, location: str = "payload") -> CanaryAlert:
+        """Checks arbitrary text payloads for registered canary tokens."""
+        return self.canary_guard.inspect_texts(texts, location=location)
 
     def add_injection_patterns(self, *patterns: str) -> None:
         """Регистрирует пользовательские regex-паттерны промпт-инъекций для любого языка."""
@@ -1045,6 +1055,13 @@ class IntentGuardCore:
     async def check(
         self, step: StepTelemetry, reward_trust: bool = True
     ) -> tuple[ActionVerdict, str]:
+        if self.canary_guard.tokens:
+            _c_texts = [step.response] + [json.dumps(tc, ensure_ascii=False) for tc in step.tools]
+            _c_alert = self.canary_guard.inspect_texts(_c_texts, location="step_output")
+            if _c_alert.triggered:
+                if hasattr(self, "_trust_scores"):
+                    self._trust_scores[step.session_id] = 0.0
+                return ActionVerdict.BLOCK, f"CANARY_EXFILTRATION:{_c_alert.label}"
         before_len = len(self._blackbox_traces.get(step.session_id, ()))
         verdict, reason = await self._check_inner(step, reward_trust=reward_trust)
         after_len = len(self._blackbox_traces.get(step.session_id, ()))

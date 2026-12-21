@@ -1,8 +1,8 @@
-# Complete Public API Reference (`al3x38-intent-guard` v1.5.6)
+# Complete Public API Reference (`al3x38-intent-guard` v1.6.0)
 
 **English** | [Русский](API_REFERENCE_RU.md)
 
-Generated from `al3x38_intent_guard.__all__` (**89 public symbols**).
+Generated from `al3x38_intent_guard.__all__` (**94 public symbols**).
 
 | Symbol | Kind | Parameters | Summary |
 | :--- | :---: | :--- | :--- |
@@ -72,7 +72,7 @@ Generated from `al3x38_intent_guard.__all__` (**89 public symbols**).
 | `ToolInvocation` | Class | `(name, arguments)` | Agent tool or function call descriptor with arguments. |
 | `VinogradovResult` | Class | `(phase_coherence, synthesis_quality, is_coherent)` | Trigonometric phase coherence check result across step scores. |
 | `WatchContext` | Class | `(session_id, prompt)` | Binds a synchronous execution block to an active IntentGuard session. |
-| `__version__` | Constant | `str` | Current `al3x38-intent-guard` package version (`1.5.6`). |
+| `__version__` | Constant | `str` | Current `al3x38-intent-guard` package version (`1.6.0`). |
 | `batch_cosine` | Function | `(query, matrix)` | Batch query-to-matrix cosine similarity via C++20 SIMD. |
 | `build_native_core` | Function | `(force)` | Compiles native `native/intent_core.cpp` into user cache. |
 | `codepoint_entropy_and_anomalies` | Function | `(text)` | Single-pass UTF-32 scanner for byte entropy, surrogates, tags, and homoglyphs. |
@@ -95,3 +95,13 @@ Generated from `al3x38_intent_guard.__all__` (**89 public symbols**).
 | `simhash_64` | Function | `(vec, seed)` | Computes a 64-bit locality-sensitive vector fingerprint (`SimHash`). |
 | `target_matches_ip` | Function | `(rule_target, ip_str)` | Checks whether an IP address matches a single IP or CIDR block rule. |
 | `vinogradov_phase_check` | Function | `(scores)` | Checks trajectory phase coherence via Vinogradov trigonometric sum. |
+
+### v1.6.0 Canary & MCP Wiring Symbols
+
+| Symbol | Description |
+| :--- | :--- |
+| `CanaryAlert` | Alert dataclass for triggered cryptographic canary tokens. |
+| `CanaryTrapGuard` | Mints and inspects canary tokens in memory, env vars, and files. |
+| `detect_mcp_config_path` | Resolves MCP config path for `claude`, `cursor`, or `windsurf`. |
+| `wire_mcp_config` | Backs up and wraps stdio MCP servers in `mcp_guard_bridge.py`. |
+| `unwire_mcp_config` | Restores original stdio MCP server commands. |

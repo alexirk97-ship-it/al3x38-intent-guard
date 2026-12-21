@@ -1,8 +1,8 @@
-# Полный справочник публичного API (`al3x38-intent-guard` v1.5.6)
+# Полный справочник публичного API (`al3x38-intent-guard` v1.6.0)
 
 [English](API_REFERENCE.md) | **Русский**
 
-Сформировано из `al3x38_intent_guard.__all__` (**89 публичных символов**).
+Сформировано из `al3x38_intent_guard.__all__` (**94 публичных символа**).
 
 | Символ | Тип | Параметры | Назначение |
 | :--- | :---: | :--- | :--- |
@@ -72,7 +72,7 @@
 | `ToolInvocation` | Класс | `(name, arguments)` | Описание вызова инструмента или функции агентом с аргументами. |
 | `VinogradovResult` | Класс | `(phase_coherence, synthesis_quality, is_coherent)` | Результат проверки тригонометрической фазовой когерентности оценок. |
 | `WatchContext` | Класс | `(session_id, prompt)` | Контекстный менеджер привязки синхронного блока кода к активной сессии. |
-| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.5.6`). |
+| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.6.0`). |
 | `batch_cosine` | Функция | `(query, matrix)` | Пакетное косинусное сходство запроса со строками матрицы на C++20 SIMD. |
 | `build_native_core` | Функция | `(force)` | Компиляция нативной библиотеки `native/intent_core.cpp` в кэш пользователя. |
 | `codepoint_entropy_and_anomalies` | Функция | `(text)` | Однопроходный UTF-32 сканер энтропии, суррогатов, тегов и гомоглифов. |
@@ -95,3 +95,13 @@
 | `simhash_64` | Функция | `(vec, seed)` | Вычисление 64-битного локально-чувствительного отпечатка вектора (`SimHash`). |
 | `target_matches_ip` | Функция | `(rule_target, ip_str)` | Проверка попадания IP-адреса под правило блокировки (одиночный IP или CIDR). |
 | `vinogradov_phase_check` | Функция | `(scores)` | Проверка фазовой когерентности последовательности оценок по сумме Виноградова. |
+
+### Символы v1.6.0 (Canary-ловушки и MCP)
+
+| Symbol | Description |
+| :--- | :--- |
+| `CanaryAlert` | Alert dataclass for triggered cryptographic canary tokens. |
+| `CanaryTrapGuard` | Mints and inspects canary tokens in memory, env vars, and files. |
+| `detect_mcp_config_path` | Resolves MCP config path for `claude`, `cursor`, or `windsurf`. |
+| `wire_mcp_config` | Backs up and wraps stdio MCP servers in `mcp_guard_bridge.py`. |
+| `unwire_mcp_config` | Restores original stdio MCP server commands. |

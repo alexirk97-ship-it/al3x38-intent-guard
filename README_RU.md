@@ -28,7 +28,7 @@
 
 ---
 
-## Как устроен конвейер защиты (v1.5.6)
+## Как устроен конвейер защиты (v1.6.0)
 
 ```text
 [Периметр VM: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -418,6 +418,11 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Дашборд Grafana:** `http://127.0.0.1:3000` (логин/пароль `admin` / `admin`, дашборд `AL3X38 Intent Guard - OS & AI Security Coprocessor`)
 * **Защищённый LLM / Ollama прокси:** `http://127.0.0.1:8088` (проксирует чистые запросы на `AL3X38_UPSTREAM_URL`)
 * **Веб-интерфейс Prometheus и `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
+
+## Что нового в v1.6.0
+
+* **CanaryTrapGuard (Tier-1 перехват утечек без ложных срабатываний):** выпускает токены-приманки (`AL3X38_CANARY_*`) в памяти, переменных окружения и файлах-приманках, мгновенно блокируя (`CANARY_EXFILTRATION`) их вывод в ответах или аргументах вызова.
+* **Автоподключение MCP-клиентов (`al3x38-guard wire` / `unwire`):** находит конфиги Claude Desktop, Cursor или Windsurf, создаёт `.bak` и оборачивает `stdio` MCP-серверы в защитный мост `mcp_guard_bridge.py`.
 
 ## Что нового в v1.5.6 (Мгновенный старт без прав администратора и AV-совместимое хранилище)
 
