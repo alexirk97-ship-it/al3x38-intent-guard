@@ -29,7 +29,7 @@ from al3x38_intent_guard.embedders import DeterministicHashEmbedder
 
 
 def test_v152_version_and_policy_ddos_fields() -> None:
-    assert __version__ == "1.6.0"
+    assert __version__ == "1.6.1"
     pol = CoprocessorPolicy.from_dict({"hardware_limits": {"ddos_conn_per_sec": 40, "ddos_window_sec": 1.5}})
     assert pol.ddos_conn_per_sec == 40
     assert pol.ddos_window_sec == 1.5

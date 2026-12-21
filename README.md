@@ -24,7 +24,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.6.0)
+## Defense Pipeline (v1.6.1)
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
@@ -357,7 +357,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
 * **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
 
-## What's New in v1.6.0
+## What's New in v1.6.1
 
 * **CanaryTrapGuard (Tier-1 Zero-FPR Exfiltration Traps):** Mints cryptographic honeypot tokens (`AL3X38_CANARY_*`) in memory, env vars, and decoy files, blocking (`CANARY_EXFILTRATION`) leaks in responses or tool arguments.
 * **One-Command MCP Auto-Wiring (`al3x38-guard wire` / `unwire`):** Automatically detects Claude Desktop, Cursor, or Windsurf configs, creates `.bak` backups, and wraps `stdio` MCP servers in `mcp_guard_bridge.py`.

@@ -30,7 +30,7 @@ ram_throttle_threshold = 0.88
 thermal_throttle_c = 82.0
 self_ram_limit_mb = 768.0
 process_ram_limit_mb = 4096.0
-ddos_conn_per_sec = 25
+ddos_conn_per_sec = 100
 ddos_window_sec = 2.0
 
 [whitelist]
@@ -75,7 +75,7 @@ class CoprocessorPolicy:
     thermal_throttle_c: float = 82.0
     self_ram_limit_mb: float = 768.0
     process_ram_limit_mb: float = 4096.0
-    ddos_conn_per_sec: int = 25
+    ddos_conn_per_sec: int = 100
     ddos_window_sec: float = 2.0
     whitelist_processes: tuple[str, ...] = ()
     whitelist_paths: tuple[str, ...] = ()

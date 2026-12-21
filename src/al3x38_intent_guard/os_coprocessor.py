@@ -262,7 +262,7 @@ class OSCoprocessor:
         self.active_system_prompt: str = ""
         self._shutdown_requested: bool = False
         self._active_kernel_jobs: dict[int, int] = {}
-        self.ddos_conn_per_sec: int = 25
+        self.ddos_conn_per_sec: int = 100
         self.ddos_window_sec: float = 2.0
         self.whitelist_hosts: set[str] = {"127.0.0.1", "::1", "localhost"}
         self._ip_conn_timestamps: dict[str, deque[float]] = {}
@@ -569,14 +569,17 @@ class OSCoprocessor:
         if sys_name == "windows":
             drv_dir = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "drivers"
             if drv_dir.is_dir():
+                is_initial_baseline = len(self.trusted_driver_hashes) == 0
                 for f in (sorted(drv_dir.glob("*.sys"))[:limit] if limit > 0 else sorted(drv_dir.glob("*.sys"))):
                     try:
                         sha = hashlib.sha256(f.read_bytes()).hexdigest()
                         prev_sha = self.trusted_driver_hashes.get(f.name)
                         if f.name.lower() in self.blacklist_processes or (prev_sha and prev_sha != sha):
                             st = "BLOCKED"
-                        elif f.name in self.trusted_driver_hashes or f.name.lower() in self.user_whitelist_processes:
+                        elif is_initial_baseline or f.name in self.trusted_driver_hashes or f.name.lower() in self.user_whitelist_processes:
                             st = "TRUSTED"
+                            if is_initial_baseline:
+                                self.trusted_driver_hashes[f.name] = sha
                         else:
                             st = "SUSPICIOUS"
                         entry = {"driver": f.name, "sha256": sha, "status": st}
@@ -1284,6 +1287,7 @@ class OSCoprocessor:
         alerts: list[NetworkThreatAlert] = []
         per_ip_active: dict[str, int] = {}
         per_ip_syn: dict[str, int] = {}
+        penalized_pid_ip: set[tuple[int, str]] = set()
         for c in conns:
             rip = c.remote_ip.strip().lower()
             if not rip or self._is_local_or_private_ip(rip) or rip in self.whitelist_hosts:
@@ -1295,7 +1299,9 @@ class OSCoprocessor:
             if c.state == "ESTABLISHED" and c.pid > 0 and not self.is_protected_process(c.pid, c.process_name):
                 p_norm = os.path.basename(c.process_name).strip().lower()
                 if p_norm and p_norm not in self.user_whitelist_processes and rip in self.blocked_hosts:
-                    self.penalize_process(c.pid, c.process_name, penalty=0.45, reason=f"blocked_remote_ip:{rip}:{c.remote_port}")
+                    if (c.pid, rip) not in penalized_pid_ip:
+                        penalized_pid_ip.add((c.pid, rip))
+                        self.penalize_process(c.pid, c.process_name, penalty=0.45, reason=f"blocked_remote_ip:{rip}:{c.remote_port}")
         for rip, count in per_ip_active.items():
             ts_q = self._ip_conn_timestamps.setdefault(rip, deque(maxlen=512))
             for _ in range(count):

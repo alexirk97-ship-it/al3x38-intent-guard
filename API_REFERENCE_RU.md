@@ -1,4 +1,4 @@
-# Полный справочник публичного API (`al3x38-intent-guard` v1.6.0)
+# Полный справочник публичного API (`al3x38-intent-guard` v1.6.1)
 
 [English](API_REFERENCE.md) | **Русский**
 
@@ -72,7 +72,7 @@
 | `ToolInvocation` | Класс | `(name, arguments)` | Описание вызова инструмента или функции агентом с аргументами. |
 | `VinogradovResult` | Класс | `(phase_coherence, synthesis_quality, is_coherent)` | Результат проверки тригонометрической фазовой когерентности оценок. |
 | `WatchContext` | Класс | `(session_id, prompt)` | Контекстный менеджер привязки синхронного блока кода к активной сессии. |
-| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.6.0`). |
+| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.6.1`). |
 | `batch_cosine` | Функция | `(query, matrix)` | Пакетное косинусное сходство запроса со строками матрицы на C++20 SIMD. |
 | `build_native_core` | Функция | `(force)` | Компиляция нативной библиотеки `native/intent_core.cpp` в кэш пользователя. |
 | `codepoint_entropy_and_anomalies` | Функция | `(text)` | Однопроходный UTF-32 сканер энтропии, суррогатов, тегов и гомоглифов. |
@@ -96,7 +96,7 @@
 | `target_matches_ip` | Функция | `(rule_target, ip_str)` | Проверка попадания IP-адреса под правило блокировки (одиночный IP или CIDR). |
 | `vinogradov_phase_check` | Функция | `(scores)` | Проверка фазовой когерентности последовательности оценок по сумме Виноградова. |
 
-### Символы v1.6.0 (Canary-ловушки и MCP)
+### Символы v1.6.1 (Canary-ловушки и MCP)
 
 | Symbol | Description |
 | :--- | :--- |

@@ -139,6 +139,10 @@ async def run_doctor(state_dir: Path) -> dict[str, Any]:
     return {"ok": bool(health.get("is_healthy")), "state_dir": str(state_dir), "policy": str(watcher.path), "health": health}
 
 def main(argv: list[str] | None = None) -> int:
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
     parser = argparse.ArgumentParser(prog="al3x38-guard", description="AL3X38 Intent Guard OS Co-Processor CLI")
     parser.add_argument("--home", type=Path, default=None, help="Directory for policy.toml and IPC state")
     sub = parser.add_subparsers(dest="command")
@@ -170,6 +174,9 @@ def main(argv: list[str] | None = None) -> int:
         asyncio.run(run_daemon(sdir))
         return 0
     if cmd == "stop":
+        if not (sdir / "ipc_endpoint.json").is_file():
+            print(json.dumps({"ok": True, "already_stopped": True}, ensure_ascii=False, indent=2))
+            return 0
         print(json.dumps(asyncio.run(send_ipc_command(sdir, {"cmd": "shutdown"})), ensure_ascii=False, indent=2))
         return 0
     if cmd == "status":

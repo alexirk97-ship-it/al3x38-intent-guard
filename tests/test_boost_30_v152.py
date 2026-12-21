@@ -459,7 +459,7 @@ def test_31_policy_watcher_invalid_toml_and_defaults(tmp_path: Path) -> None:
     pw = PolicyWatcher(p_file, create_default=True)
     assert p_file.is_file()
     assert pw.reload_if_changed() is False
-    assert pw.current.ddos_conn_per_sec == 25
+    assert pw.current.ddos_conn_per_sec == 100
 
 def test_32_coprocessor_update_thresholds_bounds() -> None:
     guard = IntentGuardCore(DeterministicHashEmbedder(dim=384), cfg=GuardConfig(state_file=None))

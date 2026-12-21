@@ -1,5 +1,5 @@
 
-"""Branch-complete tests for v1.6.0 CanaryTrapGuard and MCP auto-wiring."""
+"""Branch-complete tests for v1.6.1 CanaryTrapGuard and MCP auto-wiring."""
 import asyncio
 import json
 import os

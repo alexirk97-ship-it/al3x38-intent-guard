@@ -6,6 +6,7 @@ import hashlib
 import os
 import platform
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -171,7 +172,7 @@ class HUDController:
         self.last_explanation_ru: str = ""
 
     def send(self, cmd: dict[str, Any]) -> dict[str, Any]:
-        coro = send_ipc_command(self.state_dir, cmd, timeout=0.5 if cmd.get("cmd") == "status" else 15.0)
+        coro = send_ipc_command(self.state_dir, cmd, timeout=2.5 if cmd.get("cmd") == "status" else 4.0)
         try:
             return asyncio.run(coro)
         except Exception as exc:
@@ -188,7 +189,11 @@ class HUDController:
         return snap
 
     def toggle_mode(self) -> dict[str, Any]:
-        return self.send({"cmd": "set_mode", "mode": "enforce" if self.cur_mode == "observe" else "observe"})
+        nxt = "observe" if self.cur_mode == "enforce" else "enforce"
+        res = self.send({"cmd": "set_mode", "mode": nxt})
+        if res.get("ok"):
+            self.cur_mode = str(res.get("mode", nxt))
+        return res
 
     def update_prompt(self, new_prompt: str) -> dict[str, Any]:
         res = self.send({"cmd": "update_prompt", "prompt": new_prompt})
@@ -242,15 +247,52 @@ class HUDController:
 
     def start_daemon(self) -> bool:
         import sys
+        if (self.state_dir / "ipc_endpoint.json").is_file() and self.send({"cmd": "status"}).get("ok"):
+            return True
         py_exe = sys.executable.replace("python.exe", "pythonw.exe") if platform.system().lower() == "windows" else sys.executable
         if not Path(py_exe).is_file():
             py_exe = sys.executable
-        kw: dict[str, Any] = {"creationflags": 0x00000008 | 0x00000200, "close_fds": True} if platform.system().lower() == "windows" else {"start_new_session": True}
-        subprocess.Popen([py_exe, "-m", "al3x38_intent_guard", "--home", str(self.state_dir), "daemon"], **kw)
-        return True
+        kw: dict[str, Any] = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+            "close_fds": True,
+        }
+        if platform.system().lower() == "windows":
+            kw["creationflags"] = 0x08000000 | 0x00000200
+        else:
+            kw["start_new_session"] = True
+        child_env = os.environ.copy()
+        child_env["AL3X38_GUARD_HOME"] = str(self.state_dir)
+        proc = subprocess.Popen([py_exe, "-m", "al3x38_intent_guard", "daemon"], env=child_env, **kw)
+        if not isinstance(getattr(proc, "pid", None), int):
+            return True
+        deadline = time.monotonic() + 3.5
+        while time.monotonic() < deadline:
+            if (self.state_dir / "ipc_endpoint.json").is_file() and self.send({"cmd": "status"}).get("ok"):
+                return True
+            if callable(getattr(proc, "poll", None)) and proc.poll() is not None:
+                return False
+            time.sleep(0.15)
+        return False
 
     def stop_daemon(self) -> dict[str, Any]:
-        return self.send({"cmd": "shutdown"})
+        ep_file = self.state_dir / "ipc_endpoint.json"
+        pid_file = self.state_dir / "daemon.pid"
+        res = self.send({"cmd": "shutdown"}) if ep_file.is_file() else {"ok": True, "stopped": True}
+        if pid_file.is_file():
+            try:
+                dpid = int(pid_file.read_text(encoding="utf-8").strip())
+                if dpid > 0 and dpid != os.getpid():
+                    if platform.system().lower() == "windows":
+                        subprocess.run(["taskkill", "/F", "/PID", str(dpid)], capture_output=True, creationflags=0x08000000, check=False)
+                    else:
+                        os.kill(dpid, 15)
+            except Exception:
+                pass
+        pid_file.unlink(missing_ok=True)
+        ep_file.unlink(missing_ok=True)
+        return res
 
 
 def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_hook: Any = None) -> None:
