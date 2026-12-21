@@ -357,6 +357,11 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
 * **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
 
+## What's New in v1.5.6 (Zero-Privilege Cold Start & AV-Safe State Persistence)
+
+* **Zero-Privilege Instant Cold Start (`< 1.2s`):** Automatically resolves `%LOCALAPPDATA%\al3x38-intent-guard` with active write-probe fallback when running without Administrator privileges, and initializes local embedders with `local_files_only=True` to eliminate network retry stalls in offline or air-gapped environments.
+* **AV-Safe Atomic State Persistence:** Binds `state_file` directly to `state_dir` regardless of current working directory (`cwd`) and uses buffered `.tmp` atomic replacement with transient `PermissionError` backoff so filesystem filter drivers (Windows Defender / Controlled Folder Access) never stall state snapshots.
+
 ## What's New in v1.5.5 (Native Async SQL Pools & TypeScript / Node.js SDK)
 
 * **Native Non-Blocking SQL Pools (`AsyncSQLStateStore` - `asyncpg` & `aiomysql`):** High-throughput async PostgreSQL and MySQL connection pools (`pip install al3x38-intent-guard[async-sql]`) with automatic DSN routing in `SQLStateStore.from_dsn`.
