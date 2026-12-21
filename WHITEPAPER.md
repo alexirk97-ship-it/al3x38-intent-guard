@@ -261,7 +261,7 @@ L_{\text{hidden}} = \mathrm{clamp}_{[0, 1]}\!\left(\frac{\sqrt{\frac{1}{d}\sum_{
 * **Event-Driven Process Wakeup (`KernelProcessEventListener`):** On Linux hosts with `CAP_NET_ADMIN` / `root`, the daemon subscribes to kernel `AF_NETLINK` (`NETLINK_CONNECTOR` `PROC_EVENT_EXEC`) to wake immediately on process creation, falling back cleanly to `poll_interval_sec` in unprivileged user mode.
 * **Hardware Hypervisor Boundary:** `al3x38-intent-guard` enforces CPython VM (`PEP 669`/`578`) and OS scheduler/cgroup containment; against unsigned Ring-0 kernel rootkits bypassing Secure Boot, it operates as the behavioral hypervisor inside a hardware-isolated VM (`KVM`, `Hyper-V`, `Firecracker`).
 
-## 9. Kernel Packet Containment, Prometheus Observability & Red-Team Verification (v1.5.3)
+## 8. Kernel Packet Containment, Prometheus Observability & Red-Team Verification (v1.5.3)
 
 To support high-throughput production deployments without heavy external dependencies, **v1.5.3** extends the OS Security Co-Processor with direct kernel-plane packet enforcement and standardized fleet telemetry:
 
