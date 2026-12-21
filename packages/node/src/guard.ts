@@ -123,6 +123,7 @@ export class IntentGuardClient {
         body: JSON.stringify({ session_id: this.sessionId, prompt, response }),
         signal: ac.signal,
       });
+      if (!res.ok) throw new Error(`Gateway HTTP ${res.status}`);
       const data = (await res.json()) as { verdict?: string; reason?: string };
       if (data.verdict && data.verdict !== "ALLOW") {
         return { verdict: "BLOCK", reason: data.reason ?? data.verdict, tier: "remote_gateway" };

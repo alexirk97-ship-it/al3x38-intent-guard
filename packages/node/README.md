@@ -19,7 +19,7 @@ console.log(guard.checkToolCall("shell", { cmd: "rm -rf /" }));
   "mcpServers": {
     "filesystem-guarded": {
       "command": "npx",
-      "args": ["-y", "@al3x38/intent-guard", "@modelcontextprotocol/server-filesystem", "/workspace"]
+      "args": ["-y", "--package=@al3x38/intent-guard", "al3x38-intent-guard-mcp", "npx", "@modelcontextprotocol/server-filesystem", "/workspace"]
     }
   }
 }

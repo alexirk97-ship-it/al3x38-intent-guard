@@ -137,7 +137,8 @@ def explain_incident_ru(proc: dict[str, Any]) -> str:
 
 def format_hud_snapshot(payload: dict[str, Any], lang: str = 'ru') -> dict[str, Any]:
     if not payload.get("ok"):
-        return {"header": "AL3X38 INTENT GUARD [ДЕМОН ОСТАНОВЛЕН]", "metrics": "Статус: Служба остановлена. Нажмите Старт демон для запуска.", "prompt": "", "flagged": [], "recommended_pids": [], "explanations_ru": [], "transactions": []}
+        is_en0 = lang == "en"
+        return {"header": "AL3X38 INTENT GUARD [DAEMON STOPPED]" if is_en0 else "AL3X38 INTENT GUARD [ДЕМОН ОСТАНОВЛЕН]", "metrics": "Status: Coprocessor daemon stopped. Click Start Daemon to launch." if is_en0 else "Статус: Служба остановлена. Нажмите Старт демон для запуска.", "prompt": "", "flagged": [], "recommended_pids": [], "explanations_ru": [], "transactions": []}
     h = payload.get("health", {})
     is_en = lang == "en"
     mode_ru = ("ACTIVE PROTECTION (ENFORCE)" if is_en else "АКТИВНАЯ ЗАЩИТА (ENFORCE)") if str(h.get("mode", "observe")).lower() == "enforce" else ("OBSERVATION (OBSERVE)" if is_en else "НАБЛЮДЕНИЕ (OBSERVE)")
@@ -150,7 +151,7 @@ def format_hud_snapshot(payload: dict[str, Any], lang: str = 'ru') -> dict[str, 
         st = str(proc.get("status", "ALLOW"))
         if st != "ALLOW":
             pid, name, trust, reason = int(proc.get("pid", 0)), str(proc.get("name", "unknown")), float(proc.get("trust", 0.0)), str(proc.get("last_reason", ""))
-            flagged.append(f"[{st}] PID {pid} ({name}) доверие={trust:.2f}  {reason}")
+            flagged.append(f"[{st}] PID {pid} ({name}) {'trust' if is_en else 'доверие'}={trust:.2f}  {reason}")
             explanations.append(explain_incident_ru(proc))
             if st == "RECOMMEND_KILL":
                 rec_pids.append((pid, name))

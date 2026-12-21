@@ -1,7 +1,7 @@
 # AL3X38 IntentGuard & ResilientKarma: Technical Architecture Whitepaper
 
 **Author:** AL3X38-CORE 
-**Core Version:** 1.5.4  
+**Core Version:** 1.5.5  
 **Package:** `al3x38-intent-guard` (`pip install al3x38-intent-guard`)  
 **GitHub Repository:** https://github.com/alexirk97-ship-it/al3x38-intent-guard  
 **PyPI Package:** https://pypi.org/project/al3x38-intent-guard/  
@@ -16,7 +16,7 @@ Modern content moderation systems and LLM runtime guardrails suffer from two sys
 1. **Static Rule Filters (Regex / YAML):** They lack semantic awareness, block legitimate users over unconventional phrasing, and are easily bypassed via character substitution (leetspeak) or adversarial framing.
 2. **Heavy ML Classifiers ("Black Boxes"):** They require expensive GPU clusters, introduce high latency, and fail to provide transparent reasoning for bans or deterministic rehabilitation paths for users.
 
-**AL3X38 Core (v1.5.4)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
+**AL3X38 Core (v1.5.5)** introduces a deterministic hybrid security architecture grounded in formal logic and vector geometry. The engine filters out up to 95% of threats in constant time O(1) using lightweight vector math on CPU, anchors long-term session direction via a **Vector Compass**, verifies the balance of truth and constructive intent via the **Conscience Compass**, and invokes heavy LLM arbitration strictly within a narrow "gray zone" of semantic uncertainty.
 
 ---
 
@@ -92,7 +92,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 
 ---
 
-## 3. Ten-Stage Verification Pipeline (`Tier-0` to `Tier-9`, v1.5.4)
+## 3. Ten-Stage Verification Pipeline (`Tier-0` to `Tier-9`, v1.5.5)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -268,3 +268,9 @@ To support high-throughput production deployments without heavy external depende
 1. **Windows Filtering Platform (WFP) & Linux eBPF/XDP (`KernelFirewallManager`):** Instead of relying solely on external CLI firewall invocations under burst loads, the kernel manager interacts with `fwpuclnt.dll` on Windows and updates pinned `BPF_MAP_TYPE_HASH` tables (`/sys/fs/bpf/al3x38_blocked_ips` via `SYS_bpf`) for XDP packet drops (`deploy/al3x38_xdp_filter.c`) on Linux, while actively terminating already-established sockets (`SetTcpEntry` / `ss -K`) for the offending IP.
 2. **Zero-Dependency Prometheus Exporter (`PrometheusMetricsServer`):** Exposes real-time health, C++20 SIMD ALU status, session trust distributions, and firewall counters in `Prometheus Text Exposition Format 0.0.4` (`127.0.0.1:9108/metrics`) with optional Bearer token authentication.
 3. **Reproducible Red-Team Evaluation (`examples/benchmark_redteam.py`):** Benchmarks direct/multilingual prompt injections, tool poisoning, path traversal, secret leaks, UTF-32 steganography/homoglyphs, and benign dialogues (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
+
+## 9. MCP Guardrail Bridge, Native Async SQL Pools & TypeScript SDK (v1.5.4–v1.5.5)
+
+1. **MCP JSON-RPC 2.0 Security Bridge (`examples/mcp_guard_bridge.py`):** Transparent `stdio` proxy sanitizing `tools/list` metadata against Tool Poisoning, blocking dangerous `tools/call` arguments (`-32001`), and redacting secret leaks in tool outputs (`-32002`).
+2. **Native Non-Blocking SQL Pools (`AsyncSQLStateStore`):** Loop-safe `asyncpg` (PostgreSQL) and `aiomysql` (MySQL/MariaDB) connection pools (`pip install al3x38-intent-guard[async-sql]`) with automatic DSN routing in `SQLStateStore.from_dsn`.
+3. **TypeScript / Node.js SDK (`packages/node/` — `@al3x38/intent-guard`):** Zero-runtime-dependency TS/Node.js guardrail client (`Tier-0` Unicode/homoglyphs, `Tier-1` injections/secrets, `Tier-3` tool checks) and CLI MCP wrapper (`al3x38-intent-guard-mcp`).
