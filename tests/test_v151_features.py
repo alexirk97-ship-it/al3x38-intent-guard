@@ -40,7 +40,7 @@ class _DeterministicTestEmbedder:
 
 
 def test_v151_version_and_cpp_numpy_parity_1e12(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert __version__ == "1.6.2"
+    assert __version__ == "1.6.3"
 
     cur = np.array([-0.18, 0.42, 0.15, 0.08], dtype=np.float64)
     prv = np.array([0.12, 0.12, 0.15, 0.08], dtype=np.float64)

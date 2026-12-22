@@ -235,12 +235,20 @@ def claim_single_instance(state_dir: Path, role: str) -> Path:
 
     try:
         import psutil
+        norm_target = str(state_dir.resolve()).lower()
+        is_default_dir = state_dir.resolve() == default_state_dir().resolve()
         for pr in psutil.process_iter(["pid", "cmdline"]):
             pid = int(pr.info.get("pid") or 0)
             if pid <= 0 or pid == my_pid:
                 continue
             cmd = " ".join(pr.info.get("cmdline") or [])
-            if "al3x38_intent_guard" in cmd and f" {role}" in f" {cmd}":
+            if "al3x38_intent_guard" not in cmd or f" {role}" not in f" {cmd}":
+                continue
+            cmd_low = cmd.lower()
+            if "--home" in cmd_low:
+                if norm_target in cmd_low:
+                    stale_pids.add(pid)
+            elif is_default_dir:
                 stale_pids.add(pid)
     except Exception:
         pass
