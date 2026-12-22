@@ -61,17 +61,23 @@ def test_ipc_syncs_ui_changes_to_policy_toml(tmp_path: Path) -> None:
     async def _run() -> None:
         await srv._dispatch({"cmd": "set_thresholds", "cpu_percent": 75.0, "ram_percent": 78.0, "process_ram_mb": 528.0})
         await srv._dispatch({"cmd": "set_mode", "mode": "enforce"})
+        await srv._dispatch({"cmd": "update_prompt", "prompt": "Protect kernel and block unauthorized hosts"})
         await srv._dispatch({"cmd": "whitelist_add", "name": "myapp.exe"})
         await srv._dispatch({"cmd": "blacklist_add", "name": "evil.exe"})
+        await srv._dispatch({"cmd": "block_host", "host": "45.33.32.156", "reason": "C2_SERVER"})
+        await srv._dispatch({"cmd": "driver_audit", "driver": "netfilter.sys", "sha256": "a" * 64, "status": "TRUSTED"})
 
     asyncio.run(_run())
     saved_toml = (tmp_path / "policy.toml").read_text(encoding="utf-8")
     assert 'mode = "enforce"' in saved_toml
+    assert "Protect kernel and block unauthorized hosts" in saved_toml
     assert "cpu_throttle_threshold = 0.75" in saved_toml
     assert "ram_throttle_threshold = 0.78" in saved_toml
     assert "process_ram_limit_mb = 528.0" in saved_toml
     assert "myapp.exe" in saved_toml
     assert "evil.exe" in saved_toml
+    assert "45.33.32.156" in saved_toml
+    assert "netfilter.sys" in saved_toml
 
 
 def test_default_state_dir_prefers_installed_system_dir_for_unprivileged_ui(tmp_path: Path, monkeypatch) -> None:

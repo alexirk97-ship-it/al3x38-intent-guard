@@ -35,22 +35,20 @@ class CoprocessorIPCServer:
         self._server: asyncio.AbstractServer | None = None
 
     def _sync_policy_toml(self) -> None:
-        """Persists live UI adjustments (mode, thresholds, white/black lists, prompt) back to policy.toml."""
+        """Persists all live UI adjustments (mode, prompt, thresholds, processes, network hosts, paths, drivers) to policy.toml."""
         pol_path = self.state_dir / "policy.toml"
         if not pol_path.is_file():
             return
         try:
-            import re
             raw = pol_path.read_text(encoding="utf-8")
             cp = self.coprocessor
-            updates = {
-                "mode": json.dumps(cp.mode),
-                "system_prompt": json.dumps(cp.active_system_prompt, ensure_ascii=False),
-                "cpu_throttle_threshold": f"{cp.cpu_throttle_threshold:.2f}",
-                "ram_throttle_threshold": f"{cp.ram_throttle_threshold:.2f}",
-                "process_ram_limit_mb": f"{cp.process_ram_limit_mb:.1f}",
-                "processes": json.dumps(sorted(cp.user_whitelist_processes), ensure_ascii=False),
-            }
+            wl_hosts = sorted(getattr(cp, "whitelist_hosts", set()))
+            bl_hosts = sorted(getattr(cp, "blocked_hosts", set()))
+            wl_paths = sorted(getattr(cp, "whitelist_paths", set()))
+            bl_execs = sorted(getattr(cp, "blacklist_executables", set()))
+            drv_hashes = dict(sorted(getattr(cp, "trusted_driver_hashes", {}).items()))
+            drv_inline = "{ " + ", ".join(f"{json.dumps(k)} = {json.dumps(v)}" for k, v in drv_hashes.items()) + " }" if drv_hashes else "{}"
+
             out_lines: list[str] = []
             cur_sec = ""
             for ln in raw.splitlines():
@@ -61,11 +59,41 @@ class CoprocessorIPCServer:
                     continue
                 if "=" in s and not s.startswith("#"):
                     k = s.split("=", 1)[0].strip()
+                    if cur_sec == "general" and k == "mode":
+                        out_lines.append(f"mode = {json.dumps(cp.mode)}")
+                        continue
+                    if cur_sec == "intent" and k == "system_prompt":
+                        out_lines.append(f"system_prompt = {json.dumps(cp.active_system_prompt, ensure_ascii=False)}")
+                        continue
+                    if cur_sec == "hardware_limits" and k == "cpu_throttle_threshold":
+                        out_lines.append(f"cpu_throttle_threshold = {cp.cpu_throttle_threshold:.2f}")
+                        continue
+                    if cur_sec == "hardware_limits" and k == "ram_throttle_threshold":
+                        out_lines.append(f"ram_throttle_threshold = {cp.ram_throttle_threshold:.2f}")
+                        continue
+                    if cur_sec == "hardware_limits" and k == "process_ram_limit_mb":
+                        out_lines.append(f"process_ram_limit_mb = {cp.process_ram_limit_mb:.1f}")
+                        continue
+                    if cur_sec == "whitelist" and k == "processes":
+                        out_lines.append(f"processes = {json.dumps(sorted(cp.user_whitelist_processes), ensure_ascii=False)}")
+                        continue
+                    if cur_sec == "whitelist" and k == "hosts":
+                        out_lines.append(f"hosts = {json.dumps(wl_hosts, ensure_ascii=False)}")
+                        continue
+                    if cur_sec == "whitelist" and k == "paths":
+                        out_lines.append(f"paths = {json.dumps(wl_paths, ensure_ascii=False)}")
+                        continue
+                    if cur_sec == "whitelist" and k == "driver_sha256":
+                        out_lines.append(f"driver_sha256 = {drv_inline}")
+                        continue
                     if cur_sec == "blacklist" and k == "processes":
                         out_lines.append(f"processes = {json.dumps(sorted(cp.blacklist_processes), ensure_ascii=False)}")
                         continue
-                    if k in updates and not (cur_sec == "blacklist" and k == "processes"):
-                        out_lines.append(f"{k} = {updates[k]}")
+                    if cur_sec == "blacklist" and k == "hosts":
+                        out_lines.append(f"hosts = {json.dumps(bl_hosts, ensure_ascii=False)}")
+                        continue
+                    if cur_sec == "blacklist" and k == "executables":
+                        out_lines.append(f"executables = {json.dumps(bl_execs, ensure_ascii=False)}")
                         continue
                 out_lines.append(ln)
             pol_path.write_text("\n".join(out_lines).rstrip() + "\n", encoding="utf-8")
@@ -178,11 +206,14 @@ class CoprocessorIPCServer:
             host = str(req.get("host", "")).strip()
             reason = str(req.get("reason", "MANUAL BLOCK")).strip() or "MANUAL BLOCK"
             if cp.block_host(host, reason=reason, auto=False):
+                self._sync_policy_toml()
                 return {"ok": True, "blocked": True, "host": host, "reason": reason}
             return {"ok": False, "error": "invalid_or_whitelisted_host"}
         if cmd == "unblock_host":
             host = str(req.get("host", "")).strip()
-            return {"ok": True, "unblocked": cp.unblock_host(host), "host": host}
+            ub = cp.unblock_host(host)
+            self._sync_policy_toml()
+            return {"ok": True, "unblocked": ub, "host": host}
         if cmd == "approve_kill":
             pid = int(req.get("pid", 0))
             return {"ok": True, "killed": cp.approve_kill(pid), "pid": pid}
@@ -213,6 +244,7 @@ class CoprocessorIPCServer:
             return {"ok": True, "active_system_prompt": pr}
         if cmd == "rollback":
             rev = cp.rollback_last_transaction()
+            self._sync_policy_toml()
             return {"ok": True, "rolled_back": asdict(rev) if rev is not None else None}
         if cmd == "set_mode":
             cp.mode = "enforce" if str(req.get("mode", "observe")).lower() == "enforce" else "observe"
@@ -229,6 +261,7 @@ class CoprocessorIPCServer:
             return {"ok": True, "drivers": drvs}
         if cmd == "driver_audit":
             ent = self.coprocessor.record_driver_audit(str(req.get("driver", "")), str(req.get("sha256", "")), str(req.get("status", "TRUSTED")))
+            self._sync_policy_toml()
             return {"ok": True, **ent}
         if cmd == "set_thresholds":
             res_t = self.coprocessor.update_thresholds(req.get("cpu_percent"), req.get("ram_percent"), req.get("process_ram_mb"))
