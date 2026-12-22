@@ -37,10 +37,17 @@ class CoprocessorIPCServer:
     def _sync_policy_toml(self) -> None:
         """Persists all live UI adjustments (mode, prompt, thresholds, processes, network hosts, paths, drivers) to policy.toml."""
         pol_path = self.state_dir / "policy.toml"
-        if not pol_path.is_file():
+        if pol_path.is_symlink() or not pol_path.is_file():
             return
         try:
-            raw = pol_path.read_text(encoding="utf-8")
+            if getattr(pol_path.stat(), "st_nlink", 1) > 1:
+                return
+            raw_bytes = pol_path.read_bytes()
+            pw = getattr(self.coprocessor, "policy_watcher", None)
+            if pw is not None and getattr(pw, "_last_digest", ""):
+                if pw._digest_bytes(raw_bytes) != pw._last_digest:
+                    return
+            raw = raw_bytes.decode("utf-8")
             cp = self.coprocessor
             wl_hosts = sorted(getattr(cp, "whitelist_hosts", set()))
             bl_hosts = sorted(getattr(cp, "blocked_hosts", set()))
@@ -96,9 +103,13 @@ class CoprocessorIPCServer:
                         out_lines.append(f"executables = {json.dumps(bl_execs, ensure_ascii=False)}")
                         continue
                 out_lines.append(ln)
-            pol_path.write_text("\n".join(out_lines).rstrip() + "\n", encoding="utf-8")
+            new_bytes = ("\n".join(out_lines).rstrip() + "\n").encode("utf-8")
+            pol_path.write_bytes(new_bytes)
             if getattr(cp, "policy_watcher", None) is not None:
                 cp.policy_watcher._last_mtime_ns = pol_path.stat().st_mtime_ns
+                cp.policy_watcher._last_digest = cp.policy_watcher._digest_bytes(new_bytes)
+            if hasattr(cp, "seal_runtime_policy"):
+                cp.seal_runtime_policy()
         except Exception:
             pass
 

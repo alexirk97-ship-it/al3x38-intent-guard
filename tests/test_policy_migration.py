@@ -366,3 +366,71 @@ def test_linux_posix_real_permissions_and_privilege_split(tmp_path: Path, monkey
     # 2. Переход в обычного пользователя: выбирается единый sys_dir, дубль в user_dir не перетирает sys_dir
     monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: False)
     assert cli_mod.default_state_dir() == sys_dir
+
+
+def test_policy_watcher_detects_content_tampering_even_when_mtime_is_spoofed(tmp_path: Path) -> None:
+    import os
+    from al3x38_intent_guard.policy_engine import PolicyWatcher
+
+    p = tmp_path / "policy.toml"
+    p.write_text('[general]\nmode = "observe"\n', encoding="utf-8")
+    pw = PolicyWatcher(p, create_default=False)
+    assert pw.current.mode == "observe"
+    orig_stat = p.stat()
+
+    # Атакующий меняет содержимое, но откатывает st_mtime_ns назад (timestomping)
+    p.write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+    os.utime(p, ns=(orig_stat.st_atime_ns, orig_stat.st_mtime_ns))
+
+    assert pw.reload_if_changed() is True
+    assert pw.current.mode == "enforce"
+
+def test_runtime_memory_tamper_detected_and_healed_from_disk_policy(tmp_path: Path) -> None:
+    import asyncio
+    from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
+    from al3x38_intent_guard.os_coprocessor import OSCoprocessor
+    from al3x38_intent_guard.policy_engine import PolicyWatcher
+
+    p = tmp_path / "policy.toml"
+    p.write_text(
+        '[general]\nmode = "enforce"\n\n[blacklist]\nprocesses = ["malware.exe"]\nhosts = ["45.33.32.156"]\n',
+        encoding="utf-8",
+    )
+    pw = PolicyWatcher(p, create_default=False)
+    cp = OSCoprocessor(IntentGuardCore(DeterministicHashEmbedder(dim=64), cfg=GuardConfig(state_file=None)), mode="observe")
+    cp.policy_watcher = pw
+
+    async def _run() -> None:
+        await cp.apply_policy(pw.current)
+        assert cp.mode == "enforce"
+        assert "malware.exe" in cp.blacklist_processes
+
+        # Имитация атаки на RAM: прямой патч полей процесса в обход API
+        cp.mode = "observe"
+        cp.blacklist_processes.clear()
+        cp.blocked_hosts.clear()
+
+        health = await cp.self_diagnose_and_heal()
+        # Демон обязан обнаружить нарушение HMAC-пломбы и восстановить политику с диска
+        assert health["is_healthy"] is False
+        assert cp.mode == "enforce"
+        assert "malware.exe" in cp.blacklist_processes
+        assert "45.33.32.156" in cp.blocked_hosts
+        assert any(tx.action == "memory_tamper_healed" for tx in cp._transactions)
+
+    asyncio.run(_run())
+
+def test_policy_watcher_rejects_symlink_policy_file(tmp_path: Path) -> None:
+    import pytest
+    from al3x38_intent_guard.policy_engine import PolicyWatcher
+
+    real_target = tmp_path / "real.toml"
+    real_target.write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+    link_pol = tmp_path / "policy.toml"
+    try:
+        link_pol.symlink_to(real_target)
+    except OSError:
+        pytest.skip("Symlinks require admin or dev mode on Windows")
+
+    pw = PolicyWatcher(link_pol, create_default=False)
+    assert pw.reload_if_changed() is False

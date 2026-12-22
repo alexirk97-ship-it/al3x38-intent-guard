@@ -688,6 +688,49 @@ class OSCoprocessor:
             self.release_kernel_containment(_jpid)
         self._record_tx("coprocessor_shutdown", "os_coprocessor", {"mode": "observe"})
 
+    def _compute_runtime_seal(self) -> str:
+        import hashlib
+        import hmac
+        import secrets
+        if not hasattr(self, "_mem_seal_key"):
+            self._mem_seal_key = secrets.token_bytes(32)
+        canonical = json.dumps(
+            {
+                "mode": self.mode,
+                "prompt": self.active_system_prompt,
+                "bl_proc": sorted(self.blacklist_processes),
+                "bl_hosts": sorted(self.blocked_hosts),
+                "drivers": sorted(self.trusted_driver_hashes.items()),
+            },
+            sort_keys=True,
+            ensure_ascii=False,
+        ).encode("utf-8")
+        return hmac.new(self._mem_seal_key, canonical, hashlib.blake2b).hexdigest()
+
+    def seal_runtime_policy(self) -> str:
+        self._mem_policy_seal = self._compute_runtime_seal()
+        return self._mem_policy_seal
+
+    async def verify_and_heal_runtime_policy(self) -> bool:
+        """Detects direct RAM tampering of security policy fields and restores from disk policy.toml."""
+        import hmac
+        expected = getattr(self, "_mem_policy_seal", "")
+        if not expected:
+            self.seal_runtime_policy()
+            return True
+        actual = self._compute_runtime_seal()
+        if hmac.compare_digest(actual, expected):
+            return True
+        self._record_tx("memory_tamper_healed", "os_coprocessor", {"detected_mode": self.mode})
+        pw = getattr(self, "policy_watcher", None)
+        if pw is not None:
+            pw.reload_if_changed(force=True)
+            await self.apply_policy(pw.current)
+        else:
+            self.mode = "enforce"
+            self.seal_runtime_policy()
+        return False
+
     async def apply_policy(self, policy: CoprocessorPolicy) -> None:
         self.mode = policy.mode
         self.cpu_throttle_threshold = policy.cpu_throttle_threshold
@@ -709,6 +752,7 @@ class OSCoprocessor:
         if policy.system_prompt and policy.system_prompt != self.active_system_prompt:
             self.active_system_prompt = policy.system_prompt
             await self.guard.set_session_goal("os_coprocessor_global", policy.system_prompt)
+        self.seal_runtime_policy()
 
     def add_to_whitelist(self, proc_name: str, pid: int | None = None) -> None:
         norm = os.path.basename(proc_name).strip().lower()
@@ -1498,13 +1542,14 @@ class OSCoprocessor:
         }
 
     async def self_diagnose_and_heal(self) -> dict[str, Any]:
+        policy_intact = await self.verify_and_heal_runtime_policy()
         budget_actions = self.enforce_self_budget()
         ch = await self.guard.self_diagnose_and_heal()
         tele = self.collect_telemetry()
         rss_mb = self.get_self_rss_mb()
         temp_c = self.read_hardware_temp_c()
         return {
-            "is_healthy": ch.is_healthy,
+            "is_healthy": ch.is_healthy and policy_intact,
             "mode": self.mode,
             "platform": tele.platform,
             "cpu_load_ratio": tele.cpu_load_ratio,

@@ -230,16 +230,17 @@ def _migrate_toml_missing_keys(existing_text: str, template_text: str = DEFAULT_
 
 
 class PolicyWatcher:
-    """Watches policy.toml on disk and hot-reloads changes atomically on mtime delta."""
+    """Watches policy.toml on disk and hot-reloads atomically via BLAKE2b content digest."""
 
     def __init__(self, policy_path: str | Path, create_default: bool = True) -> None:
         self.path = Path(policy_path)
         self._last_mtime_ns: int = -1
+        self._last_digest: str = ""
         self.current: CoprocessorPolicy = CoprocessorPolicy()
-        if create_default and not self.path.exists():
+        if create_default and not self.path.exists() and not self.path.is_symlink():
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.write_text(DEFAULT_POLICY_TOML, encoding="utf-8")
-        elif self.path.is_file() and self.path.suffix.lower() == ".toml":
+        elif self.path.is_file() and not self.path.is_symlink() and self.path.suffix.lower() == ".toml":
             try:
                 old_raw = self.path.read_text(encoding="utf-8")
                 migrated = _migrate_toml_missing_keys(old_raw)
@@ -248,16 +249,25 @@ class PolicyWatcher:
             except Exception:
                 pass
         if self.path.exists():
-            self._last_mtime_ns = -1
-            self.reload_if_changed()
+            self.reload_if_changed(force=True)
 
-    def reload_if_changed(self) -> bool:
-        if not self.path.is_file():
+    @staticmethod
+    def _digest_bytes(raw: bytes) -> str:
+        import hashlib
+        return hashlib.blake2b(raw, digest_size=32).hexdigest()
+
+    def reload_if_changed(self, force: bool = False) -> bool:
+        if self.path.is_symlink() or not self.path.is_file():
             return False
         st = self.path.stat()
-        if st.st_mtime_ns == self._last_mtime_ns:
+        if getattr(st, "st_nlink", 1) > 1:
             return False
-        raw_text = self.path.read_text(encoding="utf-8")
+        raw_bytes = self.path.read_bytes()
+        digest = self._digest_bytes(raw_bytes)
+        if not force and digest == self._last_digest:
+            self._last_mtime_ns = st.st_mtime_ns
+            return False
+        raw_text = raw_bytes.decode("utf-8")
         if self.path.suffix.lower() == ".json":
             parsed = json.loads(raw_text)
         elif tomllib is not None:
@@ -267,16 +277,18 @@ class PolicyWatcher:
         if isinstance(parsed, dict):
             self.current = CoprocessorPolicy.from_dict(parsed)
             self._last_mtime_ns = st.st_mtime_ns
+            self._last_digest = digest
             return True
         return False
 
     def save_default(self, overwrite: bool = False) -> Path:
+        if self.path.is_symlink():
+            raise PermissionError(f"Refusing to write policy through symlink: {self.path}")
         if overwrite or not self.path.exists():
             self.path.parent.mkdir(parents=True, exist_ok=True)
             if self.path.suffix.lower() == ".json":
                 self.path.write_text(json.dumps({"general": {"mode": "observe"}}, indent=2), encoding="utf-8")
             else:
                 self.path.write_text(DEFAULT_POLICY_TOML, encoding="utf-8")
-            self._last_mtime_ns = -1
-            self.reload_if_changed()
+            self.reload_if_changed(force=True)
         return self.path
