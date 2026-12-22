@@ -297,6 +297,7 @@ class HUDController:
 
 def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_hook: Any = None) -> None:
     import json
+    import sys
     import tkinter as tk
 
     sdir = Path(state_dir)
@@ -326,6 +327,12 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
             img.put(core_c, to=(16 - span, 15 + dy, 16 + span + 1, 15 + dy + 1))
         return img
 
+    if platform.system().lower() == "windows":
+        _tcl_base = Path(sys.base_prefix) / "tcl"
+        if (_tcl_base / "tcl8.6").is_dir():
+            os.environ.setdefault("TCL_LIBRARY", str(_tcl_base / "tcl8.6"))
+        if (_tcl_base / "tk8.6").is_dir():
+            os.environ.setdefault("TK_LIBRARY", str(_tcl_base / "tk8.6"))
     root = tk.Tk()
     root.title(_tr("title"))
     root.geometry("900x670+45+45")
