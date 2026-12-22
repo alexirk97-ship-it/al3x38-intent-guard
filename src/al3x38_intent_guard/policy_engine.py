@@ -169,16 +169,14 @@ class CoprocessorPolicy:
         )
 
 def _migrate_toml_missing_keys(existing_text: str, template_text: str = DEFAULT_POLICY_TOML) -> str:
-    """Safely inserts missing sections/keys from DEFAULT_POLICY_TOML without overwriting user values."""
+    """Safely inserts missing sections/keys from DEFAULT_POLICY_TOML right after existing section keys."""
     if tomllib is None or not existing_text.strip():
         return existing_text
     try:
         cur_data = tomllib.loads(existing_text)
-        tpl_data = tomllib.loads(template_text)
     except Exception:
         return existing_text
 
-    # Собираем по каждой секции шаблона список недостающих строк вида `key = value`
     missing_by_section: dict[str, list[str]] = {}
     cur_sec = ""
     for raw_ln in template_text.splitlines():
@@ -196,25 +194,35 @@ def _migrate_toml_missing_keys(existing_text: str, template_text: str = DEFAULT_
     if not missing_by_section:
         return existing_text
 
+    def _flush_missing(buf: list[str], sec: str, done: set[str]) -> None:
+        if not sec or sec not in missing_by_section or sec in done:
+            return
+        trailing_blanks: list[str] = []
+        while buf and not buf[-1].strip():
+            trailing_blanks.append(buf.pop())
+        buf.extend(missing_by_section[sec])
+        if trailing_blanks:
+            buf.extend(reversed(trailing_blanks))
+        else:
+            buf.append("")
+        done.add(sec)
+
     out_lines: list[str] = []
     active_sec = ""
     inserted_secs: set[str] = set()
     for ln in existing_text.splitlines():
         s = ln.strip()
         if s.startswith("[") and s.endswith("]"):
-            if active_sec and active_sec in missing_by_section and active_sec not in inserted_secs:
-                out_lines.extend(missing_by_section[active_sec])
-                inserted_secs.add(active_sec)
+            _flush_missing(out_lines, active_sec, inserted_secs)
             active_sec = s[1:-1].strip()
         out_lines.append(ln)
 
-    if active_sec and active_sec in missing_by_section and active_sec not in inserted_secs:
-        out_lines.extend(missing_by_section[active_sec])
-        inserted_secs.add(active_sec)
+    _flush_missing(out_lines, active_sec, inserted_secs)
 
     for sec_name, lines_to_add in missing_by_section.items():
         if sec_name not in inserted_secs:
-            out_lines.append("")
+            if out_lines and out_lines[-1].strip():
+                out_lines.append("")
             out_lines.append(f"[{sec_name}]")
             out_lines.extend(lines_to_add)
 

@@ -99,7 +99,55 @@ def install_os_service(state_dir: Path, register_system: bool = False) -> dict[s
     unit_file.write_text(unit_text, encoding="utf-8")
     return {"ok": True, "platform": sys_name, "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": False}
 
+def claim_single_instance(state_dir: Path, role: str) -> Path:
+    """Terminates stale instances of the same role (daemon/widget) and records current PID."""
+    state_dir.mkdir(parents=True, exist_ok=True)
+    pid_file = state_dir / f"{role}.pid"
+    my_pid = os.getpid()
+    stale_pids: set[int] = set()
+
+    if pid_file.is_file():
+        try:
+            old_pid = int(pid_file.read_text(encoding="utf-8").strip())
+            if old_pid > 0 and old_pid != my_pid:
+                stale_pids.add(old_pid)
+        except Exception:
+            pass
+
+    try:
+        import psutil
+        for pr in psutil.process_iter(["pid", "cmdline"]):
+            pid = int(pr.info.get("pid") or 0)
+            if pid <= 0 or pid == my_pid:
+                continue
+            cmd = " ".join(pr.info.get("cmdline") or [])
+            if "al3x38_intent_guard" in cmd and f" {role}" in f" {cmd}":
+                stale_pids.add(pid)
+    except Exception:
+        pass
+
+    for spid in stale_pids:
+        try:
+            import psutil
+            pr = psutil.Process(spid)
+            pr.terminate()
+            try:
+                pr.wait(timeout=1.5)
+            except Exception:
+                pr.kill()
+        except Exception:
+            try:
+                import signal
+                os.kill(spid, signal.SIGTERM)
+            except Exception:
+                pass
+
+    pid_file.write_text(str(my_pid), encoding="utf-8")
+    return pid_file
+
+
 async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
+    _pid_path = claim_single_instance(state_dir, "daemon")
     cp, watcher = await build_coprocessor_from_policy(state_dir)
     ipc = CoprocessorIPCServer(cp, state_dir=state_dir)
     await ipc.start()
@@ -132,6 +180,7 @@ async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
         if prom_srv is not None:
             await prom_srv.stop()
         await ipc.stop()
+        _pid_path.unlink(missing_ok=True)
 
 async def run_doctor(state_dir: Path) -> dict[str, Any]:
     cp, watcher = await build_coprocessor_from_policy(state_dir)
@@ -192,8 +241,12 @@ def main(argv: list[str] | None = None) -> int:
         except ImportError:
             print(json.dumps({"ok": False, "error": "tkinter_unavailable", "hint": "Install python3-tk (e.g. sudo apt install -y python3-tk) or use headless CLI: al3x38-guard status / doctor"}, ensure_ascii=False))
             return 1
-        from .desktop_widget import launch_widget
-        launch_widget(sdir)
+        _wpid = claim_single_instance(sdir, "widget")
+        try:
+            from .desktop_widget import launch_widget
+            launch_widget(sdir)
+        finally:
+            _wpid.unlink(missing_ok=True)
         return 0
     rep = asyncio.run(run_doctor(sdir))
     print(json.dumps(rep, ensure_ascii=False, indent=2))
