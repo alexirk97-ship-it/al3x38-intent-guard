@@ -72,3 +72,36 @@ def test_ipc_syncs_ui_changes_to_policy_toml(tmp_path: Path) -> None:
     assert "process_ram_limit_mb = 528.0" in saved_toml
     assert "myapp.exe" in saved_toml
     assert "evil.exe" in saved_toml
+
+
+def test_default_state_dir_prefers_installed_system_dir_for_unprivileged_ui(tmp_path: Path, monkeypatch) -> None:
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
+    user_dir = tmp_path / "AppData" / "al3x38-intent-guard"
+    sys_dir.mkdir(parents=True)
+    (sys_dir / "policy.toml").write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sys_dir, user_dir))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: False)
+
+    # Обычный юзер при установленной системной службе должен видеть единый sys_dir, а не создавать дубль в user_dir
+    assert cli_mod.default_state_dir() == sys_dir
+    assert not user_dir.exists()
+
+def test_default_state_dir_elevates_and_migrates_user_policy_to_system_dir(tmp_path: Path, monkeypatch) -> None:
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
+    user_dir = tmp_path / "AppData" / "al3x38-intent-guard"
+    user_dir.mkdir(parents=True)
+    (user_dir / "policy.toml").write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sys_dir, user_dir))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: True)
+    monkeypatch.setattr(cli_mod, "_harden_system_state_dir", lambda d: None)
+
+    assert cli_mod.default_state_dir() == sys_dir
+    assert (sys_dir / "policy.toml").read_text(encoding="utf-8") == '[general]\nmode = "enforce"\n'

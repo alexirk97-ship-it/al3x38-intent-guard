@@ -19,55 +19,81 @@ from .prometheus_exporter import PrometheusMetricsServer, render_prometheus_metr
 from .wire import detect_mcp_config_path, unwire_mcp_config, wire_mcp_config
 
 
-def _seed_state_dir_from_peer(target_dir: Path, is_admin: bool) -> None:
-    """Seeds policy.toml on privilege elevation/drop without allowing unprivileged writes to system dir."""
-    target_pol = target_dir / "policy.toml"
-    if target_pol.exists():
-        return
+def _system_and_user_state_dirs() -> tuple[Path, Path]:
     if platform.system().lower() == "windows":
-        user_pol = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "al3x38-intent-guard" / "policy.toml"
-        sys_pol = Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "al3x38-intent-guard" / "policy.toml"
-    else:
-        user_pol = Path.home() / ".config" / "al3x38-intent-guard" / "policy.toml"
-        sys_pol = Path("/etc/al3x38-intent-guard/policy.toml")
-    donor = user_pol if is_admin else sys_pol
-    if donor.is_file() and donor.resolve() != target_pol.resolve():
+        user_dir = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "al3x38-intent-guard"
+        sys_dir = Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "al3x38-intent-guard"
+        return sys_dir, user_dir
+    return Path("/etc/al3x38-intent-guard"), Path.home() / ".config" / "al3x38-intent-guard"
+
+
+def _is_privileged_user() -> bool:
+    if platform.system().lower() == "windows":
         try:
-            target_dir.mkdir(parents=True, exist_ok=True)
-            target_pol.write_text(donor.read_text(encoding="utf-8"), encoding="utf-8")
-        except OSError:
-            pass
+            import ctypes
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())  # type: ignore[attr-defined]
+        except Exception:
+            return False
+    return bool(hasattr(os, "geteuid") and os.geteuid() == 0)
+
+
+def _harden_system_state_dir(state_dir: Path) -> None:
+    """Enforces tamper-resistant permissions on system state dir so unprivileged malware cannot alter policy.toml."""
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        pol = state_dir / "policy.toml"
+        ep = state_dir / "ipc_endpoint.json"
+        if platform.system().lower() == "windows":
+            subprocess.run(
+                ["icacls", str(state_dir), "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-32-545:(OI)(CI)RX"],
+                capture_output=True,
+                check=False,
+            )
+            if ep.is_file():
+                subprocess.run(
+                    ["icacls", str(ep), "/inheritance:r", "/grant:r", "*S-1-5-18:F", "*S-1-5-32-544:F"],
+                    capture_output=True,
+                    check=False,
+                )
+        else:
+            os.chmod(state_dir, 0o755)
+            if pol.is_file():
+                os.chmod(pol, 0o644)
+            if ep.is_file():
+                os.chmod(ep, 0o600)
+    except Exception:
+        pass
+
 
 def default_state_dir() -> Path:
     env_dir = os.environ.get("AL3X38_GUARD_HOME", "").strip()
     if env_dir:
         return Path(env_dir)
-    if platform.system().lower() == "windows":
-        is_admin = False
-        try:
-            import ctypes
-            is_admin = bool(ctypes.windll.shell32.IsUserAnAdmin())  # type: ignore[attr-defined]
-        except Exception:
-            is_admin = False
-        base = (os.environ.get("ProgramData") if is_admin else os.environ.get("LOCALAPPDATA")) or str(Path.home() / "AppData" / "Local")
-        cand = Path(base) / "al3x38-intent-guard"
-        try:
-            cand.mkdir(parents=True, exist_ok=True)
-            _pr = cand / ".write_probe.tmp"
-            _pr.write_text("1", encoding="utf-8")
-            _pr.unlink(missing_ok=True)
-            _seed_state_dir_from_peer(cand, is_admin)
-            return cand
-        except OSError:
-            import tempfile
-            return Path(tempfile.gettempdir()) / "al3x38-intent-guard"
-    if os.geteuid() == 0 if hasattr(os, "geteuid") else False:
-        d = Path("/etc/al3x38-intent-guard")
-        _seed_state_dir_from_peer(d, True)
-        return d
-    d = Path.home() / ".config" / "al3x38-intent-guard"
-    _seed_state_dir_from_peer(d, False)
-    return d
+    sys_dir, user_dir = _system_and_user_state_dirs()
+    is_admin = _is_privileged_user()
+    if is_admin:
+        sys_pol = sys_dir / "policy.toml"
+        user_pol = user_dir / "policy.toml"
+        if not sys_pol.exists() and user_pol.is_file():
+            try:
+                sys_dir.mkdir(parents=True, exist_ok=True)
+                sys_pol.write_text(user_pol.read_text(encoding="utf-8"), encoding="utf-8")
+            except OSError:
+                pass
+        _harden_system_state_dir(sys_dir)
+        return sys_dir
+    if (sys_dir / "policy.toml").is_file() or (sys_dir / "ipc_endpoint.json").is_file():
+        return sys_dir
+    try:
+        user_dir.mkdir(parents=True, exist_ok=True)
+        probe = user_dir / ".write_probe.tmp"
+        probe.write_text("1", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return user_dir
+    except OSError:
+        import tempfile
+        return Path(tempfile.gettempdir()) / "al3x38-intent-guard"
+
 
 async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor, PolicyWatcher]:
     state_dir.mkdir(parents=True, exist_ok=True)
@@ -96,6 +122,7 @@ async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor,
 def install_os_service(state_dir: Path, register_system: bool = False) -> dict[str, Any]:
     state_dir.mkdir(parents=True, exist_ok=True)
     watcher = PolicyWatcher(state_dir / "policy.toml", create_default=True)
+    _harden_system_state_dir(state_dir)
     py = sys.executable
     sys_name = platform.system().lower()
     if sys_name == "windows":
