@@ -603,3 +603,29 @@ Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 Distributed under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (see [`LICENSE`](LICENSE)).
 * **Personal, Research & Educational Use:** Free to use, copy, and modify with preserved attribution to **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
 * **Commercial Use & Product Integration:** Strictly prohibited without explicit written permission from the author (**AL3X38-OWNER**).
+
+## Production Deployment, Privilege Model & IPC Security (Windows / Linux)
+
+### 1. Single Source of Truth & Directory Layout
+* **System Service Mode (Administrator / `root`):**
+  * **Windows:** `C:\ProgramData\al3x38-intent-guard\`
+  * **Linux:** `/etc/al3x38-intent-guard/`
+* **User-Space Mode (Unprivileged User, when no system service is installed):**
+  * **Windows:** `%LOCALAPPDATA%\al3x38-intent-guard\`
+  * **Linux:** `~/.config/al3x38-intent-guard/`
+* **Automatic Priority:** If a system installation exists (`policy.toml` or `ipc_endpoint.json` present in the system directory), unprivileged CLI/UI invocations automatically bind to the system directory instead of creating duplicate user configs.
+
+### 2. Privilege Transition Scenarios
+1. **User-Space -> Administrator / `root` (Elevation):**
+   * Install the package into the system-wide Python environment (`sudo pip install al3x38-intent-guard` on Linux, or Administrator terminal `pip install al3x38-intent-guard` on Windows) so `SYSTEM` / `root` can resolve the package (packages installed via `pip install --user` are isolated to a single user profile).
+   * Run `al3x38-guard install --register` as Administrator / `root`.
+   * If no system `policy.toml` exists yet and the user's `policy.toml` is a regular file (symlinks are rejected to prevent path-traversal/disclosure attacks), settings are migrated automatically. Existing system policies are never overwritten by unprivileged directories (**anti-poisoning protection**).
+2. **Administrator / `root` -> Unprivileged User:**
+   * An unprivileged user can inspect `policy.toml` (read-only), but **cannot** modify `policy.toml`, alter thresholds/lists via IPC, or stop/replace the privileged daemon (`claim_single_instance` preserves protected system PIDs and emits an elevation warning instead of crashing or overwriting `daemon.pid`).
+
+### 3. Hardening & Cryptographic IPC Token Model
+* **Filesystem ACLs (`_harden_system_state_dir`):**
+  * **Windows:** `icacls` disables inheritance (`/inheritance:r`), grants Full Control (`F`) exclusively to `SYSTEM` (`*S-1-5-18`) and `Administrators` (`*S-1-5-32-544`), grants Read & Execute (`RX`) on `policy.toml` to `Users` (`*S-1-5-32-545`), and strips `Users` access completely from `ipc_endpoint.json`.
+  * **Linux:** State directory is set to `0755`, `policy.toml` to `0644` (world-readable, `root`-writable), and `ipc_endpoint.json` to `0600` (`root`-only).
+* **Why Downloading the Source Code Does Not Reveal the IPC Token:**
+  * No static secrets or deterministic seeds exist in the codebase. On every daemon startup, a fresh 192-bit CSPRNG token (`secrets.token_hex(24)`) is generated in memory, bound strictly to loopback (`127.0.0.1`), verified in constant time (`hmac.compare_digest`), and stored inside `ipc_endpoint.json` behind `0600` / `SYSTEM`-only ACLs. Privileged `shutdown` commands additionally require explicit administrative authorization (`authorized_admin=True`) and are logged to the immutable transaction ledger.
