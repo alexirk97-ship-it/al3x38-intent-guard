@@ -764,3 +764,47 @@ def test_daemon_with_prometheus_enabled_widget_pid_lifecycle_and_stop_already_st
     finally:
         if sleeper.poll() is None:
             sleeper.kill()
+
+
+def test_claim_single_instance_cmdline_match_kill_fallback_and_posix_geteuid(tmp_path: Path, monkeypatch) -> None:
+    import subprocess as sp
+    import sys as _sys
+
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    # 1. Ветка POSIX os.geteuid() == 0 в _is_privileged_user и os.chmod на policy.toml / ipc_endpoint.json
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(cli_mod.os, "geteuid", lambda: 0, raising=False)
+    assert cli_mod._is_privileged_user() is True
+    p_dir = tmp_path / "posix_chmod_dir"
+    p_dir.mkdir()
+    (p_dir / "policy.toml").write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+    (p_dir / "ipc_endpoint.json").write_text('{"port": 1234, "token": "abc"}', encoding="utf-8")
+    chmod_calls: list[tuple[Path, int]] = []
+    monkeypatch.setattr(cli_mod.os, "chmod", lambda path, mode: chmod_calls.append((Path(path), mode)))
+    cli_mod._harden_system_state_dir(p_dir)
+    assert any(m == 0o600 for _, m in chmod_calls)
+    monkeypatch.undo()
+
+    # 2. claim_single_instance обнаруживает процесс по cmdline с --home и добивает через pr.kill() при TimeoutExpired
+    sdir = tmp_path / "cmdline_kill_home"
+    sdir.mkdir()
+    stubborn = sp.Popen(
+        [
+            _sys.executable,
+            "-c",
+            "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)",
+            "al3x38_intent_guard",
+            "daemon",
+            "--home",
+            str(sdir),
+        ]
+    )
+    try:
+        pid_f = cli_mod.claim_single_instance(sdir, "daemon")
+        assert pid_f.is_file()
+        stubborn.wait(timeout=3.0)
+        assert stubborn.poll() is not None
+    finally:
+        if stubborn.poll() is None:
+            stubborn.kill()
