@@ -244,3 +244,84 @@ def test_daemon_shutdown_requires_admin_authorization_when_privileged(tmp_path: 
             await srv.stop()
 
     asyncio.run(_run())
+
+
+def test_default_state_dir_posix_env_override_and_readonly_fallback(tmp_path: Path, monkeypatch) -> None:
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    # 1. POSIX пути (/etc и ~/.config)
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Linux")
+    s_dir, u_dir = cli_mod._system_and_user_state_dirs()
+    assert str(s_dir).replace("\\", "/") == "/etc/al3x38-intent-guard"
+    assert str(u_dir).replace("\\", "/").endswith("/.config/al3x38-intent-guard")
+
+    # 2. Переопределение через AL3X38_GUARD_HOME
+    custom_home = tmp_path / "custom_env_home"
+    monkeypatch.setenv("AL3X38_GUARD_HOME", str(custom_home))
+    assert cli_mod.default_state_dir() == custom_home
+
+    # 3. Fallback в temp при OSError на запись в user_dir
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    ro_sys = tmp_path / "no_sys"
+    ro_user = tmp_path / "ro_user"
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (ro_sys, ro_user))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: False)
+
+    orig_mkdir = Path.mkdir
+    def fail_mkdir(self: Path, *args, **kwargs):
+        if self == ro_user:
+            raise OSError("Read-only filesystem")
+        return orig_mkdir(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", fail_mkdir)
+    fb = cli_mod.default_state_dir()
+    assert fb.name == "al3x38-intent-guard"
+    assert fb != ro_user
+
+def test_migrate_toml_appends_whole_missing_section_and_ignores_corrupt_toml() -> None:
+    from al3x38_intent_guard.policy_engine import _migrate_toml_missing_keys
+
+    # 1. Невалидный TOML возвращается как есть без падения
+    broken = "not = [valid toml"
+    assert _migrate_toml_missing_keys(broken) == broken
+
+    # 2. Отсутствующая целиком секция [widget] добавляется в конец с отступом
+    partial = '[general]\nmode = "enforce"\n'
+    migrated = _migrate_toml_missing_keys(partial)
+    assert "[widget]" in migrated
+    assert "enabled = true" in migrated
+
+def test_ddos_ip_tracker_enforces_max_tracked_ips_memory_cap() -> None:
+    from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
+    from al3x38_intent_guard.os_coprocessor import NetworkConnectionEntry, OSCoprocessor
+
+    cp = OSCoprocessor(IntentGuardCore(DeterministicHashEmbedder(dim=64), cfg=GuardConfig(state_file=None)), mode="enforce")
+    cp.max_tracked_ips = 12
+    # Имитируем 40 уникальных атакующих IP за 1 такт
+    fake_conns = [
+        NetworkConnectionEntry("tcp", "10.0.0.1", 50000 + i, f"203.0.113.{i}", 443, "SYN_RECV", 1234, "net.exe")
+        for i in range(1, 41)
+    ]
+    cp.collect_network_connections = lambda: fake_conns  # type: ignore[method-assign]
+    cp.scan_network_traffic()
+    # Кэш активных IP строго ограничен потолком max_tracked_ips = 12 (утечка памяти исключена)
+    assert len(cp._ip_conn_timestamps) <= 12
+
+def test_partial_threshold_updates_and_cli_doctor_status(tmp_path: Path, capsys) -> None:
+    from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
+    from al3x38_intent_guard.__main__ import main as cli_main
+    from al3x38_intent_guard.os_coprocessor import OSCoprocessor
+
+    cp = OSCoprocessor(IntentGuardCore(DeterministicHashEmbedder(dim=64), cfg=GuardConfig(state_file=None)), mode="observe")
+    r1 = cp.update_thresholds(cpu_percent=61.0)
+    assert r1["cpu_percent"] == 61.0
+    r2 = cp.update_thresholds(ram_percent=72.0)
+    assert r2["ram_percent"] == 72.0
+    r3 = cp.update_thresholds(process_ram_mb=1536.0)
+    assert r3["process_ram_mb"] == 1536.0
+
+    # CLI doctor и status на пустом home (когда демон не запущен)
+    h = tmp_path / "doc_home"
+    assert cli_main(["--home", str(h), "doctor"]) == 0
+    assert cli_main(["--home", str(h), "status"]) == 1

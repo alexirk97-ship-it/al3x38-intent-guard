@@ -292,9 +292,13 @@ def main(argv: list[str] | None = None) -> int:
         if not (sdir / "ipc_endpoint.json").is_file():
             print(json.dumps({"ok": True, "already_stopped": True}, ensure_ascii=False, indent=2))
             return 0
-        print(json.dumps(asyncio.run(send_ipc_command(sdir, {"cmd": "shutdown"})), ensure_ascii=False, indent=2))
-        return 0
+        resp = asyncio.run(send_ipc_command(sdir, {"cmd": "shutdown", "authorized_admin": _is_privileged_user()}))
+        print(json.dumps(resp, ensure_ascii=False, indent=2))
+        return 0 if resp.get("ok") else 1
     if cmd == "status":
+        if not (sdir / "ipc_endpoint.json").is_file():
+            print(json.dumps({"ok": False, "error": "daemon_not_running", "state_dir": str(sdir)}, ensure_ascii=False, indent=2))
+            return 1
         print(json.dumps(asyncio.run(send_ipc_command(sdir, {"cmd": "status"})), ensure_ascii=False, indent=2))
         return 0
     if cmd == "metrics":
