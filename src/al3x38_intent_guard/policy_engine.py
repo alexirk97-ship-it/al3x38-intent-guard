@@ -168,6 +168,59 @@ class CoprocessorPolicy:
             kernel_firewall_enabled=bool(gen.get("kernel_firewall_enabled", True)),
         )
 
+def _migrate_toml_missing_keys(existing_text: str, template_text: str = DEFAULT_POLICY_TOML) -> str:
+    """Safely inserts missing sections/keys from DEFAULT_POLICY_TOML without overwriting user values."""
+    if tomllib is None or not existing_text.strip():
+        return existing_text
+    try:
+        cur_data = tomllib.loads(existing_text)
+        tpl_data = tomllib.loads(template_text)
+    except Exception:
+        return existing_text
+
+    # Собираем по каждой секции шаблона список недостающих строк вида `key = value`
+    missing_by_section: dict[str, list[str]] = {}
+    cur_sec = ""
+    for raw_ln in template_text.splitlines():
+        s = raw_ln.strip()
+        if s.startswith("[") and s.endswith("]"):
+            cur_sec = s[1:-1].strip()
+            continue
+        if not s or s.startswith("#") or "=" not in s or not cur_sec:
+            continue
+        key_name = s.split("=", 1)[0].strip()
+        sec_dict = cur_data.get(cur_sec)
+        if not isinstance(sec_dict, dict) or key_name not in sec_dict:
+            missing_by_section.setdefault(cur_sec, []).append(raw_ln)
+
+    if not missing_by_section:
+        return existing_text
+
+    out_lines: list[str] = []
+    active_sec = ""
+    inserted_secs: set[str] = set()
+    for ln in existing_text.splitlines():
+        s = ln.strip()
+        if s.startswith("[") and s.endswith("]"):
+            if active_sec and active_sec in missing_by_section and active_sec not in inserted_secs:
+                out_lines.extend(missing_by_section[active_sec])
+                inserted_secs.add(active_sec)
+            active_sec = s[1:-1].strip()
+        out_lines.append(ln)
+
+    if active_sec and active_sec in missing_by_section and active_sec not in inserted_secs:
+        out_lines.extend(missing_by_section[active_sec])
+        inserted_secs.add(active_sec)
+
+    for sec_name, lines_to_add in missing_by_section.items():
+        if sec_name not in inserted_secs:
+            out_lines.append("")
+            out_lines.append(f"[{sec_name}]")
+            out_lines.extend(lines_to_add)
+
+    return "\n".join(out_lines).rstrip() + "\n"
+
+
 class PolicyWatcher:
     """Watches policy.toml on disk and hot-reloads changes atomically on mtime delta."""
 
@@ -178,6 +231,14 @@ class PolicyWatcher:
         if create_default and not self.path.exists():
             self.path.parent.mkdir(parents=True, exist_ok=True)
             self.path.write_text(DEFAULT_POLICY_TOML, encoding="utf-8")
+        elif self.path.is_file() and self.path.suffix.lower() == ".toml":
+            try:
+                old_raw = self.path.read_text(encoding="utf-8")
+                migrated = _migrate_toml_missing_keys(old_raw)
+                if migrated != old_raw:
+                    self.path.write_text(migrated, encoding="utf-8")
+            except Exception:
+                pass
         if self.path.exists():
             self._last_mtime_ns = -1
             self.reload_if_changed()
