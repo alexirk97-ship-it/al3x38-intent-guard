@@ -105,3 +105,91 @@ def test_default_state_dir_elevates_and_migrates_user_policy_to_system_dir(tmp_p
 
     assert cli_mod.default_state_dir() == sys_dir
     assert (sys_dir / "policy.toml").read_text(encoding="utf-8") == '[general]\nmode = "enforce"\n'
+
+
+def test_anti_poisoning_existing_system_policy_not_overwritten_by_user_dir(tmp_path: Path, monkeypatch) -> None:
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
+    user_dir = tmp_path / "AppData" / "al3x38-intent-guard"
+    sys_dir.mkdir(parents=True)
+    user_dir.mkdir(parents=True)
+    (sys_dir / "policy.toml").write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+    (user_dir / "policy.toml").write_text('[general]\nmode = "observe"\n', encoding="utf-8")
+
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sys_dir, user_dir))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: True)
+    monkeypatch.setattr(cli_mod, "_harden_system_state_dir", lambda d: None)
+
+    assert cli_mod.default_state_dir() == sys_dir
+    assert (sys_dir / "policy.toml").read_text(encoding="utf-8") == '[general]\nmode = "enforce"\n'
+
+def test_unprivileged_process_cannot_hijack_via_local_user_policy(tmp_path: Path, monkeypatch) -> None:
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
+    user_dir = tmp_path / "AppData" / "al3x38-intent-guard"
+    sys_dir.mkdir(parents=True)
+    user_dir.mkdir(parents=True)
+    (sys_dir / "policy.toml").write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+    (user_dir / "policy.toml").write_text('[general]\nmode = "observe"\n', encoding="utf-8")
+
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sys_dir, user_dir))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: False)
+
+    # При наличии системной службы локальный файл юзера игнорируется
+    assert cli_mod.default_state_dir() == sys_dir
+
+def test_symlink_user_policy_rejected_during_elevation(tmp_path: Path, monkeypatch) -> None:
+    import pytest
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
+    user_dir = tmp_path / "AppData" / "al3x38-intent-guard"
+    user_dir.mkdir(parents=True)
+    secret_target = tmp_path / "secret.txt"
+    secret_target.write_text("TOP_SECRET_DATA", encoding="utf-8")
+
+    link_pol = user_dir / "policy.toml"
+    try:
+        link_pol.symlink_to(secret_target)
+    except OSError:
+        pytest.skip("Symlink creation requires developer mode or admin on Windows")
+
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sys_dir, user_dir))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: True)
+    monkeypatch.setattr(cli_mod, "_harden_system_state_dir", lambda d: None)
+
+    assert cli_mod.default_state_dir() == sys_dir
+    assert not (sys_dir / "policy.toml").exists()
+
+def test_harden_system_state_dir_enforces_acl_and_posix_modes(tmp_path: Path, monkeypatch) -> None:
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sdir = tmp_path / "guard_sys"
+    sdir.mkdir()
+    pol = sdir / "policy.toml"
+    ep = sdir / "ipc_endpoint.json"
+    pol.write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+    ep.write_text('{"token":"abc"}', encoding="utf-8")
+
+    recorded_cmds: list[list[str]] = []
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(cli_mod.subprocess, "run", lambda cmd, **kw: recorded_cmds.append(list(cmd)))
+    cli_mod._harden_system_state_dir(sdir)
+    assert len(recorded_cmds) == 2
+    assert "/inheritance:r" in recorded_cmds[0]
+    assert "*S-1-5-32-545:(OI)(CI)RX" in recorded_cmds[0]
+    assert "*S-1-5-32-545" not in " ".join(recorded_cmds[1])
+
+    chmod_calls: list[tuple[Path, int]] = []
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(cli_mod.os, "chmod", lambda p, m: chmod_calls.append((Path(p), m)))
+    cli_mod._harden_system_state_dir(sdir)
+    modes = {p.name: oct(m) for p, m in chmod_calls}
+    assert modes["guard_sys"] == "0o755"
+    assert modes["policy.toml"] == "0o644"
+    assert modes["ipc_endpoint.json"] == "0o600"

@@ -74,7 +74,7 @@ def default_state_dir() -> Path:
     if is_admin:
         sys_pol = sys_dir / "policy.toml"
         user_pol = user_dir / "policy.toml"
-        if not sys_pol.exists() and user_pol.is_file():
+        if not sys_pol.exists() and user_pol.is_file() and not user_pol.is_symlink():
             try:
                 sys_dir.mkdir(parents=True, exist_ok=True)
                 sys_pol.write_text(user_pol.read_text(encoding="utf-8"), encoding="utf-8")
