@@ -58,6 +58,8 @@ Instead, please report them privately using one of the following methods:
 
 * **Kernel Firewall & Prometheus Perimeter (`v1.5.3`):** Direct Windows Filtering Platform (`fwpuclnt.dll`) and Linux `eBPF / XDP` pinned map enforcement (`KernelFirewallManager`), active `ESTABLISHED` TCP socket termination (`SetTcpEntry` / `ss -K`), `/32` point DDoS containment with `whitelist_hosts` exemption, and Bearer-authenticated Prometheus `/metrics` telemetry.
 
+* **Privilege Isolation, Anti-Tamper Policy & Memory Seal (`v1.6.3`):** Enforces single-source system state directories (`C:\ProgramData` / `/etc`) with hardened `icacls` / POSIX `0755`/`0644`/`0600` permissions, 192-bit CSPRNG loopback IPC tokens (`hmac.compare_digest`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (immune to `mtime` spoofing), and ephemeral `HMAC-BLAKE2b` RAM policy sealing with automatic disk recovery (`memory_tamper_healed`).
+
 ## Authorship Integrity & Anti-Tampering (`AL3X38-WITNESS`)
 
 This kernel is part of the **[AL3X38-CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)** architecture and is protected under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (Articles 1252, 1255, 1259, 1270 of the Civil Code of the Russian Federation and international copyright law). Unauthorized removal of copyright notices, license circumvention, or commercial redistribution without written consent from `AL3X38-OWNER` is prohibited.
