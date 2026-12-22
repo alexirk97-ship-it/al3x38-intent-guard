@@ -34,6 +34,46 @@ class CoprocessorIPCServer:
         self.endpoint_file = self.state_dir / "ipc_endpoint.json"
         self._server: asyncio.AbstractServer | None = None
 
+    def _sync_policy_toml(self) -> None:
+        """Persists live UI adjustments (mode, thresholds, white/black lists, prompt) back to policy.toml."""
+        pol_path = self.state_dir / "policy.toml"
+        if not pol_path.is_file():
+            return
+        try:
+            import re
+            raw = pol_path.read_text(encoding="utf-8")
+            cp = self.coprocessor
+            updates = {
+                "mode": json.dumps(cp.mode),
+                "system_prompt": json.dumps(cp.active_system_prompt, ensure_ascii=False),
+                "cpu_throttle_threshold": f"{cp.cpu_throttle_threshold:.2f}",
+                "ram_throttle_threshold": f"{cp.ram_throttle_threshold:.2f}",
+                "process_ram_limit_mb": f"{cp.process_ram_limit_mb:.1f}",
+                "processes": json.dumps(sorted(cp.user_whitelist_processes), ensure_ascii=False),
+            }
+            out_lines: list[str] = []
+            cur_sec = ""
+            for ln in raw.splitlines():
+                s = ln.strip()
+                if s.startswith("[") and s.endswith("]"):
+                    cur_sec = s[1:-1].strip()
+                    out_lines.append(ln)
+                    continue
+                if "=" in s and not s.startswith("#"):
+                    k = s.split("=", 1)[0].strip()
+                    if cur_sec == "blacklist" and k == "processes":
+                        out_lines.append(f"processes = {json.dumps(sorted(cp.blacklist_processes), ensure_ascii=False)}")
+                        continue
+                    if k in updates and not (cur_sec == "blacklist" and k == "processes"):
+                        out_lines.append(f"{k} = {updates[k]}")
+                        continue
+                out_lines.append(ln)
+            pol_path.write_text("\n".join(out_lines).rstrip() + "\n", encoding="utf-8")
+            if getattr(cp, "policy_watcher", None) is not None:
+                cp.policy_watcher._last_mtime_ns = pol_path.stat().st_mtime_ns
+        except Exception:
+            pass
+
     async def start(self) -> int:
         if self.coprocessor.active_system_prompt:
             await self.coprocessor.guard.set_session_goal("os_coprocessor_global", self.coprocessor.active_system_prompt)
@@ -146,27 +186,33 @@ class CoprocessorIPCServer:
             name = str(req.get("name", ""))
             pv = req.get("pid")
             cp.add_to_whitelist(name, int(pv) if pv is not None else None)
+            self._sync_policy_toml()
             return {"ok": True, "whitelisted": name}
         if cmd == "whitelist_remove":
             name = str(req.get("name", ""))
+            self._sync_policy_toml()
             return {"ok": True, "removed": cp.remove_from_whitelist(name), "name": name}
         if cmd == "blacklist_add":
             name = str(req.get("name", ""))
             pv = req.get("pid")
             ent = cp.add_to_blacklist(name, int(pv) if pv is not None else None)
+            self._sync_policy_toml()
             return {"ok": True, "blacklisted": name, "status": ent.status if ent else "QUEUED"}
         if cmd == "blacklist_remove":
             name = str(req.get("name", ""))
             pv = req.get("pid")
+            self._sync_policy_toml()
             return {"ok": True, "removed": cp.remove_from_blacklist(name, int(pv) if pv is not None else None), "name": name}
         if cmd == "update_prompt":
             pr = await cp.update_system_prompt(str(req.get("prompt", "")))
+            self._sync_policy_toml()
             return {"ok": True, "active_system_prompt": pr}
         if cmd == "rollback":
             rev = cp.rollback_last_transaction()
             return {"ok": True, "rolled_back": asdict(rev) if rev is not None else None}
         if cmd == "set_mode":
             cp.mode = "enforce" if str(req.get("mode", "observe")).lower() == "enforce" else "observe"
+            self._sync_policy_toml()
             return {"ok": True, "mode": cp.mode}
         if cmd == "evaluate_intent":
             verdict, reason = await cp.guard.check(StepTelemetry(str(req.get("session_id", "os_coprocessor_global")), str(req.get("prompt", "")), str(req.get("response", ""))))
@@ -182,6 +228,7 @@ class CoprocessorIPCServer:
             return {"ok": True, **ent}
         if cmd == "set_thresholds":
             res_t = self.coprocessor.update_thresholds(req.get("cpu_percent"), req.get("ram_percent"), req.get("process_ram_mb"))
+            self._sync_policy_toml()
             return {"ok": True, **res_t}
         if cmd == "clear_history":
             self.coprocessor.clear_history(self.persist_file)

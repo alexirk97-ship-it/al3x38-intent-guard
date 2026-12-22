@@ -44,3 +44,31 @@ def test_claim_single_instance_replaces_stale_pid(tmp_path: Path) -> None:
     finally:
         if stale_proc.poll() is None:
             stale_proc.kill()
+
+
+def test_ipc_syncs_ui_changes_to_policy_toml(tmp_path: Path) -> None:
+    import asyncio
+    from al3x38_intent_guard.ipc_bus import CoprocessorIPCServer
+    from al3x38_intent_guard.os_coprocessor import OSCoprocessor
+    from al3x38_intent_guard.policy_engine import PolicyWatcher
+
+    pw = PolicyWatcher(tmp_path / "policy.toml", create_default=True)
+    from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
+    cp = OSCoprocessor(IntentGuardCore(DeterministicHashEmbedder(dim=64), cfg=GuardConfig(state_file=None)), mode="observe")
+    cp.policy_watcher = pw
+    srv = CoprocessorIPCServer(cp, state_dir=tmp_path)
+
+    async def _run() -> None:
+        await srv._dispatch({"cmd": "set_thresholds", "cpu_percent": 75.0, "ram_percent": 78.0, "process_ram_mb": 528.0})
+        await srv._dispatch({"cmd": "set_mode", "mode": "enforce"})
+        await srv._dispatch({"cmd": "whitelist_add", "name": "myapp.exe"})
+        await srv._dispatch({"cmd": "blacklist_add", "name": "evil.exe"})
+
+    asyncio.run(_run())
+    saved_toml = (tmp_path / "policy.toml").read_text(encoding="utf-8")
+    assert 'mode = "enforce"' in saved_toml
+    assert "cpu_throttle_threshold = 0.75" in saved_toml
+    assert "ram_throttle_threshold = 0.78" in saved_toml
+    assert "process_ram_limit_mb = 528.0" in saved_toml
+    assert "myapp.exe" in saved_toml
+    assert "evil.exe" in saved_toml

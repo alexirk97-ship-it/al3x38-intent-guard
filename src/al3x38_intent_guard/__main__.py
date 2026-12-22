@@ -19,6 +19,25 @@ from .prometheus_exporter import PrometheusMetricsServer, render_prometheus_metr
 from .wire import detect_mcp_config_path, unwire_mcp_config, wire_mcp_config
 
 
+def _seed_state_dir_from_peer(target_dir: Path, is_admin: bool) -> None:
+    """Seeds policy.toml on privilege elevation/drop without allowing unprivileged writes to system dir."""
+    target_pol = target_dir / "policy.toml"
+    if target_pol.exists():
+        return
+    if platform.system().lower() == "windows":
+        user_pol = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")) / "al3x38-intent-guard" / "policy.toml"
+        sys_pol = Path(os.environ.get("ProgramData") or r"C:\ProgramData") / "al3x38-intent-guard" / "policy.toml"
+    else:
+        user_pol = Path.home() / ".config" / "al3x38-intent-guard" / "policy.toml"
+        sys_pol = Path("/etc/al3x38-intent-guard/policy.toml")
+    donor = user_pol if is_admin else sys_pol
+    if donor.is_file() and donor.resolve() != target_pol.resolve():
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            target_pol.write_text(donor.read_text(encoding="utf-8"), encoding="utf-8")
+        except OSError:
+            pass
+
 def default_state_dir() -> Path:
     env_dir = os.environ.get("AL3X38_GUARD_HOME", "").strip()
     if env_dir:
@@ -37,13 +56,18 @@ def default_state_dir() -> Path:
             _pr = cand / ".write_probe.tmp"
             _pr.write_text("1", encoding="utf-8")
             _pr.unlink(missing_ok=True)
+            _seed_state_dir_from_peer(cand, is_admin)
             return cand
         except OSError:
             import tempfile
             return Path(tempfile.gettempdir()) / "al3x38-intent-guard"
     if os.geteuid() == 0 if hasattr(os, "geteuid") else False:
-        return Path("/etc/al3x38-intent-guard")
-    return Path.home() / ".config" / "al3x38-intent-guard"
+        d = Path("/etc/al3x38-intent-guard")
+        _seed_state_dir_from_peer(d, True)
+        return d
+    d = Path.home() / ".config" / "al3x38-intent-guard"
+    _seed_state_dir_from_peer(d, False)
+    return d
 
 async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor, PolicyWatcher]:
     state_dir.mkdir(parents=True, exist_ok=True)
