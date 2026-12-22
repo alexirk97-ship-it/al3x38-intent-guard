@@ -279,7 +279,7 @@ class HUDController:
     def stop_daemon(self) -> dict[str, Any]:
         ep_file = self.state_dir / "ipc_endpoint.json"
         pid_file = self.state_dir / "daemon.pid"
-        res = self.send({"cmd": "shutdown"}) if ep_file.is_file() else {"ok": True, "stopped": True}
+        res = self.send({"cmd": "shutdown", "authorized_admin": True}) if ep_file.is_file() else {"ok": True, "stopped": True}
         if pid_file.is_file():
             try:
                 dpid = int(pid_file.read_text(encoding="utf-8").strip())

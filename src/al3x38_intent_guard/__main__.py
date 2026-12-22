@@ -151,7 +151,7 @@ def install_os_service(state_dir: Path, register_system: bool = False) -> dict[s
     return {"ok": True, "platform": sys_name, "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": False}
 
 def claim_single_instance(state_dir: Path, role: str) -> Path:
-    """Terminates stale instances of the same role (daemon/widget) and records current PID."""
+    """Terminates stale user-owned instances or raises a clear privilege warning if a system instance is protected."""
     state_dir.mkdir(parents=True, exist_ok=True)
     pid_file = state_dir / f"{role}.pid"
     my_pid = os.getpid()
@@ -177,7 +177,8 @@ def claim_single_instance(state_dir: Path, role: str) -> Path:
     except Exception:
         pass
 
-    for spid in stale_pids:
+    protected_pids: list[int] = []
+    for spid in sorted(stale_pids):
         try:
             import psutil
             pr = psutil.Process(spid)
@@ -186,16 +187,30 @@ def claim_single_instance(state_dir: Path, role: str) -> Path:
                 pr.wait(timeout=1.5)
             except Exception:
                 pr.kill()
-        except Exception:
-            try:
-                import signal
-                os.kill(spid, signal.SIGTERM)
-            except Exception:
-                pass
+        except Exception as exc:
+            err_name = type(exc).__name__
+            if isinstance(exc, PermissionError) or "AccessDenied" in err_name:
+                protected_pids.append(spid)
+            else:
+                try:
+                    import signal
+                    os.kill(spid, signal.SIGTERM)
+                except PermissionError:
+                    protected_pids.append(spid)
+                except Exception:
+                    pass
+
+    if protected_pids:
+        pids_str = ", ".join(str(x) for x in protected_pids)
+        msg = (
+            f"[AL3X38-GUARD] Active privileged {role} process(es) detected (PID: {pids_str}). "
+            f"Elevation (Administrator / sudo) is required to stop or replace them."
+        )
+        print(msg, file=sys.stderr)
+        raise PermissionError(msg)
 
     pid_file.write_text(str(my_pid), encoding="utf-8")
     return pid_file
-
 
 async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
     _pid_path = claim_single_instance(state_dir, "daemon")

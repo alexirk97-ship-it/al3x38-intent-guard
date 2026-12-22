@@ -193,3 +193,54 @@ def test_harden_system_state_dir_enforces_acl_and_posix_modes(tmp_path: Path, mo
     assert modes["guard_sys"] == "0o755"
     assert modes["policy.toml"] == "0o644"
     assert modes["ipc_endpoint.json"] == "0o600"
+
+
+def test_unprivileged_claim_warns_and_preserves_protected_system_pid(tmp_path: Path, monkeypatch, capsys) -> None:
+    import pytest
+    import psutil
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    pid_file = tmp_path / "daemon.pid"
+    pid_file.write_text("424242", encoding="utf-8")
+
+    class ProtectedProc:
+        def __init__(self, pid: int):
+            self.pid = pid
+        def terminate(self) -> None:
+            raise psutil.AccessDenied(pid=self.pid)
+
+    monkeypatch.setattr(psutil, "process_iter", lambda attrs=None: [])
+    monkeypatch.setattr(psutil, "Process", lambda pid: ProtectedProc(pid))
+
+    with pytest.raises(PermissionError, match="Elevation"):
+        cli_mod.claim_single_instance(tmp_path, "daemon")
+
+    captured = capsys.readouterr()
+    assert "424242" in captured.err
+    assert pid_file.read_text(encoding="utf-8") == "424242"
+
+def test_daemon_shutdown_requires_admin_authorization_when_privileged(tmp_path: Path, monkeypatch) -> None:
+    import asyncio
+    import al3x38_intent_guard.__main__ as cli_mod
+    from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
+    from al3x38_intent_guard.ipc_bus import CoprocessorIPCServer, send_ipc_command
+    from al3x38_intent_guard.os_coprocessor import OSCoprocessor
+
+    cp = OSCoprocessor(IntentGuardCore(DeterministicHashEmbedder(dim=64), cfg=GuardConfig(state_file=None)), mode="enforce")
+    srv = CoprocessorIPCServer(cp, state_dir=tmp_path)
+
+    async def _run() -> None:
+        await srv.start()
+        try:
+            monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: True)
+            denied = await send_ipc_command(tmp_path, {"cmd": "shutdown"})
+            assert denied["ok"] is False
+            assert denied["error"] == "admin_authorization_required"
+
+            allowed = await send_ipc_command(tmp_path, {"cmd": "shutdown", "authorized_admin": True})
+            assert allowed["ok"] is True
+            assert allowed["shutdown"] is True
+        finally:
+            await srv.stop()
+
+    asyncio.run(_run())

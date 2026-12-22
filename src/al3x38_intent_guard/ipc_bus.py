@@ -149,6 +149,10 @@ class CoprocessorIPCServer:
             return {"ok": False, "error": "rejected_command"}
         cp = self.coprocessor
         if cmd == "shutdown":
+            from .__main__ import _is_privileged_user
+            if _is_privileged_user() and not bool(req.get("authorized_admin", False)):
+                return {"ok": False, "error": "admin_authorization_required"}
+            cp._record_tx("shutdown", "os_coprocessor", {"authorized_admin": bool(req.get("authorized_admin", False))})
             cp.request_shutdown()
             return {"ok": True, "shutdown": True}
         if cmd == "status":
