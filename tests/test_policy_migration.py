@@ -325,3 +325,38 @@ def test_partial_threshold_updates_and_cli_doctor_status(tmp_path: Path, capsys)
     h = tmp_path / "doc_home"
     assert cli_main(["--home", str(h), "doctor"]) == 0
     assert cli_main(["--home", str(h), "status"]) == 1
+
+
+def test_linux_posix_real_permissions_and_privilege_split(tmp_path: Path, monkeypatch) -> None:
+    import os
+    import stat
+    import sys
+    import pytest
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    if sys.platform == "win32":
+        pytest.skip("POSIX real file mode test runs on Linux/macOS")
+
+    sys_dir = tmp_path / "etc_guard"
+    user_dir = tmp_path / "user_guard"
+    user_dir.mkdir(parents=True)
+    (user_dir / "policy.toml").write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+
+    # 1. Имитируем повышение прав до root: перенос из ~/.config в /etc + реальный chmod 0755 / 0644 / 0600
+    monkeypatch.delenv("AL3X38_GUARD_HOME", raising=False)
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sys_dir, user_dir))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: True)
+
+    resolved_admin = cli_mod.default_state_dir()
+    assert resolved_admin == sys_dir
+    ep_file = sys_dir / "ipc_endpoint.json"
+    ep_file.write_text('{"port": 51234, "token": "secret"}', encoding="utf-8")
+    cli_mod._harden_system_state_dir(sys_dir)
+
+    assert stat.S_IMODE(os.stat(sys_dir).st_mode) == 0o755
+    assert stat.S_IMODE(os.stat(sys_dir / "policy.toml").st_mode) == 0o644
+    assert stat.S_IMODE(os.stat(ep_file).st_mode) == 0o600
+
+    # 2. Переход в обычного пользователя: выбирается единый sys_dir, дубль в user_dir не перетирает sys_dir
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: False)
+    assert cli_mod.default_state_dir() == sys_dir
