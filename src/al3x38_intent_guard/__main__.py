@@ -155,7 +155,7 @@ def uninstall_os_service(state_dir: Path, purge: bool = False) -> dict[str, Any]
 
     if sys_name == "windows":
         try:
-            res = subprocess.run(["schtasks", "/Delete", "/TN", "al3x38-intent-guard", "/F"], capture_output=True, text=True, check=False)
+            res = subprocess.run(["schtasks", "/Delete", "/TN", "al3x38-intent-guard", "/F"], capture_output=True, text=True, errors="replace", check=False)
             unregistered = res.returncode == 0
             detail = (res.stdout or res.stderr or "").strip() or ("deleted" if unregistered else "not_found")
         except Exception as exc:
