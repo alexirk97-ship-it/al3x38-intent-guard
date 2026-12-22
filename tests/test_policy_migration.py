@@ -1,9 +1,10 @@
-from pathlib import Path
 import subprocess
 import sys
-import time
+from pathlib import Path
+
 from al3x38_intent_guard.__main__ import claim_single_instance
 from al3x38_intent_guard.policy_engine import PolicyWatcher
+
 
 def test_policy_watcher_auto_migrates_missing_keys_cleanly(tmp_path: Path) -> None:
     p = tmp_path / "policy.toml"
@@ -48,6 +49,7 @@ def test_claim_single_instance_replaces_stale_pid(tmp_path: Path) -> None:
 
 def test_ipc_syncs_ui_changes_to_policy_toml(tmp_path: Path) -> None:
     import asyncio
+
     from al3x38_intent_guard.ipc_bus import CoprocessorIPCServer
     from al3x38_intent_guard.os_coprocessor import OSCoprocessor
     from al3x38_intent_guard.policy_engine import PolicyWatcher
@@ -150,6 +152,7 @@ def test_unprivileged_process_cannot_hijack_via_local_user_policy(tmp_path: Path
 
 def test_symlink_user_policy_rejected_during_elevation(tmp_path: Path, monkeypatch) -> None:
     import pytest
+
     import al3x38_intent_guard.__main__ as cli_mod
 
     sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
@@ -202,8 +205,9 @@ def test_harden_system_state_dir_enforces_acl_and_posix_modes(tmp_path: Path, mo
 
 
 def test_unprivileged_claim_warns_and_preserves_protected_system_pid(tmp_path: Path, monkeypatch, capsys) -> None:
-    import pytest
     import psutil
+    import pytest
+
     import al3x38_intent_guard.__main__ as cli_mod
 
     pid_file = tmp_path / "daemon.pid"
@@ -227,6 +231,7 @@ def test_unprivileged_claim_warns_and_preserves_protected_system_pid(tmp_path: P
 
 def test_daemon_shutdown_requires_admin_authorization_when_privileged(tmp_path: Path, monkeypatch) -> None:
     import asyncio
+
     import al3x38_intent_guard.__main__ as cli_mod
     from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
     from al3x38_intent_guard.ipc_bus import CoprocessorIPCServer, send_ipc_command
@@ -337,7 +342,9 @@ def test_linux_posix_real_permissions_and_privilege_split(tmp_path: Path, monkey
     import os
     import stat
     import sys
+
     import pytest
+
     import al3x38_intent_guard.__main__ as cli_mod
 
     if sys.platform == "win32":
@@ -370,6 +377,7 @@ def test_linux_posix_real_permissions_and_privilege_split(tmp_path: Path, monkey
 
 def test_policy_watcher_detects_content_tampering_even_when_mtime_is_spoofed(tmp_path: Path) -> None:
     import os
+
     from al3x38_intent_guard.policy_engine import PolicyWatcher
 
     p = tmp_path / "policy.toml"
@@ -387,6 +395,7 @@ def test_policy_watcher_detects_content_tampering_even_when_mtime_is_spoofed(tmp
 
 def test_runtime_memory_tamper_detected_and_healed_from_disk_policy(tmp_path: Path) -> None:
     import asyncio
+
     from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
     from al3x38_intent_guard.os_coprocessor import OSCoprocessor
     from al3x38_intent_guard.policy_engine import PolicyWatcher
@@ -422,6 +431,7 @@ def test_runtime_memory_tamper_detected_and_healed_from_disk_policy(tmp_path: Pa
 
 def test_policy_watcher_rejects_symlink_policy_file(tmp_path: Path) -> None:
     import pytest
+
     from al3x38_intent_guard.policy_engine import PolicyWatcher
 
     real_target = tmp_path / "real.toml"
@@ -438,6 +448,7 @@ def test_policy_watcher_rejects_symlink_policy_file(tmp_path: Path) -> None:
 
 def test_cli_uninstall_blocks_unprivileged_system_dir_and_purges_user_dir(tmp_path: Path, monkeypatch, capsys) -> None:
     import json
+
     import al3x38_intent_guard.__main__ as cli_mod
 
     sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
