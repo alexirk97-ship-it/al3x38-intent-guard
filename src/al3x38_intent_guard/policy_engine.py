@@ -31,6 +31,7 @@ thermal_throttle_c = 82.0
 self_ram_limit_mb = 768.0
 process_ram_limit_mb = 4096.0
 ddos_conn_per_sec = 100
+max_tracked_ips = 16384
 ddos_window_sec = 2.0
 
 [whitelist]
@@ -76,6 +77,7 @@ class CoprocessorPolicy:
     self_ram_limit_mb: float = 768.0
     process_ram_limit_mb: float = 4096.0
     ddos_conn_per_sec: int = 100
+    max_tracked_ips: int = 16384
     ddos_window_sec: float = 2.0
     whitelist_processes: tuple[str, ...] = ()
     whitelist_paths: tuple[str, ...] = ()
@@ -139,6 +141,7 @@ class CoprocessorPolicy:
             self_ram_limit_mb=max(32.0, float(hw.get("self_ram_limit_mb", 768.0))),
             process_ram_limit_mb=max(64.0, float(hw.get("process_ram_limit_mb", 4096.0))),
             ddos_conn_per_sec=max(3, int(hw.get("ddos_conn_per_sec", 25))),
+            max_tracked_ips=max(256, int(hw.get("max_tracked_ips", 16384))),
             ddos_window_sec=max(0.5, float(hw.get("ddos_window_sec", 2.0))),
             whitelist_processes=tuple(str(x).lower() for x in wl.get("processes", ())),
             whitelist_paths=tuple(str(x) for x in wl.get("paths", ())),

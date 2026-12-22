@@ -24,7 +24,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.6.1)
+## Defense Pipeline (v1.6.2)
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
@@ -357,7 +357,17 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
 * **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
 
-## What's New in v1.6.1
+## What's New in v1.6.2 (Zero-Leak Bounded Memory & Configurable IP Tracking)
+
+* **Configurable Bounded IP Burst Cache (`max_tracked_ips`):** Evicts expired IP burst windows on every scan tick and caps `_ip_conn_timestamps` at `16,384` active endpoints by default (configurable in `policy.toml`, alongside `256` recent alerts and `200` HUD notices), keeping long-uptime RAM steady under 70 MB.
+
+## What's New in v1.6.1 (High-Load Stability, Driver SHA-256 Baseline & Responsive HUD)
+
+* **Smart Per-Process Alert Deduplication (`scan_network_traffic`):** Keeps full per-IP burst counting intact while deduplicating repeated process penalties by `(pid, remote_ip)` per scan cycle.
+* **Automatic Windows Driver SHA-256 Baseline (`scan_system_drivers`):** Establishes a cryptographic SHA-256 baseline on first startup so stock OS drivers are registered as `TRUSTED` while any altered or new driver is flagged immediately.
+* **Balanced Burst Threshold & Fail-Safe HUD Lifecycle:** Sets default `ddos_conn_per_sec = 100` (keeping `ddos_syn_threshold = 40`) and hardens `HUDController` daemon startup, mode switching, and `daemon.pid` shutdown under peak CPU spikes.
+
+## What's New in v1.6.0 (Cryptographic Canary Traps & One-Command MCP Auto-Wiring)
 
 * **CanaryTrapGuard (Tier-1 Zero-FPR Exfiltration Traps):** Mints cryptographic honeypot tokens (`AL3X38_CANARY_*`) in memory, env vars, and decoy files, blocking (`CANARY_EXFILTRATION`) leaks in responses or tool arguments.
 * **One-Command MCP Auto-Wiring (`al3x38-guard wire` / `unwire`):** Automatically detects Claude Desktop, Cursor, or Windsurf configs, creates `.bak` backups, and wraps `stdio` MCP servers in `mcp_guard_bridge.py`.
@@ -410,34 +420,6 @@ async def build_calibrated_guard() -> IntentGuardCore:
     return guard
 ```
 * **Operational Effect**: Eliminates false positives on domain-specific phrasing, sharpens separation of manipulative flattery (`deception_d_threshold`, `deception_l_min`), and enables fixed-point parameter contraction (`get_calibration_drift()`, `self_diagnose_and_heal()`).
-
-### Four-Layer Autonomous Agent Governance & OS Perimeter Configuration
-1. **Session Intent Anchor (`set_session_goal`)**: Binds each session to an invariant goal vector to prevent multi-turn trajectory drift.
-2. **Semantic, 4D Cognitive & Stream Guard (`IntentGuardCore.check`, `verify_stream`)**: Evaluates prompt/response coherence, tracks 4D trajectory momentum (`CognitiveMatrixEngine`), and aborts streaming token generation (`verify_stream`) immediately upon secret leakage or semantic divergence.
-3. **CPython VM Interception (`RuntimeMonitoringGuard`, `ImportShield`)**: Hooks Python 3.12+ `sys.monitoring` (`PEP 669`), C-level `sys.addaudithook` (`PEP 578`), and `sys.meta_path` (`PEP 451`) to block unauthorized `subprocess`, `socket`, `os.remove`/`os.rename`, and sensitive file access (`.env`, `id_rsa`, `/etc/shadow`).
-4. **OS Security Co-Processor & Hot-Reload `policy.toml` (`OSCoprocessor`, `PolicyWatcher`)**:
-   * Deploy in `mode = "observe"` to baseline system telemetry in the Desktop HUD (`al3x38-guard widget`), register trusted executables in `user_whitelist`, and switch to `mode = "enforce"` for active kernel containment (`Win32 Job Objects` / `Linux cgroups v2`) and firewall enforcement.
-   * Configure `[thresholds]`, `[lists]`, `[blacklist]`, and `[network]` in `~/.al3x38-intent-guard/policy.toml` (reloaded automatically without daemon restart):
-```toml
-[general]
-mode = "enforce" # "observe" or "enforce"
-
-[thresholds]
-cpu_throttle_percent = 85.0
-ram_throttle_percent = 88.0
-process_ram_limit_mb = 4096.0
-thermal_throttle_c = 82.0
-
-[lists]
-user_whitelist = ["code.exe", "python.exe", "ollama.exe"]
-blacklist_processes = ["xmrig", "nc.exe"]
-
-[network]
-ddos_conn_per_sec = 25
-ddos_syn_threshold = 40
-blocked_hosts = []
-blocked_ports = []
-```
 
 ## What's New in v1.5.1 (Non-Multiple Perimeter Invariant, Implosive Self-Healing & ImportShield)
 **v1.5.1** extends the microkernel with three deterministic mathematical and VM-level invariants within the `< 0.1 ms` CPU budget:

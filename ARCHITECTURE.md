@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.1)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.2)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -195,3 +195,9 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 * **Kernel Packet Filtering (`kernel_firewall.py` & `deploy/al3x38_xdp_filter.c`):** Bridges user-space DDoS/perimeter decisions directly into **Windows Filtering Platform (`fwpuclnt.dll`)** and **Linux eBPF / XDP (`SYS_bpf` pinned hash maps)**, terminating established TCP sessions (`SetTcpEntry` / `ss -K`) upon blocking with automatic fallback to `netsh` / `iptables`.
 * **Prometheus Telemetry (`prometheus_exporter.py`):** Exposes zero-dependency `Prometheus Text Exposition Format 0.0.4` metrics at `/metrics` (with optional `Authorization: Bearer` protection via `prometheus_token` in `policy.toml`) for multi-node fleet observability.
 * **Sidecar Gateway & Red-Team Verification (`examples/guarded_llm_proxy.py`, `examples/benchmark_redteam.py`, `deploy/Dockerfile`):** Provides a drop-in HTTP guardrail proxy for Ollama/OpenAI/MCP endpoints and a reproducible bilingual Red-Team evaluation suite.
+
+## Runtime Hardening & MCP Perimeter (v1.6.0 - v1.6.2)
+
+* **Cryptographic Canary Traps (`CanaryTrapGuard`):** Mints honeypot tokens (`AL3X38_CANARY_*`) in memory, environment variables, and decoy files to catch secret exfiltration (`CANARY_EXFILTRATION`) with zero false positives.
+* **One-Command MCP Auto-Wiring (`wire.py`):** Automatically locates Claude Desktop, Cursor, and Windsurf configs, backs them up (`.bak`), and wraps `stdio` servers in `mcp_guard_bridge.py`.
+* **Bounded Network Cache & Driver SHA-256 Baseline (`os_coprocessor.py`):** Caps `_ip_conn_timestamps` via configurable `max_tracked_ips` (`16384` default), deduplicates per-process socket alerts, and builds an initial Windows `.sys` SHA-256 baseline on startup.

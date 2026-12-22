@@ -263,6 +263,7 @@ class OSCoprocessor:
         self._shutdown_requested: bool = False
         self._active_kernel_jobs: dict[int, int] = {}
         self.ddos_conn_per_sec: int = 100
+        self.max_tracked_ips: int = 16384
         self.ddos_window_sec: float = 2.0
         self.whitelist_hosts: set[str] = {"127.0.0.1", "::1", "localhost"}
         self._ip_conn_timestamps: dict[str, deque[float]] = {}
@@ -583,7 +584,8 @@ class OSCoprocessor:
                         else:
                             st = "SUSPICIOUS"
                         entry = {"driver": f.name, "sha256": sha, "status": st}
-                        self.driver_audit_log.setdefault(f.name, entry)
+                        if len(self.driver_audit_log) < 2048 or f.name in self.driver_audit_log:
+                            self.driver_audit_log.setdefault(f.name, entry)
                         found.append(self.driver_audit_log[f.name])
                     except Exception:
                         continue
@@ -694,6 +696,7 @@ class OSCoprocessor:
         self.self_ram_limit_mb = policy.self_ram_limit_mb
         self.process_ram_limit_mb = policy.process_ram_limit_mb
         self.ddos_conn_per_sec = int(getattr(policy, "ddos_conn_per_sec", 25))
+        self.max_tracked_ips = max(256, int(getattr(policy, "max_tracked_ips", 16384)))
         self.ddos_window_sec = float(getattr(policy, "ddos_window_sec", 2.0))
         self.user_whitelist_processes = {x.lower() for x in policy.whitelist_processes}
         self.whitelist_paths = tuple(os.path.normpath(p).lower() for p in policy.whitelist_paths if p.strip())
@@ -1316,7 +1319,17 @@ class OSCoprocessor:
                     tx_id = self._transactions[-1].tx_id if self._transactions else "tx_ddos"
                     al = NetworkThreatAlert(rip, why, len(ts_q), True, tx_id)
                     self._last_network_alerts.append(al)
+                    if len(self._last_network_alerts) > 256:
+                        del self._last_network_alerts[:-256]
                     alerts.append(al)
+        # Очищаем неактивные IP (окно истекло) и ограничиваем размер _ip_conn_timestamps <= 2048
+        stale_ips = [k for k, q in self._ip_conn_timestamps.items() if not q or (now - q[-1]) > win]
+        for k in stale_ips:
+            self._ip_conn_timestamps.pop(k, None)
+        cap_ips = max(256, int(getattr(self, 'max_tracked_ips', 16384)))
+        while len(self._ip_conn_timestamps) > cap_ips:
+            oldest_k = next(iter(self._ip_conn_timestamps))
+            self._ip_conn_timestamps.pop(oldest_k, None)
         return alerts
 
     def inspect_network_payload(

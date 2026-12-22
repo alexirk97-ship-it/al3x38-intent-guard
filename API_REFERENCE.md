@@ -1,4 +1,4 @@
-# Complete Public API Reference (`al3x38-intent-guard` v1.6.1)
+# Complete Public API Reference (`al3x38-intent-guard` v1.6.2)
 
 **English** | [Русский](API_REFERENCE_RU.md)
 
@@ -72,7 +72,7 @@ Generated from `al3x38_intent_guard.__all__` (**94 public symbols**).
 | `ToolInvocation` | Class | `(name, arguments)` | Agent tool or function call descriptor with arguments. |
 | `VinogradovResult` | Class | `(phase_coherence, synthesis_quality, is_coherent)` | Trigonometric phase coherence check result across step scores. |
 | `WatchContext` | Class | `(session_id, prompt)` | Binds a synchronous execution block to an active IntentGuard session. |
-| `__version__` | Constant | `str` | Current `al3x38-intent-guard` package version (`1.6.1`). |
+| `__version__` | Constant | `str` | Current `al3x38-intent-guard` package version (`1.6.2`). |
 | `batch_cosine` | Function | `(query, matrix)` | Batch query-to-matrix cosine similarity via C++20 SIMD. |
 | `build_native_core` | Function | `(force)` | Compiles native `native/intent_core.cpp` into user cache. |
 | `codepoint_entropy_and_anomalies` | Function | `(text)` | Single-pass UTF-32 scanner for byte entropy, surrogates, tags, and homoglyphs. |
@@ -96,7 +96,7 @@ Generated from `al3x38_intent_guard.__all__` (**94 public symbols**).
 | `target_matches_ip` | Function | `(rule_target, ip_str)` | Checks whether an IP address matches a single IP or CIDR block rule. |
 | `vinogradov_phase_check` | Function | `(scores)` | Checks trajectory phase coherence via Vinogradov trigonometric sum. |
 
-### v1.6.1 Canary & MCP Wiring Symbols
+### v1.6.0 - v1.6.2 Canary & MCP Wiring Symbols
 
 | Symbol | Description |
 | :--- | :--- |

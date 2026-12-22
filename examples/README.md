@@ -1,4 +1,4 @@
-# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.6.1)
+# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.6.2)
 
 This directory contains runnable integration recipes, framework adapters, and CPU latency benchmarks.
 
@@ -6,7 +6,7 @@ This directory contains runnable integration recipes, framework adapters, and CP
 
 * **Python 3.10 - 3.11:** Full support for `IntentGuardCore`, `ConscienceCompass`, `CognitiveMatrixEngine`, `CodeGuardian`, `ModelAlignmentProbe`, `CompassCalibrator`, `SQLStateStore`, and the C++20 native math engine (`intent_core.dll` / `.so` with automatic NumPy fallback).
 * **Python 3.12+:** Full support including `RuntimeMonitoringGuard` (`PEP 669` `sys.monitoring` + `PEP 578` `sys.addaudithook`).
-* **Python 3.9 (EOL):** Not supported in `v1.5.1` due to `PEP 604` union types (`X | Y`); upgrade to Python `3.10+`.
+* **Python 3.9 (EOL):** Not supported due to `PEP 604` union types (`X | Y`); upgrade to Python `3.10+`.
 
 ## Files
 
