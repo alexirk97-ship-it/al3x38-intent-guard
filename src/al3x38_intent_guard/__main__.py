@@ -122,7 +122,6 @@ async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor,
 def install_os_service(state_dir: Path, register_system: bool = False) -> dict[str, Any]:
     state_dir.mkdir(parents=True, exist_ok=True)
     watcher = PolicyWatcher(state_dir / "policy.toml", create_default=True)
-    _harden_system_state_dir(state_dir)
     py = sys.executable
     sys_name = platform.system().lower()
     if sys_name == "windows":
@@ -148,6 +147,7 @@ def install_os_service(state_dir: Path, register_system: bool = False) -> dict[s
         "Restart=always\nRestartSec=1\n\n[Install]\nWantedBy=multi-user.target\n"
     )
     unit_file.write_text(unit_text, encoding="utf-8")
+    _harden_system_state_dir(state_dir)
     return {"ok": True, "platform": sys_name, "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": False}
 
 def claim_single_instance(state_dir: Path, role: str) -> Path:
