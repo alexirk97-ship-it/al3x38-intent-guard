@@ -41,7 +41,7 @@ Instead, please report them privately using one of the following methods:
 
 ---
 
-## Hardened Attack Surfaces Covered in `v1.6.2`
+## Hardened Attack Surfaces Covered in `v1.6.3`
 
 * **Encoding & Unicode Steganography (`Tier-0`):** Unpaired UTF-16 surrogates, Unicode tag characters (`U+E0000..U+E007F`), ASCII smuggling Variation Selectors (`U+FE00..U+FE0F`, `U+E0100..U+E01EF`), zero-width joiners, mixed-script homoglyph spoofing (`Cyrillic + Latin`), and high-entropy encrypted payloads (`H > 5.85` bits/byte).
 * **Tool & Path Obfuscation (`Tier-3`):** Double URL-encoded traversal (`%252e%252e%252f`), Base64-encoded traversal payloads (`../../etc/passwd`), JSON argument dilution, and unprivileged tool boundary violations.
