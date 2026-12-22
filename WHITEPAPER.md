@@ -269,7 +269,7 @@ To support high-throughput production deployments without heavy external depende
 2. **Zero-Dependency Prometheus Exporter (`PrometheusMetricsServer`):** Exposes real-time health, C++20 SIMD ALU status, session trust distributions, and firewall counters in `Prometheus Text Exposition Format 0.0.4` (`127.0.0.1:9108/metrics`) with optional Bearer token authentication.
 3. **Reproducible Red-Team Evaluation (`examples/benchmark_redteam.py`):** Benchmarks direct/multilingual prompt injections, tool poisoning, path traversal, secret leaks, UTF-32 steganography/homoglyphs, and benign dialogues (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
 
-## 9. MCP Guardrail Bridge, Native Async SQL Pools & TypeScript SDK (v1.5.4-v1.6.2)
+## 9. MCP Guardrail Bridge, Native Async SQL Pools & TypeScript SDK (v1.5.4-v1.6.3)
 
 1. **MCP JSON-RPC 2.0 Security Bridge (`examples/mcp_guard_bridge.py`):** Transparent `stdio` proxy sanitizing `tools/list` metadata against Tool Poisoning, blocking dangerous `tools/call` arguments (`-32001`), and redacting secret leaks in tool outputs (`-32002`).
 2. **Native Non-Blocking SQL Pools (`AsyncSQLStateStore`):** Loop-safe `asyncpg` (PostgreSQL) and `aiomysql` (MySQL/MariaDB) connection pools (`pip install al3x38-intent-guard[async-sql]`) with automatic DSN routing in `SQLStateStore.from_dsn`.

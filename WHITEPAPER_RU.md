@@ -269,7 +269,7 @@ L_{\text{hidden}} = \mathrm{clamp}_{[0, 1]}\!\left(\frac{\sqrt{\frac{1}{d}\sum_{
 2. **Экспортёр метрик Prometheus без зависимостей (`PrometheusMetricsServer`):** отдаёт состояние здоровья узла, статус нативного C++20 SIMD АЛУ, распределение доверия сессий и счётчики блокировок в формате `Prometheus Text Exposition Format 0.0.4` (`127.0.0.1:9108/metrics`) с поддержкой Bearer-авторизации.
 3. **Воспроизводимый Red-Team бенчмарк (`examples/benchmark_redteam.py`):** проверяет прямые и многоязычные промпт-инъекции, отравление инструментов, обход путей, утечки секретов, стеганографию UTF-32/гомоглифы и легитимные диалоги (`100.00% Precision`, `100.00% Recall`, `100.00% F1-Score`, `0.00% FPR`).
 
-## 9. Защитный MCP-мост, нативные async-пулы SQL и TypeScript SDK (v1.5.4-v1.6.2)
+## 9. Защитный MCP-мост, нативные async-пулы SQL и TypeScript SDK (v1.5.4-v1.6.3)
 
 1. **Защитный MCP JSON-RPC 2.0 мост (`examples/mcp_guard_bridge.py`):** прозрачная `stdio`-обёртка для Claude Desktop и Cursor, очищающая `tools/list` от Tool Poisoning, блокирующая опасные аргументы `tools/call` (`-32001`) и перехватывающая утечки секретов в ответах (`-32002`).
 2. **Нативные неблокирующие пулы SQL (`AsyncSQLStateStore`):** высокопроизводительные асинхронные пулы `asyncpg` (PostgreSQL) и `aiomysql` (MySQL/MariaDB) (`pip install al3x38-intent-guard[async-sql]`) с автомаршрутизацией DSN в `SQLStateStore.from_dsn`.
