@@ -475,3 +475,84 @@ def test_cli_uninstall_blocks_unprivileged_system_dir_and_purges_user_dir(tmp_pa
     assert out["ok"] is True
     assert out["purged"] is True
     assert not user_dir.exists()
+
+
+def test_real_daemon_ipc_status_stop_and_metrics_cli_lifecycle(tmp_path: Path, capsys) -> None:
+    import asyncio
+    import json
+    import threading
+    import time
+
+    from al3x38_intent_guard.__main__ import main as cli_main
+    from al3x38_intent_guard.__main__ import run_daemon
+
+    sdir = tmp_path / "live_daemon_home"
+    assert cli_main(["--home", str(sdir), "install"]) == 0
+    capsys.readouterr()
+
+    # Запускаем реальный run_daemon в фоновом потоке с реальным TCP/IPC сокетом
+    def _daemon_worker() -> None:
+        asyncio.run(run_daemon(sdir))
+
+    th = threading.Thread(target=_daemon_worker, daemon=True)
+    th.start()
+
+    ep_file = sdir / "ipc_endpoint.json"
+    for _ in range(80):
+        if ep_file.is_file():
+            break
+        time.sleep(0.1)
+    assert ep_file.is_file()
+
+    # 1. Реальный CLI запрос status к живому демону по IPC
+    assert cli_main(["--home", str(sdir), "status"]) == 0
+    st_out = json.loads(capsys.readouterr().out)
+    assert st_out["ok"] is True
+    assert st_out["health"]["mode"] == "observe"
+
+    # 2. Реальный CLI снимок Prometheus metrics
+    assert cli_main(["--home", str(sdir), "metrics"]) == 0
+    m_out = capsys.readouterr().out
+    assert "al3x38_guard_" in m_out
+
+    # 3. Реальная остановка живого демона через CLI stop -> IPC shutdown
+    assert cli_main(["--home", str(sdir), "stop"]) == 0
+    stop_out = json.loads(capsys.readouterr().out)
+    assert stop_out.get("ok") is True
+    th.join(timeout=6.0)
+    assert not th.is_alive()
+
+    # 4. Штатное удаление через CLI uninstall --purge
+    assert cli_main(["--home", str(sdir), "uninstall", "--purge"]) == 0
+    assert not sdir.exists()
+
+
+def test_real_cli_wire_unwire_and_standalone_memory_seal_fallback(tmp_path: Path, capsys) -> None:
+    import asyncio
+    import json
+
+    from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
+    from al3x38_intent_guard.__main__ import main as cli_main
+    from al3x38_intent_guard.os_coprocessor import OSCoprocessor
+
+    mcp_cfg = tmp_path / "claude_desktop_config.json"
+    mcp_cfg.write_text(
+        json.dumps({"mcpServers": {"fs": {"command": "npx", "args": ["-y", "server-fs"]}}}),
+        encoding="utf-8",
+    )
+
+    assert cli_main(["wire", "--client", "claude", "--config", str(mcp_cfg)]) == 0
+    w_out = json.loads(capsys.readouterr().out)
+    assert w_out["ok"] is True
+
+    assert cli_main(["unwire", "--client", "claude", "--config", str(mcp_cfg)]) == 0
+    u_out = json.loads(capsys.readouterr().out)
+    assert u_out["ok"] is True
+
+    # Проверка самовосстановления HMAC-пломбы памяти при отсутствии policy_watcher
+    cp = OSCoprocessor(IntentGuardCore(DeterministicHashEmbedder(dim=64), cfg=GuardConfig(state_file=None)), mode="enforce")
+    cp.seal_runtime_policy()
+    cp.mode = "observe"
+    health = asyncio.run(cp.self_diagnose_and_heal())
+    assert health["is_healthy"] is False
+    assert cp.mode == "enforce"
