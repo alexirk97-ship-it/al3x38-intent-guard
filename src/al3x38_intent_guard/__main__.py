@@ -119,6 +119,74 @@ async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor,
     await cp.apply_policy(pol)
     return cp, watcher
 
+def uninstall_os_service(state_dir: Path, purge: bool = False) -> dict[str, Any]:
+    """Stops running daemon/widget, unregisters OS service/scheduler task, and optionally purges state_dir."""
+    sys_dir, _ = _system_and_user_state_dirs()
+    is_sys = state_dir.resolve() == sys_dir.resolve()
+    if is_sys and not _is_privileged_user():
+        return {"ok": False, "error": "admin_authorization_required", "state_dir": str(state_dir)}
+
+    sys_name = platform.system().lower()
+    unregistered = False
+    detail = "not_registered"
+
+    if (state_dir / "ipc_endpoint.json").is_file():
+        try:
+            asyncio.run(send_ipc_command(state_dir, {"cmd": "shutdown", "authorized_admin": True}, timeout=3.0))
+        except Exception:
+            pass
+
+    for role in ("widget", "daemon"):
+        pid_f = state_dir / f"{role}.pid"
+        if pid_f.is_file():
+            try:
+                old_pid = int(pid_f.read_text(encoding="utf-8").strip())
+                if old_pid > 0 and old_pid != os.getpid():
+                    import psutil
+                    pr = psutil.Process(old_pid)
+                    pr.terminate()
+                    try:
+                        pr.wait(timeout=1.5)
+                    except Exception:
+                        pr.kill()
+            except Exception:
+                pass
+            pid_f.unlink(missing_ok=True)
+
+    if sys_name == "windows":
+        try:
+            res = subprocess.run(["schtasks", "/Delete", "/TN", "al3x38-intent-guard", "/F"], capture_output=True, text=True, check=False)
+            unregistered = res.returncode == 0
+            detail = (res.stdout or res.stderr or "").strip() or ("deleted" if unregistered else "not_found")
+        except Exception as exc:
+            detail = str(exc)
+    else:
+        unit_dst = Path("/etc/systemd/system/al3x38-intent-guard.service")
+        try:
+            subprocess.run(["systemctl", "disable", "--now", "al3x38-intent-guard"], capture_output=True, check=False)
+            if unit_dst.is_file():
+                unit_dst.unlink(missing_ok=True)
+                subprocess.run(["systemctl", "daemon-reload"], capture_output=True, check=False)
+            unregistered = True
+            detail = "systemd_disabled"
+        except Exception as exc:
+            detail = str(exc)
+
+    purged = False
+    if purge and state_dir.exists():
+        import shutil
+        shutil.rmtree(state_dir, ignore_errors=True)
+        purged = not state_dir.exists()
+
+    return {
+        "ok": True,
+        "platform": sys_name,
+        "state_dir": str(state_dir),
+        "unregistered": unregistered,
+        "detail": detail,
+        "purged": purged,
+    }
+
 def install_os_service(state_dir: Path, register_system: bool = False) -> dict[str, Any]:
     state_dir.mkdir(parents=True, exist_ok=True)
     watcher = PolicyWatcher(state_dir / "policy.toml", create_default=True)
@@ -262,6 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--home", type=Path, default=None, help="Directory for policy.toml and IPC state")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("install", help="Generate default policy.toml and OS service manifest")
+    p_uninst = sub.add_parser("uninstall", help="Stop daemon, unregister OS service, and optionally purge config")
+    p_uninst.add_argument("--purge", action="store_true", help="Also delete state directory and policy.toml")
     sub.add_parser("daemon", help="Run autonomous OS Co-Processor daemon with IPC bus")
     sub.add_parser("doctor", help="Run full self-diagnosis and connector repair")
     sub.add_parser("status", help="Query live status from running Co-Processor daemon")
@@ -282,6 +352,10 @@ def main(argv: list[str] | None = None) -> int:
     cmd = args.command or "doctor"
     sdir = args.home if args.home is not None else default_state_dir()
 
+    if cmd == "uninstall":
+        res_u = uninstall_os_service(sdir, purge=bool(getattr(args, "purge", False)))
+        print(json.dumps(res_u, ensure_ascii=False, indent=2))
+        return 0 if res_u.get("ok") else 1
     if cmd == "install":
         print(json.dumps(install_os_service(sdir), ensure_ascii=False, indent=2))
         return 0

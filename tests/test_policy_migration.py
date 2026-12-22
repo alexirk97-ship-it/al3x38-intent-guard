@@ -434,3 +434,33 @@ def test_policy_watcher_rejects_symlink_policy_file(tmp_path: Path) -> None:
 
     pw = PolicyWatcher(link_pol, create_default=False)
     assert pw.reload_if_changed() is False
+
+
+def test_cli_uninstall_blocks_unprivileged_system_dir_and_purges_user_dir(tmp_path: Path, monkeypatch, capsys) -> None:
+    import json
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sys_dir = tmp_path / "ProgramData" / "al3x38-intent-guard"
+    user_dir = tmp_path / "AppData" / "al3x38-intent-guard"
+    sys_dir.mkdir(parents=True)
+    user_dir.mkdir(parents=True)
+    (sys_dir / "policy.toml").write_text('[general]\nmode = "enforce"\n', encoding="utf-8")
+    (user_dir / "policy.toml").write_text('[general]\nmode = "observe"\n', encoding="utf-8")
+
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sys_dir, user_dir))
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: False)
+    monkeypatch.setattr(cli_mod.subprocess, "run", lambda *a, **kw: type("R", (), {"returncode": 0, "stdout": "ok", "stderr": ""})())
+
+    # 1. Обычный пользователь не может удалить системную службу
+    rc_denied = cli_mod.main(["--home", str(sys_dir), "uninstall", "--purge"])
+    assert rc_denied == 1
+    assert (sys_dir / "policy.toml").is_file()
+
+    # 2. Свой пользовательский каталог обычный пользователь удаляет с --purge
+    capsys.readouterr()
+    rc_ok = cli_mod.main(["--home", str(user_dir), "uninstall", "--purge"])
+    assert rc_ok == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] is True
+    assert out["purged"] is True
+    assert not user_dir.exists()
