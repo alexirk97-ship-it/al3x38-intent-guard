@@ -648,3 +648,119 @@ def test_cli_linux_systemd_register_uninstall_and_os_tool_failures(tmp_path: Pat
     r_help = sp.run([sys.executable, "-m", "al3x38_intent_guard", "--help"], capture_output=True, text=True, check=False)
     assert r_help.returncode == 0
     assert "uninstall" in r_help.stdout
+
+
+def test_main_headless_streams_auto_wire_and_claim_fallback_without_psutil(tmp_path: Path, monkeypatch) -> None:
+    import builtins
+    import signal
+
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    # 1. Режим pythonw.exe (sys.stdout is None, sys.stderr is None) + автодетектор wire/unwire без --config
+    fake_claude = tmp_path / "claude_auto.json"
+    fake_claude.write_text('{"mcpServers": {}}', encoding="utf-8")
+    monkeypatch.setattr(cli_mod, "detect_mcp_config_path", lambda client: fake_claude)
+    monkeypatch.setattr(cli_mod.sys, "stdout", None)
+    monkeypatch.setattr(cli_mod.sys, "stderr", None)
+    assert cli_mod.main(["wire", "--client", "claude"]) == 0
+    assert cli_mod.main(["unwire", "--client", "claude"]) == 0
+    monkeypatch.undo()
+
+    # 2. Windows install --register (sc.exe query) + _harden_system_state_dir для обычного пользователя (early return)
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: False)
+    u_win = tmp_path / "win_user_dir"
+    u_win.mkdir()
+    cli_mod._harden_system_state_dir(u_win)
+
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: True)
+    monkeypatch.setattr(cli_mod.subprocess, "run", lambda *a, **kw: type("R", (), {"returncode": 0, "stdout": "RUNNING", "stderr": ""})())
+    res_w = cli_mod.install_os_service(tmp_path / "win_sys_dir", register_system=True)
+    assert res_w["registered"] is True
+    monkeypatch.undo()
+
+    # 3. Резервная ветка claim_single_instance при отсутствии psutil (os.kill + ProcessLookupError)
+    sdir = tmp_path / "no_psutil_home"
+    sdir.mkdir()
+    (sdir / "daemon.pid").write_text("999998", encoding="utf-8")
+
+    orig_import = builtins.__import__
+    def no_psutil_import(name, *args, **kwargs):
+        if name == "psutil":
+            raise ImportError("psutil disabled")
+        return orig_import(name, *args, **kwargs)
+
+    killed_signals: list[tuple[int, int]] = []
+    def fake_kill(pid: int, sig: int) -> None:
+        killed_signals.append((pid, sig))
+        if sig == 0 and len(killed_signals) > 1:
+            raise ProcessLookupError("terminated")
+
+    monkeypatch.setattr(builtins, "__import__", no_psutil_import)
+    monkeypatch.setattr(cli_mod.os, "kill", fake_kill)
+    pid_path = cli_mod.claim_single_instance(sdir, "daemon")
+    assert pid_path.is_file()
+    assert any(s == signal.SIGTERM for _, s in killed_signals)
+
+
+def test_daemon_with_prometheus_enabled_widget_pid_lifecycle_and_stop_already_stopped(tmp_path: Path, monkeypatch, capsys) -> None:
+    import asyncio
+    import json
+    import subprocess as sp
+    import sys as _sys
+    import threading
+    import time
+    import types
+
+    import al3x38_intent_guard.__main__ as cli_mod
+    import al3x38_intent_guard.desktop_widget as dw_mod
+
+    # 1. stop на пустом каталоге -> already_stopped = True
+    empty_dir = tmp_path / "empty_stop_home"
+    assert cli_mod.main(["--home", str(empty_dir), "stop"]) == 0
+    assert json.loads(capsys.readouterr().out)["already_stopped"] is True
+
+    # 2. widget CLI когда tkinter доступен -> создаёт и удаляет widget.pid
+    w_dir = tmp_path / "widget_cli_home"
+    launched_with: list[Path] = []
+    monkeypatch.setitem(_sys.modules, "tkinter", types.ModuleType("tkinter"))
+    monkeypatch.setattr(dw_mod, "launch_widget", lambda sd: launched_with.append(sd))
+    assert cli_mod.main(["--home", str(w_dir), "widget"]) == 0
+    assert launched_with == [w_dir]
+    assert not (w_dir / "widget.pid").exists()
+
+    # 3. run_daemon с prometheus_enabled = true в policy.toml (строки 310-315) + live stop
+    prom_dir = tmp_path / "prom_daemon_home"
+    assert cli_mod.main(["--home", str(prom_dir), "install"]) == 0
+    capsys.readouterr()
+    pol = prom_dir / "policy.toml"
+    pol.write_text(
+        pol.read_text(encoding="utf-8").replace("enabled = false", "enabled = true", 1).replace("port = 9095", "port = 0", 1),
+        encoding="utf-8",
+    )
+    th = threading.Thread(target=lambda: asyncio.run(cli_mod.run_daemon(prom_dir)), daemon=True)
+    th.start()
+    ep_file = prom_dir / "ipc_endpoint.json"
+    for _ in range(80):
+        if ep_file.is_file():
+            break
+        time.sleep(0.1)
+    assert ep_file.is_file()
+    assert cli_mod.main(["--home", str(prom_dir), "stop"]) == 0
+    capsys.readouterr()
+    th.join(timeout=6.0)
+    assert not th.is_alive()
+
+    # 4. uninstall_os_service с живым зависшим PID в daemon.pid + claim_single_instance с --home в cmdline
+    stale_dir = tmp_path / "stale_proc_home"
+    stale_dir.mkdir()
+    sleeper = sp.Popen([_sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        (stale_dir / "daemon.pid").write_text(str(sleeper.pid), encoding="utf-8")
+        (stale_dir / "ipc_endpoint.json").write_text('{"port": 65534, "token": "bad"}', encoding="utf-8")
+        res_u = cli_mod.uninstall_os_service(stale_dir, purge=True)
+        assert res_u["ok"] is True
+        assert res_u["purged"] is True
+    finally:
+        if sleeper.poll() is None:
+            sleeper.kill()
