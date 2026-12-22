@@ -24,7 +24,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.6.2)
+## Defense Pipeline (v1.6.3)
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
    +-> Intercepts open(), os.remove, shutil.move, ctypes.dlopen, subprocess, socket.connect
@@ -357,6 +357,13 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Guarded LLM / Ollama Proxy:** `http://127.0.0.1:8088` (forwards clean traffic to `AL3X38_UPSTREAM_URL`)
 * **Prometheus UI & Raw `/metrics`:** `http://127.0.0.1:9090` (`http://127.0.0.1:9108/metrics`)
 
+## What's New in v1.6.3 (Tamper-Resistant Policy, In-Memory HMAC Seal & Lifecycle CLI)
+
+* **Cryptographic Config & Memory Protection (`BLAKE2b` + `HMAC-BLAKE2b` RAM Seal):** `PolicyWatcher` now verifies `policy.toml` via 256-bit `BLAKE2b` content digests (defeating `mtime` timestamp spoofing) and rejects symlinks/hardlinks (`st_nlink > 1`). In memory, `OSCoprocessor` seals critical policy fields (`mode`, `system_prompt`, blacklists, driver hashes) with an ephemeral 256-bit `HMAC-BLAKE2b` key and automatically restores the policy from disk if direct RAM patching is detected (`memory_tamper_healed`).
+* **Single Source of Truth & Privilege Separation:** Unprivileged CLI/HUD processes automatically bind to the system directory (`C:\ProgramData\al3x38-intent-guard` or `/etc/al3x38-intent-guard`) whenever a system service is installed, preventing split-brain duplicate configs. System directories are locked down with `icacls` (Windows) and `0755`/`0644`/`0600` POSIX modes (Linux) so unprivileged malware cannot modify `policy.toml`, read the 192-bit CSPRNG IPC token, or kill the daemon.
+* **Two-Way HUD Synchronization & Auto-Migration:** All live adjustments made in the HUD widget (CPU/RAM limits, processes, network hosts, paths, driver SHA-256 hashes, prompt, mode, and rollback) persist directly back to `policy.toml`, while version upgrades seamlessly append new keys without overwriting user settings.
+* **Clean Lifecycle Management (`al3x38-guard uninstall [--purge]`):** Stops the daemon cleanly, removes the Windows Task Scheduler job or Linux `systemd` service unit, and optionally purges configuration files when `--purge` is passed.
+
 ## What's New in v1.6.2 (Zero-Leak Bounded Memory & Configurable IP Tracking)
 
 * **Configurable Bounded IP Burst Cache (`max_tracked_ips`):** Evicts expired IP burst windows on every scan tick and caps `_ip_conn_timestamps` at `16,384` active endpoints by default (configurable in `policy.toml`, alongside `256` recent alerts and `200` HUD notices), keeping long-uptime RAM steady under 70 MB.
@@ -604,28 +611,49 @@ Distributed under the **[AL3X38 CORE Custom License](https://github.com/alexirk9
 * **Personal, Research & Educational Use:** Free to use, copy, and modify with preserved attribution to **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
 * **Commercial Use & Product Integration:** Strictly prohibited without explicit written permission from the author (**AL3X38-OWNER**).
 
-## Production Deployment, Privilege Model & IPC Security (Windows / Linux)
+## Production Deployment, Privilege Model & Clean Uninstall (Windows / Linux)
 
-### 1. Single Source of Truth & Directory Layout
-* **System Service Mode (Administrator / `root`):**
+In production environments, security controls only work if privilege boundaries are clear, predictable, and impossible for unprivileged processes to bypass. Below is how `al3x38-intent-guard` manages configuration paths, privilege upgrades, memory integrity, and clean removal.
+
+### 1. Where Configuration Lives (Single Source of Truth)
+* **System Service Mode (Installed as Administrator / `root`):**
   * **Windows:** `C:\ProgramData\al3x38-intent-guard\`
   * **Linux:** `/etc/al3x38-intent-guard/`
-* **User-Space Mode (Unprivileged User, when no system service is installed):**
+* **User-Space Mode (Installed without admin privileges, when no system service exists):**
   * **Windows:** `%LOCALAPPDATA%\al3x38-intent-guard\`
   * **Linux:** `~/.config/al3x38-intent-guard/`
-* **Automatic Priority:** If a system installation exists (`policy.toml` or `ipc_endpoint.json` present in the system directory), unprivileged CLI/UI invocations automatically bind to the system directory instead of creating duplicate user configs.
+* **No Duplicate Configs:** Once a system service is installed, launching the CLI or HUD widget as a regular user automatically connects to the system directory (`ProgramData` or `/etc`) in read-only mode rather than creating a second conflicting `policy.toml` in your home folder.
 
-### 2. Privilege Transition Scenarios
-1. **User-Space -> Administrator / `root` (Elevation):**
-   * Install the package into the system-wide Python environment (`sudo pip install al3x38-intent-guard` on Linux, or Administrator terminal `pip install al3x38-intent-guard` on Windows) so `SYSTEM` / `root` can resolve the package (packages installed via `pip install --user` are isolated to a single user profile).
-   * Run `al3x38-guard install --register` as Administrator / `root`.
-   * If no system `policy.toml` exists yet and the user's `policy.toml` is a regular file (symlinks are rejected to prevent path-traversal/disclosure attacks), settings are migrated automatically. Existing system policies are never overwritten by unprivileged directories (**anti-poisoning protection**).
-2. **Administrator / `root` -> Unprivileged User:**
-   * An unprivileged user can inspect `policy.toml` (read-only), but **cannot** modify `policy.toml`, alter thresholds/lists via IPC, or stop/replace the privileged daemon (`claim_single_instance` preserves protected system PIDs and emits an elevation warning instead of crashing or overwriting `daemon.pid`).
+### 2. Upgrading from Regular User to Administrator / `root`
+If you initially tested `al3x38-intent-guard` under a regular user account and now want to promote it to a protected system service:
+1. **Install into the system-wide Python environment** (packages installed with `pip install --user` are invisible to `SYSTEM` / `root`):
+   * **Windows (Admin PowerShell):** `pip install al3x38-intent-guard`
+   * **Linux:** `sudo pip install al3x38-intent-guard`
+2. **Register the system service:**
+   * Run `al3x38-guard install --register` as Administrator (or with `sudo`).
+3. **What happens automatically:**
+   * Any running user-space daemon is cleanly replaced (`claim_single_instance`).
+   * If no system `policy.toml` exists yet, your existing user `policy.toml` is migrated into `ProgramData` / `/etc` (symlinks are rejected to prevent path-disclosure attacks, and an existing system policy is never overwritten by a user folder).
+   * Filesystem permissions are locked down immediately: on Windows, `icacls` disables inheritance and grants Full Control only to `SYSTEM` and `Administrators` while restricting `Users` to read-only access on `policy.toml` (and zero access to `ipc_endpoint.json`); on Linux, permissions are set to `0755` (dir), `0644` (`policy.toml`), and `0600` (`ipc_endpoint.json`).
 
-### 3. Hardening & Cryptographic IPC Token Model
-* **Filesystem ACLs (`_harden_system_state_dir`):**
-  * **Windows:** `icacls` disables inheritance (`/inheritance:r`), grants Full Control (`F`) exclusively to `SYSTEM` (`*S-1-5-18`) and `Administrators` (`*S-1-5-32-544`), grants Read & Execute (`RX`) on `policy.toml` to `Users` (`*S-1-5-32-545`), and strips `Users` access completely from `ipc_endpoint.json`.
-  * **Linux:** State directory is set to `0755`, `policy.toml` to `0644` (world-readable, `root`-writable), and `ipc_endpoint.json` to `0600` (`root`-only).
-* **Why Downloading the Source Code Does Not Reveal the IPC Token:**
-  * No static secrets or deterministic seeds exist in the codebase. On every daemon startup, a fresh 192-bit CSPRNG token (`secrets.token_hex(24)`) is generated in memory, bound strictly to loopback (`127.0.0.1`), verified in constant time (`hmac.compare_digest`), and stored inside `ipc_endpoint.json` behind `0600` / `SYSTEM`-only ACLs. Privileged `shutdown` commands additionally require explicit administrative authorization (`authorized_admin=True`) and are logged to the immutable transaction ledger.
+### 3. Working as a Regular User When the Service Runs as Admin
+* **What you can do:** Open the HUD widget, inspect live telemetry, and view `policy.toml` in read-only mode.
+* **What is blocked by the OS kernel:** A regular user (or malware running under a user account) cannot edit `policy.toml`, overwrite thresholds/lists over IPC, read the 192-bit CSPRNG token in `ipc_endpoint.json`, or stop/replace the privileged daemon (`claim_single_instance` preserves the protected PID and warns that elevation is required).
+* **Why downloading the source code reveals nothing:** No static tokens or seeds exist anywhere in the codebase. Every daemon startup generates a fresh 192-bit random token in RAM (`secrets.token_hex(24)`), binds strictly to `127.0.0.1`, verifies requests in constant time (`hmac.compare_digest`), and seals active in-memory policy fields with an ephemeral 256-bit `HMAC-BLAKE2b` key.
+
+### 4. Step-by-Step Uninstallation (`uninstall` & `--purge`)
+Nothing is locked against the machine's legitimate Administrator or `root`. To remove `al3x38-intent-guard` cleanly:
+
+1. **Stop the service and unregister OS startup tasks** (run as Administrator on Windows or with `sudo` on Linux if installed system-wide):
+   ```bash
+   # Keep policy.toml on disk for future reinstalls:
+   al3x38-guard uninstall
+
+   # Or completely remove the service AND delete the state directory / policy.toml:
+   al3x38-guard uninstall --purge
+   ```
+   *(On Windows this removes the `al3x38-intent-guard` Task Scheduler entry; on Linux it disables and removes `/etc/systemd/system/al3x38-intent-guard.service` and reloads `systemd`.)*
+2. **Uninstall the Python package:**
+   ```bash
+   pip uninstall al3x38-intent-guard
+   ```

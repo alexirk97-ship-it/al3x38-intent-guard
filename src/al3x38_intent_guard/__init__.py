@@ -111,7 +111,7 @@ from .storage import (
     StateStore,
 )
 
-__version__ = "1.6.2"
+__version__ = "1.6.3"
 
 __all__ = [
     "DEFAULT_INJECTION_PATTERNS",

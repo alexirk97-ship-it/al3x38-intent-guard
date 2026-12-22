@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.2)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.3)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -196,7 +196,7 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 * **Prometheus Telemetry (`prometheus_exporter.py`):** Exposes zero-dependency `Prometheus Text Exposition Format 0.0.4` metrics at `/metrics` (with optional `Authorization: Bearer` protection via `prometheus_token` in `policy.toml`) for multi-node fleet observability.
 * **Sidecar Gateway & Red-Team Verification (`examples/guarded_llm_proxy.py`, `examples/benchmark_redteam.py`, `deploy/Dockerfile`):** Provides a drop-in HTTP guardrail proxy for Ollama/OpenAI/MCP endpoints and a reproducible bilingual Red-Team evaluation suite.
 
-## Runtime Hardening & MCP Perimeter (v1.6.0 - v1.6.2)
+## Runtime Hardening & MCP Perimeter (v1.6.0 - v1.6.3)
 
 * **Cryptographic Canary Traps (`CanaryTrapGuard`):** Mints honeypot tokens (`AL3X38_CANARY_*`) in memory, environment variables, and decoy files to catch secret exfiltration (`CANARY_EXFILTRATION`) with zero false positives.
 * **One-Command MCP Auto-Wiring (`wire.py`):** Automatically locates Claude Desktop, Cursor, and Windsurf configs, backs them up (`.bak`), and wraps `stdio` servers in `mcp_guard_bridge.py`.
