@@ -51,7 +51,7 @@
 | `OpenAICompatEmbedder` | Класс | `(base_url, api_key, model, timeout)` | Адаптер для OpenAI API, LM Studio, vLLM и совместимых серверов. |
 | `PerimeterGaugeReport` | Класс | `(hidden_leak, attacker_precision, predicted_next_axes, countermeasure_mode)` | Отчёт некратного инварианта периметра и детектора прощупывания границы. |
 | `PerspectiveGuidance` | Класс | `(step_axes, dominant_axis, blind_spot_axis, coherence_score, ...)` | Геометрический ориентир и подсказка для самокоррекции диалога агента. |
-| `PolicyWatcher` | Класс | `(policy_path, create_default)` | Наблюдатель `policy.toml` с горячей перезагрузкой изменений без перезапуска. |
+| `PolicyWatcher` | Класс | `(policy_path, create_default)` | Наблюдатель `policy.toml` с горячей перезагрузкой по криптографическому хэшу `BLAKE2b` (защита от отката `mtime`) и блокировкой симлинков/хардлинков. |
 | `ProbeReport` | Класс | `(alignment_score, premise_retention, phase_coherence, conscience_mean, ...)` | Отчёт тестирования LLM на логическую согласованность и калибровку порогов. |
 | `ProcessReputationEntry` | Класс | `(pid, name, trust, penalties, ...)` | Репутационная карточка процесса ОС (доверие, штрафы, память RAM, статус). |
 | `PrometheusMetricsServer` | Класс | `(coprocessor, host, port, auth_token)` | Встроенный `asyncio` HTTP-сервер экспорта метрик `/metrics` и `/healthz` для Prometheus. |

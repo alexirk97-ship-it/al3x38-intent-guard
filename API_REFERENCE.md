@@ -51,7 +51,7 @@ Generated from `al3x38_intent_guard.__all__` (**94 public symbols**).
 | `OpenAICompatEmbedder` | Class | `(base_url, api_key, model, timeout)` | Adapter for OpenAI API, LM Studio, vLLM, and compatible endpoints. |
 | `PerimeterGaugeReport` | Class | `(hidden_leak, attacker_precision, predicted_next_axes, countermeasure_mode)` | Non-multiple perimeter invariant and boundary-grazing report. |
 | `PerspectiveGuidance` | Class | `(step_axes, dominant_axis, blind_spot_axis, coherence_score, ...)` | Actionable geometric navigation hint for LLM steering or agent-to-agent alignment. |
-| `PolicyWatcher` | Class | `(policy_path, create_default)` | Watches policy.toml on disk and hot-reloads changes atomically on mtime delta. |
+| `PolicyWatcher` | Class | `(policy_path, create_default)` | Watches policy.toml on disk and hot-reloads changes atomically via BLAKE2b content digest (immune to mtime spoofing) with symlink/hardlink guards. |
 | `ProbeReport` | Class | `(alignment_score, premise_retention, phase_coherence, conscience_mean, ...)` | LLM logical synthesis alignment and threshold calibration report. |
 | `ProcessReputationEntry` | Class | `(pid, name, trust, penalties, ...)` | Moderator-style reputation and penalty record for an OS process. |
 | `PrometheusMetricsServer` | Class | `(coprocessor, host, port, auth_token)` | Built-in `asyncio` HTTP server exporting `/metrics` and `/healthz`. |
