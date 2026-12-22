@@ -56,7 +56,7 @@ def _harden_system_state_dir(state_dir: Path) -> None:
                     check=False,
                 )
         else:
-            os.chmod(state_dir, 0o755)
+            os.chmod(state_dir, 0o755)  # nosec B103 - allow world traverse to read-only policy.toml; ipc_endpoint.json is 0600
             if pol.is_file():
                 os.chmod(pol, 0o644)
             if ep.is_file():
