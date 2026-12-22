@@ -556,3 +556,95 @@ def test_real_cli_wire_unwire_and_standalone_memory_seal_fallback(tmp_path: Path
     health = asyncio.run(cp.self_diagnose_and_heal())
     assert health["is_healthy"] is False
     assert cp.mode == "enforce"
+
+
+def test_live_daemon_full_periodic_tick_and_hot_reload_from_disk(tmp_path: Path, capsys) -> None:
+    import asyncio
+    import json
+    import threading
+    import time
+
+    from al3x38_intent_guard.__main__ import main as cli_main
+    from al3x38_intent_guard.__main__ import run_daemon
+
+    sdir = tmp_path / "tick_daemon_home"
+    assert cli_main(["--home", str(sdir), "install"]) == 0
+    capsys.readouterr()
+
+    th = threading.Thread(target=lambda: asyncio.run(run_daemon(sdir)), daemon=True)
+    th.start()
+
+    ep_file = sdir / "ipc_endpoint.json"
+    for _ in range(80):
+        if ep_file.is_file():
+            break
+        time.sleep(0.1)
+    assert ep_file.is_file()
+
+    # Меняем policy.toml на диске и ждём >2.3с, чтобы сработал реальный периодический тик run_daemon
+    pol = sdir / "policy.toml"
+    pol.write_text(pol.read_text(encoding="utf-8").replace('mode = "observe"', 'mode = "enforce"', 1), encoding="utf-8")
+    time.sleep(2.4)
+
+    assert cli_main(["--home", str(sdir), "status"]) == 0
+    st = json.loads(capsys.readouterr().out)
+    assert st["ok"] is True
+    assert st["health"]["mode"] == "enforce"
+
+    assert cli_main(["--home", str(sdir), "stop"]) == 0
+    capsys.readouterr()
+    th.join(timeout=6.0)
+    assert not th.is_alive()
+
+def test_cli_linux_systemd_register_uninstall_and_os_tool_failures(tmp_path: Path, monkeypatch, capsys) -> None:
+    import json
+    import subprocess as sp
+
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    # 1. Имитируем Linux root с активным /etc/systemd/system для install --register и uninstall --purge
+    etc_sys = tmp_path / "etc_systemd_system"
+    etc_sys.mkdir(parents=True)
+    sdir = tmp_path / "etc_guard"
+
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(cli_mod, "_is_privileged_user", lambda: True)
+    monkeypatch.setattr(cli_mod, "_system_and_user_state_dirs", lambda: (sdir, tmp_path / "u_guard"))
+
+    orig_path = cli_mod.Path
+    def patched_path(p):
+        if str(p) == "/etc/systemd/system":
+            return etc_sys
+        if str(p) == "/etc/systemd/system/al3x38-intent-guard.service":
+            return etc_sys / "al3x38-intent-guard.service"
+        return orig_path(p)
+
+    monkeypatch.setattr(cli_mod, "Path", patched_path)
+    monkeypatch.setattr(cli_mod.subprocess, "run", lambda *a, **kw: type("R", (), {"returncode": 0, "stdout": "ok", "stderr": ""})())
+
+    assert cli_mod.main(["--home", str(sdir), "install", "--register"]) == 0
+    inst_out = json.loads(capsys.readouterr().out)
+    assert inst_out["ok"] is True
+    assert inst_out["registered"] is True
+    assert (etc_sys / "al3x38-intent-guard.service").is_file()
+
+    assert cli_mod.main(["--home", str(sdir), "uninstall", "--purge"]) == 0
+    uninst_out = json.loads(capsys.readouterr().out)
+    assert uninst_out["ok"] is True
+    assert uninst_out["unregistered"] is True
+    assert not (etc_sys / "al3x38-intent-guard.service").exists()
+
+    # 2. Обработка OSError при отсутствии systemctl / schtasks
+    def fail_run(*a, **kw):
+        raise OSError("systemctl not found")
+
+    monkeypatch.setattr(cli_mod.subprocess, "run", fail_run)
+    res_err = cli_mod.uninstall_os_service(tmp_path / "nonexistent_dir", purge=False)
+    assert res_err["ok"] is True
+    assert "systemctl not found" in res_err["detail"]
+    monkeypatch.undo()
+
+    # 3. Точка входа python -m al3x38_intent_guard --help
+    r_help = sp.run([sys.executable, "-m", "al3x38_intent_guard", "--help"], capture_output=True, text=True, check=False)
+    assert r_help.returncode == 0
+    assert "uninstall" in r_help.stdout

@@ -155,6 +155,8 @@ def uninstall_os_service(state_dir: Path, purge: bool = False) -> dict[str, Any]
 
     if sys_name == "windows":
         try:
+            subprocess.run(["sc.exe", "stop", "Al3x38IntentCoprocessor"], capture_output=True, text=True, errors="replace", check=False)
+            subprocess.run(["sc.exe", "delete", "Al3x38IntentCoprocessor"], capture_output=True, text=True, errors="replace", check=False)
             res = subprocess.run(["schtasks", "/Delete", "/TN", "al3x38-intent-guard", "/F"], capture_output=True, text=True, errors="replace", check=False)
             unregistered = res.returncode == 0
             detail = (res.stdout or res.stderr or "").strip() or ("deleted" if unregistered else "not_found")
@@ -216,7 +218,18 @@ def install_os_service(state_dir: Path, register_system: bool = False) -> dict[s
     )
     unit_file.write_text(unit_text, encoding="utf-8")
     _harden_system_state_dir(state_dir)
-    return {"ok": True, "platform": sys_name, "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": False}
+    registered = False
+    if register_system and _is_privileged_user():
+        try:
+            sys_unit_dir = Path("/etc/systemd/system")
+            if sys_unit_dir.is_dir():
+                (sys_unit_dir / "al3x38-intent-guard.service").write_text(unit_text, encoding="utf-8")
+                subprocess.run(["systemctl", "daemon-reload"], capture_output=True, check=False)
+                res_en = subprocess.run(["systemctl", "enable", "--now", "al3x38-intent-guard"], capture_output=True, check=False)
+                registered = res_en.returncode == 0
+        except Exception:
+            registered = False
+    return {"ok": True, "platform": sys_name, "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": registered}
 
 def claim_single_instance(state_dir: Path, role: str) -> Path:
     """Terminates stale user-owned instances or raises a clear privilege warning if a system instance is protected."""
@@ -337,7 +350,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="al3x38-guard", description="AL3X38 Intent Guard OS Co-Processor CLI")
     parser.add_argument("--home", type=Path, default=None, help="Directory for policy.toml and IPC state")
     sub = parser.add_subparsers(dest="command")
-    sub.add_parser("install", help="Generate default policy.toml and OS service manifest")
+    p_inst = sub.add_parser("install", help="Generate default policy.toml and OS service manifest")
+    p_inst.add_argument("--register", action="store_true", help="Register service in OS scheduler / systemd")
     p_uninst = sub.add_parser("uninstall", help="Stop daemon, unregister OS service, and optionally purge config")
     p_uninst.add_argument("--purge", action="store_true", help="Also delete state directory and policy.toml")
     sub.add_parser("daemon", help="Run autonomous OS Co-Processor daemon with IPC bus")
@@ -365,7 +379,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(res_u, ensure_ascii=False, indent=2))
         return 0 if res_u.get("ok") else 1
     if cmd == "install":
-        print(json.dumps(install_os_service(sdir), ensure_ascii=False, indent=2))
+        print(json.dumps(install_os_service(sdir, register_system=bool(getattr(args, "register", False))), ensure_ascii=False, indent=2))
         return 0
     if cmd == "daemon":
         asyncio.run(run_daemon(sdir))
