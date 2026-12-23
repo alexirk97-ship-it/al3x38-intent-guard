@@ -178,7 +178,7 @@ Erratic or contradictory steps cancel out via destructive phase interference ($R
 * **Syllogistic Synthesis Probe (`ModelAlignmentProbe`):** Tests connected LLMs on multi-premise reasoning tasks using differential contrast against a destructive anti-pole, anti-copy-paste token overlap checks, and trigonometric phase coherence, automatically tightening `GuardConfig` drift thresholds for weaker models.
 * **Streak Redemption & Strict VM Mode:** `IntentGuardCore` accelerates trust recovery after three consecutive aligned steps (`RedemptionTracker`), exposes `compute_karma_equilibrium(utility, risk, transparency)`, and `RuntimeMonitoringGuard` automatically selects free `sys.monitoring` slots (`2..5`) with optional `strict_unwatched=True` isolation.
 
-### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.5.2` on Linux & Windows CPU) & Python Support
+### 7.5. Comparative Benchmark (`v1.3.1` vs `v1.6.3` on Linux & Windows CPU) & Python Support
 
 | Metric / Execution Path | `v1.3.1` (Python/NumPy) | `v1.4.0` (C++20 + NumPy) | `v1.5.2` Linux (C++20 `.so`) | `v1.5.2` Windows (C++20 `.dll`) |
 | :--- | :---: | :---: | :---: | :---: |
