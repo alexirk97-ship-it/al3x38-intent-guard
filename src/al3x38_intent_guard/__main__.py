@@ -211,7 +211,7 @@ def install_os_service(state_dir: Path, register_system: bool = False) -> dict[s
     unit_file = state_dir / "al3x38-intent-guard.service"
     unit_text = (
         "[Unit]\nDescription=AL3X38 Intent Guard OS Co-Processor\nAfter=network.target\n\n"
-        "[Service]\nType=simple\n"
+        "[Service]\nType=simple\nNoNewPrivileges=yes\nProtectSystem=full\nPrivateTmp=yes\n"
         f"Environment=AL3X38_GUARD_HOME={state_dir}\n"
         f"ExecStart={py} -m al3x38_intent_guard daemon --home {state_dir}\n"
         "Restart=always\nRestartSec=1\n\n[Install]\nWantedBy=multi-user.target\n"
@@ -320,12 +320,24 @@ def harden_process_memory() -> dict[str, Any]:
             advapi32 = ctypes.WinDLL("advapi32.dll", use_last_error=True)
             kernel32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
             kernel32.GetCurrentProcess.restype = wintypes.HANDLE
-            h_proc = kernel32.GetCurrentProcess()
-            sd = ctypes.create_string_buffer(64)
-            if advapi32.InitializeSecurityDescriptor(sd, 1):
-                if advapi32.SetSecurityDescriptorDacl(sd, True, None, False):
-                    advapi32.SetKernelObjectSecurity(h_proc, 4, sd)
-            return {"ok": True, "platform": "windows", "mechanism": "win32_process_dacl_hardened"}
+            advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+                wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.LPVOID), ctypes.POINTER(wintypes.ULONG),
+            ]
+            advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+            advapi32.SetKernelObjectSecurity.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID]
+            advapi32.SetKernelObjectSecurity.restype = wintypes.BOOL
+            kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+
+            # Protected DACL: Generic All only for Owner (OW), Builtin Admins (BA), and SYSTEM (SY)
+            sddl = "D:P(A;;GA;;;OW)(A;;GA;;;BA)(A;;GA;;;SY)"
+            p_sd = wintypes.LPVOID()
+            if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(p_sd), None):
+                return {"ok": False, "platform": "windows", "error": f"sddl_err_{ctypes.get_last_error()}"}
+            try:
+                ok_sec = bool(advapi32.SetKernelObjectSecurity(kernel32.GetCurrentProcess(), 4, p_sd))
+            finally:
+                kernel32.LocalFree(p_sd)
+            return {"ok": ok_sec, "platform": "windows", "mechanism": "win32_process_dacl_hardened"}
         except Exception as exc:
             return {"ok": False, "platform": "windows", "error": str(exc)}
     return {"ok": True, "platform": sys_name, "mechanism": "none"}
