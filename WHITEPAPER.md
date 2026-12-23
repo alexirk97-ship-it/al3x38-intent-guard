@@ -117,6 +117,7 @@ By constructing default differential axes (`compass_lang="bilingual"`) along the
 ## 5. Enterprise Scalability Roadmap
 
 The reference Python implementation (`al3x38-intent-guard`) is optimized for low-overhead execution on modest hardware (including legacy multi-core CPUs and ARM boards like Raspberry Pi). For high-throughput platforms handling millions of events per minute, the architecture scales horizontally without altering its core math:
+
 * **Hot State Layer (`_trust_map`, `_goal_vectors`, `_trajectories`):** Migrate from local JSON snapshots (`al3x38_trust_state.json`) to an in-memory **Redis** cluster with TTL expiration.
 * **Built-in SQL & Sharded High-Load Layer:** `IntentGuardCore` ships with a `256`-shard loop-safe lock pool (`ShardedLockPool`) and pluggable `StateStore` backends (`JsonFileStateStore` with debounce flush and `SQLStateStore` supporting SQLite WAL, **MySQL**, and **PostgreSQL** via DB-API 2.0).
 * **High-Frequency Compute:** Core mathematical routines (`_cos_dist`, `_calc_entropy`, `_calc_dynamic_penalty`, `ConscienceCompass`) have zero heavy framework dependencies and can be compiled as native microservices in **Go** or **Rust** for sub-millisecond throughput.

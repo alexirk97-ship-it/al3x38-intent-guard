@@ -839,3 +839,64 @@ def test_harden_process_memory_windows_linux_and_systemd_directives(tmp_path: Pa
     assert "NoNewPrivileges=yes" in unit_body
     assert "ProtectSystem=full" in unit_body
     assert "PrivateTmp=yes" in unit_body
+
+
+def test_real_uninstall_purge_while_live_daemon_running_on_disk(tmp_path: Path, capsys) -> None:
+    """Проверяет, что uninstall --purge корректно останавливает живой демон и удаляет state_dir без блокировки файлов ОС."""
+    import asyncio
+    import threading
+    import time
+
+    from al3x38_intent_guard.__main__ import main as cli_main
+    from al3x38_intent_guard.__main__ import run_daemon
+
+    sdir = tmp_path / "live_purge_home"
+    assert cli_main(["--home", str(sdir), "install"]) == 0
+    capsys.readouterr()
+
+    th = threading.Thread(target=lambda: asyncio.run(run_daemon(sdir)), daemon=True)
+    th.start()
+
+    ep_file = sdir / "ipc_endpoint.json"
+    for _ in range(80):
+        if ep_file.is_file():
+            break
+        time.sleep(0.1)
+    assert ep_file.is_file()
+
+    # Вызываем uninstall --purge прямо на работающем демоне!
+    rc = cli_main(["--home", str(sdir), "uninstall", "--purge"])
+    assert rc == 0
+    th.join(timeout=6.0)
+    assert not th.is_alive()
+    assert not sdir.exists()
+
+
+def test_real_timestomp_utime_bypass_attempt_and_os_dumpable_state(tmp_path: Path) -> None:
+    """Проверяет реальный откат mtime через os.utime() против PolicyWatcher и реальный системный вызов harden_process_memory."""
+    import ctypes
+    import os
+    import platform
+
+    from al3x38_intent_guard.__main__ import harden_process_memory
+    from al3x38_intent_guard.policy_engine import PolicyWatcher
+
+    pol_path = tmp_path / "policy.toml"
+    watcher = PolicyWatcher(pol_path)
+    assert watcher.current.mode == "observe"
+
+    orig_st = pol_path.stat()
+    # Злоумышленник меняет содержимое файла и откатывает mtime назад на прежнее значение
+    pol_path.write_text(pol_path.read_text(encoding="utf-8").replace('mode = "observe"', 'mode = "enforce"', 1), encoding="utf-8")
+    os.utime(pol_path, ns=(orig_st.st_atime_ns, orig_st.st_mtime_ns))
+
+    assert watcher.reload_if_changed() is True
+    assert watcher.current.mode == "enforce"
+
+    # Реальный вызов harden_process_memory() в ядро текущей ОС без моков
+    res = harden_process_memory()
+    assert res["ok"] is True
+    if platform.system().lower() == "linux":
+        libc = ctypes.CDLL("libc.so.6")
+        # PR_GET_DUMPABLE = 3 -> после PR_SET_DUMPABLE(0) ядро Linux обязано вернуть 0
+        assert libc.prctl(3, 0, 0, 0, 0) == 0
