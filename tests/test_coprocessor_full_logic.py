@@ -322,9 +322,16 @@ async def test_05_cross_platform_proc_and_win32_mocks(tmp_path: Path, monkeypatc
     monkeypatch.setattr(ctypes, "windll", fake_windll, raising=False)
     monkeypatch.setattr(ctypes, "WinDLL", lambda name, **kw: getattr(fake_windll, name.lower().replace(".dll", "")), raising=False)
 
-    t_win = cp.collect_telemetry()
-    assert t_win.platform == "windows"
-    assert cp._set_process_low_priority(555) is True
-    assert cp._terminate_process_os(555) is True
+    import subprocess as _sp
+    import sys as _sys
+    dummy_child = _sp.Popen([_sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        t_win = cp.collect_telemetry()
+        assert t_win.platform == "windows"
+        assert cp._set_process_low_priority(dummy_child.pid) is True
+        assert cp._terminate_process_os(dummy_child.pid) is True
+    finally:
+        if dummy_child.poll() is None:
+            dummy_child.kill()
     assert isinstance(cp.scan_processes_windows(), list)
     cp.request_shutdown()
