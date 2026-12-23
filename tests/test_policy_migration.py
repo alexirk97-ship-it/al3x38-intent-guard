@@ -900,3 +900,50 @@ def test_real_timestomp_utime_bypass_attempt_and_os_dumpable_state(tmp_path: Pat
         libc = ctypes.CDLL("libc.so.6")
         # PR_GET_DUMPABLE = 3 -> после PR_SET_DUMPABLE(0) ядро Linux обязано вернуть 0
         assert libc.prctl(3, 0, 0, 0, 0) == 0
+
+
+def test_cross_platform_windows_branches_on_linux_and_release_containment(tmp_path: Path, monkeypatch) -> None:
+    """Покрывает ветки Windows в os_coprocessor.py и __main__.py при запуске на Linux."""
+    import ctypes
+    import types
+
+    import al3x38_intent_guard.__main__ as cli_mod
+    import al3x38_intent_guard.os_coprocessor as ocp_mod
+    from al3x38_intent_guard import DeterministicHashEmbedder, GuardConfig, IntentGuardCore
+
+    # 1. Ветка Win32 SDDL DACL в harden_process_memory() на любой ОС
+    fake_k32 = types.SimpleNamespace(
+        GetCurrentProcess=lambda: 1,
+        LocalFree=lambda p: None,
+    )
+    fake_adv = types.SimpleNamespace(
+        ConvertStringSecurityDescriptorToSecurityDescriptorW=lambda sddl, rev, out_p, out_sz: True,
+        SetKernelObjectSecurity=lambda h, info, sd: True,
+    )
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(ctypes, "WinDLL", lambda name, **kw: fake_adv if "advapi32" in name.lower() else fake_k32, raising=False)
+    res_w = cli_mod.harden_process_memory()
+    assert res_w["ok"] is True
+    assert res_w["mechanism"] == "win32_process_dacl_hardened"
+    monkeypatch.undo()
+
+    # 2. Ветки Windows в OSCoprocessor: verify_kernel_drivers (.sys) + release_process_containment
+    guard = IntentGuardCore(DeterministicHashEmbedder(dim=64), cfg=GuardConfig(state_file=None))
+    cp = ocp_mod.OSCoprocessor(guard, mode="enforce")
+    sys32 = tmp_path / "drivers"
+    sys32.mkdir()
+    drv = sys32 / "good_drv.sys"
+    drv.write_bytes(b"MZ_FAKE_SYS_DRIVER_BYTES")
+    import hashlib
+    good_sha = hashlib.sha256(b"MZ_FAKE_SYS_DRIVER_BYTES").hexdigest()
+
+    monkeypatch.setattr(ocp_mod.platform, "system", lambda: "Windows")
+    cp.trusted_driver_hashes["good_drv.sys"] = good_sha
+    entry_ok = cp.verify_driver_file(drv)
+    assert entry_ok.trusted is True
+    cp.trusted_driver_hashes["good_drv.sys"] = "0" * 64
+    entry_bad = cp.verify_driver_file(drv)
+    assert entry_bad.trusted is False
+
+    # Освобождение kernel containment для несуществующего/незаблокированного PID
+    assert cp.release_kernel_containment(999991) is False
