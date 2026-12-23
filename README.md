@@ -639,7 +639,7 @@ If you initially tested `al3x38-intent-guard` under a regular user account and n
 ### 3. Working as a Regular User When the Service Runs as Admin
 * **What you can do:** Open the HUD widget, inspect live telemetry, and view `policy.toml` in read-only mode.
 * **What is blocked by the OS kernel:** A regular user (or malware running under a user account) cannot edit `policy.toml`, overwrite thresholds/lists over IPC, read the 192-bit CSPRNG token in `ipc_endpoint.json`, or stop/replace the privileged daemon (`claim_single_instance` preserves the protected PID and warns that elevation is required).
-* **Why downloading the source code reveals nothing:** No static tokens or seeds exist anywhere in the codebase. Every daemon startup generates a fresh 192-bit random token in RAM (`secrets.token_hex(24)`), binds strictly to `127.0.0.1`, verifies requests in constant time (`hmac.compare_digest`), and seals active in-memory policy fields with an ephemeral 256-bit `HMAC-BLAKE2b` key.
+* **Why downloading the source code reveals nothing:** No static tokens or seeds exist anywhere in the codebase. Every daemon startup generates a fresh 192-bit random token in RAM (`secrets.token_hex(24)`), binds strictly to `127.0.0.1`, verifies requests in constant time (`hmac.compare_digest`), seals active in-memory policy fields with an ephemeral 256-bit `HMAC-BLAKE2b` key, and applies OS-native process anti-dump hardening (`prctl(PR_SET_DUMPABLE, 0)` on Linux, protected SDDL process DACL on Windows, and `NoNewPrivileges=yes` / `ProtectSystem=full` / `PrivateTmp=yes` in `systemd`).
 
 ### 4. Step-by-Step Uninstallation (`uninstall` & `--purge`)
 Nothing is locked against the machine's legitimate Administrator or `root`. To remove `al3x38-intent-guard` cleanly:

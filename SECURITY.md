@@ -58,7 +58,7 @@ Instead, please report them privately using one of the following methods:
 
 * **Kernel Firewall & Prometheus Perimeter (`v1.5.3`):** Direct Windows Filtering Platform (`fwpuclnt.dll`) and Linux `eBPF / XDP` pinned map enforcement (`KernelFirewallManager`), active `ESTABLISHED` TCP socket termination (`SetTcpEntry` / `ss -K`), `/32` point DDoS containment with `whitelist_hosts` exemption, and Bearer-authenticated Prometheus `/metrics` telemetry.
 
-* **Privilege Isolation, Anti-Tamper Policy & Memory Seal (`v1.6.3`):** Enforces single-source system state directories (`C:\ProgramData` / `/etc`) with hardened `icacls` / POSIX `0755`/`0644`/`0600` permissions, 192-bit CSPRNG loopback IPC tokens (`hmac.compare_digest`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (immune to `mtime` spoofing), and ephemeral `HMAC-BLAKE2b` RAM policy sealing with automatic disk recovery (`memory_tamper_healed`).
+* **Privilege Isolation, Anti-Tamper Policy & Memory Seal (`v1.6.3`):** Enforces single-source system state directories (`C:\ProgramData` / `/etc`) with hardened `icacls` / POSIX `0755`/`0644`/`0600` permissions, 192-bit CSPRNG loopback IPC tokens (`hmac.compare_digest`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (immune to `mtime` spoofing), ephemeral `HMAC-BLAKE2b` RAM policy sealing with automatic disk recovery (`memory_tamper_healed`), and OS-native process anti-dump hardening (`prctl(PR_SET_DUMPABLE, 0)`, Win32 protected SDDL DACL, and `systemd` sandboxing directives).
 
 ## Authorship Integrity & Anti-Tampering (`AL3X38-WITNESS`)
 
