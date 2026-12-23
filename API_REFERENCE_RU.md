@@ -1,4 +1,4 @@
-# Полный справочник публичного API (`al3x38-intent-guard` v1.6.3)
+# Полный справочник публичного API (`al3x38-intent-guard` v1.6.4)
 
 [English](API_REFERENCE.md) | **Русский**
 
@@ -72,7 +72,7 @@
 | `ToolInvocation` | Класс | `(name, arguments)` | Описание вызова инструмента или функции агентом с аргументами. |
 | `VinogradovResult` | Класс | `(phase_coherence, synthesis_quality, is_coherent)` | Результат проверки тригонометрической фазовой когерентности оценок. |
 | `WatchContext` | Класс | `(session_id, prompt)` | Контекстный менеджер привязки синхронного блока кода к активной сессии. |
-| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.6.3`). |
+| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.6.4`). |
 | `batch_cosine` | Функция | `(query, matrix)` | Пакетное косинусное сходство запроса со строками матрицы на C++20 SIMD. |
 | `build_native_core` | Функция | `(force)` | Компиляция нативной библиотеки `native/intent_core.cpp` в кэш пользователя. |
 | `codepoint_entropy_and_anomalies` | Функция | `(text)` | Однопроходный UTF-32 сканер энтропии, суррогатов, тегов и гомоглифов. |

@@ -171,10 +171,22 @@ class HUDController:
         self.recommended_pids: list[tuple[int, str]] = []
         self.last_explanation_ru: str = ""
 
+    def _get_loop(self) -> asyncio.AbstractEventLoop:
+        import threading as _thr
+        tls = getattr(self, "_thread_loops", None)
+        if tls is None:
+            tls = _thr.local()
+            self._thread_loops = tls  # type: ignore[attr-defined]
+        loop = getattr(tls, "loop", None)
+        if loop is None or loop.is_closed():
+            loop = asyncio.new_event_loop()
+            tls.loop = loop
+        return loop
+
     def send(self, cmd: dict[str, Any]) -> dict[str, Any]:
         coro = send_ipc_command(self.state_dir, cmd, timeout=2.5 if cmd.get("cmd") == "status" else 4.0)
         try:
-            return asyncio.run(coro)
+            return self._get_loop().run_until_complete(coro)
         except Exception as exc:
             coro.close()
             return {"ok": False, "error": str(exc)}
@@ -267,7 +279,7 @@ class HUDController:
         proc = subprocess.Popen([py_exe, "-m", "al3x38_intent_guard", "daemon"], env=child_env, **kw)
         if not isinstance(getattr(proc, "pid", None), int):
             return True
-        deadline = time.monotonic() + 3.5
+        deadline = time.monotonic() + 6.0
         while time.monotonic() < deadline:
             if (self.state_dir / "ipc_endpoint.json").is_file() and self.send({"cmd": "status"}).get("ok"):
                 return True
@@ -300,6 +312,14 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
     import sys
     import tkinter as tk
 
+    if os.name == "nt":
+        _tcl_root = Path(sys.base_prefix) / "tcl"
+        if _tcl_root.is_dir():
+            for _sub in _tcl_root.iterdir():
+                if _sub.is_dir() and _sub.name.startswith("tcl8."):
+                    os.environ.setdefault("TCL_LIBRARY", str(_sub))
+                elif _sub.is_dir() and _sub.name.startswith("tk8."):
+                    os.environ.setdefault("TK_LIBRARY", str(_sub))
     sdir = Path(state_dir)
     pol = PolicyWatcher(sdir / "policy.toml", create_default=True).current
     ctrl = HUDController(sdir)
@@ -544,15 +564,26 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         cpu_v = min(100.0, float(m_cpu.group(1))) if m_cpu else 0.0
         ram_v = min(100.0, float(m_ram.group(1))) if m_ram else 0.0
         for cv, val, lbl in ((cpu_bar, cpu_v, "CPU"), (ram_bar, ram_v, "RAM")):
-            cv.delete("all")
             col_b = "#ef4444" if val >= 85.0 else ("#f59e0b" if val >= 65.0 else "#10b981")
-            cv.create_rectangle(0, 0, int(180 * val / 100.0), 12, fill=col_b, width=0)
-            cv.create_text(90, 6, text=f"{lbl} {val:.0f}%", fill="#f8fafc", font=("Consolas", 7, "bold"))
+            bar_w = int(180 * val / 100.0)
+            items = getattr(cv, "_bar_items", None)
+            if items is None:
+                r_id = cv.create_rectangle(0, 0, bar_w, 12, fill=col_b, width=0)
+                t_id = cv.create_text(90, 6, text=f"{lbl} {val:.0f}%", fill="#f8fafc", font=("Consolas", 7, "bold"))
+                cv._bar_items = (r_id, t_id)  # type: ignore[attr-defined]
+            else:
+                r_id, t_id = items
+                cv.coords(r_id, 0, 0, bar_w, 12)
+                cv.itemconfigure(r_id, fill=col_b)
+                cv.itemconfigure(t_id, text=f"{lbl} {val:.0f}%")
         if snap["recommended_pids"]:
             pid, name = snap["recommended_pids"][0]
             if f"{pid}:{name}" != last_alert_sig[0]:
                 last_alert_sig[0] = f"{pid}:{name}"
                 _push_notice(f"ТРЕВОГА: {name} (PID {pid})  нажмите Завершить PID или В белый список!")
+        _tick_counter[0] += 1
+        if _tick_counter[0] % 25 == 0:
+            _trim_widget_memory()
         if auto_close_ms is None:
             root.after(pol.widget_refresh_ms, _refresh)
 
@@ -1180,14 +1211,30 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         tx.pack(side="left", fill="both", expand=True, padx=(4, 0), pady=4)
         return tx
 
+    _tick_counter = [0]
+
+    def _trim_widget_memory() -> None:
+        import gc as _gc
+        _gc.collect()
+        if os.name == "nt":
+            try:
+                import ctypes as _ct
+                _ct.windll.kernel32.SetProcessWorkingSetSize(_ct.windll.kernel32.GetCurrentProcess(), -1, -1)
+            except Exception:
+                pass
+
     def _set_lines(tx: tk.Text, lines: list[str]) -> None:
+        body = "\n".join(lines)
+        if getattr(tx, "_last_body", None) == body:
+            return
+        tx._last_body = body  # type: ignore[attr-defined]
         tx.configure(state="normal")
         tx.delete("1.0", tk.END)
-        tx.insert("1.0", "\n".join(lines))
+        tx.insert("1.0", body)
         tx.configure(state="disabled")
 
     sb_p = tk.Scrollbar(left_col, orient="vertical")
-    proc_box = tk.Text(left_col, bg="#151c28", fg="#fbd38d", font=("Consolas", 8), height=11, wrap="word", relief="flat", padx=6, pady=4, cursor="hand2", yscrollcommand=sb_p.set)
+    proc_box = tk.Text(left_col, undo=False, maxundo=0, bg="#151c28", fg="#fbd38d", font=("Consolas", 8), height=11, wrap="word", relief="flat", padx=6, pady=4, cursor="hand2", yscrollcommand=sb_p.set)
     proc_box.configure(state="disabled")
     proc_box.tag_configure("sel_line", background="#2b6cb0", foreground="white")
     selected_proc_line: list[str] = [""]

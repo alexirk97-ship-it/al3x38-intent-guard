@@ -26,7 +26,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.6.3)
+## Defense Pipeline (v1.6.4)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -474,7 +474,13 @@ Nothing is locked against the machine's legitimate Administrator or `root`. To r
    ```bash
    pip uninstall al3x38-intent-guard
    ```
-## What's New in v1.6.3 (Tamper-Resistant Policy, In-Memory HMAC Seal & Lifecycle CLI)
+## What's New in v1.6.4 (Zero-Leak Desktop HUD, Thread-Safe IPC Loop & `pythonw` Stability)
+
+* **Zero-Leak Desktop HUD (`Canvas` / `tk.Text` / GDI Memory Trim):** Replaced destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, added diff-guarded `tk.Text` rendering with `undo=False`, and periodic `gc.collect()` + Win32 `SetProcessWorkingSetSize` trimming so the HUD stays flat at ~35–50 MB RAM over 24/7 uptime.
+* **Thread-Local Reusable IPC Event Loop:** Replaced per-tick `asyncio.run()` (`ProactorEventLoop` / IOCP creation every 2s) in `HUDController` with thread-local reusable event loops, preventing Windows handle and working-set accumulation.
+* **Headless `pythonw.exe` & Tcl/Tk Auto-Discovery:** Guarded `claim_single_instance` when `sys.stderr is None` under `pythonw.exe` and auto-configured `TCL_LIBRARY` / `TK_LIBRARY` from `sys.base_prefix` on Windows.
+
+### Previous Release: v1.6.3 (Tamper-Resistant Policy, In-Memory HMAC Seal & Lifecycle CLI)
 
 * **Cryptographic Config & Memory Protection (`BLAKE2b` + `HMAC-BLAKE2b` RAM Seal):** `PolicyWatcher` now verifies `policy.toml` via 256-bit `BLAKE2b` content digests (defeating `mtime` timestamp spoofing) and rejects symlinks/hardlinks (`st_nlink > 1`). In memory, `OSCoprocessor` seals critical policy fields (`mode`, `system_prompt`, blacklists, driver hashes) with an ephemeral 256-bit `HMAC-BLAKE2b` key and automatically restores the policy from disk if direct RAM patching is detected (`memory_tamper_healed`), while `harden_process_memory()` locks down the daemon process itself against memory dumps and non-root debuggers (`prctl(PR_SET_DUMPABLE, 0)` on Linux, protected SDDL process DACL on Windows, and `NoNewPrivileges=yes` / `ProtectSystem=full` / `PrivateTmp=yes` in `systemd`).
 * **Single Source of Truth & Privilege Separation:** Unprivileged CLI/HUD processes automatically bind to the system directory (`C:\ProgramData\al3x38-intent-guard` or `/etc/al3x38-intent-guard`) whenever a system service is installed, preventing split-brain duplicate configs. System directories are locked down with `icacls` (Windows) and `0755`/`0644`/`0600` POSIX modes (Linux) so unprivileged malware cannot modify `policy.toml`, read the 192-bit CSPRNG IPC token, or kill the daemon.

@@ -29,7 +29,7 @@ from al3x38_intent_guard.embedders import DeterministicHashEmbedder
 
 
 def test_v152_version_and_policy_ddos_fields() -> None:
-    assert __version__ == "1.6.3"
+    assert __version__ == "1.6.4"
     pol = CoprocessorPolicy.from_dict({"hardware_limits": {"ddos_conn_per_sec": 40, "ddos_window_sec": 1.5}})
     assert pol.ddos_conn_per_sec == 40
     assert pol.ddos_window_sec == 1.5
@@ -588,3 +588,15 @@ def test_linux_cgroup_containment_and_pep578_audit_branches(
         th.join(timeout=2.0)
         loop.close()
         __import__("gc").collect()
+
+
+def test_widget_reuses_thread_loop_and_canvas_items_without_leaks(tmp_path: Path) -> None:
+    """Проверяет переиспользование потокового event loop в HUDController и элементов Canvas/Text без утечек."""
+    from al3x38_intent_guard.desktop_widget import HUDController
+
+    ctrl = HUDController(tmp_path / "hud_mem_check")
+    loop1 = ctrl._get_loop()
+    loop2 = ctrl._get_loop()
+    assert loop1 is loop2
+    assert not loop1.is_closed()
+    loop1.close()

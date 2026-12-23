@@ -1,4 +1,4 @@
-"""15 целевых тестов релиза v1.6.3 (резолвинг PID, тихий фаервол, MCP-мост, Docker Compose + Grafana, HUD)."""
+"""15 целевых тестов релиза v1.6.4 (резолвинг PID, тихий фаервол, MCP-мост, Docker Compose + Grafana, HUD)."""
 
 from __future__ import annotations
 
@@ -28,11 +28,11 @@ def _make_cp() -> OSCoprocessor:
 
 
 def test_01_v154_version_and_docs_sync() -> None:
-    assert ig.__version__ == "1.6.3"
+    assert ig.__version__ == "1.6.4"
     root_dir = Path(__file__).resolve().parents[1]
-    assert "version = \"1.6.3\"" in (root_dir / "pyproject.toml").read_text(encoding="utf-8")
-    assert "v1.6.3" in (root_dir / "README.md").read_text(encoding="utf-8")
-    assert "v1.6.3" in (root_dir / "README_RU.md").read_text(encoding="utf-8")
+    assert "version = \"1.6.4\"" in (root_dir / "pyproject.toml").read_text(encoding="utf-8")
+    assert "v1.6.4" in (root_dir / "README.md").read_text(encoding="utf-8")
+    assert "v1.6.4" in (root_dir / "README_RU.md").read_text(encoding="utf-8")
 
 
 def test_02_resolve_pid_name_system_and_current_process() -> None:

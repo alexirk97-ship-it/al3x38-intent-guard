@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.3)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.4)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -119,7 +119,7 @@ All applied intelligence connects to the core through minimal, dependency-free i
 3. **Sentence-Level Dilution Attack Defense:**
    * For long inputs (`> 30` words), `IntentGuardCore.check()` evaluates both the full-text embedding and individual sentences (`[.!?。！？]`) against the session goal, preventing attackers from hiding malicious instructions inside benign paragraphs.
 4. **Targeted Vector Quarantine:**
-   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`leaving the user's benign `step.prompt` unblocked.
+   * When an LLM response leaks a secret, only `step.response` is quarantined in `LRUEmbedderCache`, leaving the user's benign `step.prompt` unblocked.
 
 ## 7. Native C++20 Math Core & Formal Code/LLM Verification
 
@@ -196,10 +196,12 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 * **Prometheus Telemetry (`prometheus_exporter.py`):** Exposes zero-dependency `Prometheus Text Exposition Format 0.0.4` metrics at `/metrics` (with optional `Authorization: Bearer` protection via `prometheus_token` in `policy.toml`) for multi-node fleet observability.
 * **Sidecar Gateway & Red-Team Verification (`examples/guarded_llm_proxy.py`, `examples/benchmark_redteam.py`, `deploy/Dockerfile`):** Provides a drop-in HTTP guardrail proxy for Ollama/OpenAI/MCP endpoints and a reproducible bilingual Red-Team evaluation suite.
 
-## Runtime Hardening & MCP Perimeter (v1.6.0 - v1.6.3)
+## Runtime Hardening & MCP Perimeter (v1.6.0 - v1.6.4)
 
 * **Cryptographic Canary Traps (`CanaryTrapGuard`):** Mints honeypot tokens (`AL3X38_CANARY_*`) in memory, environment variables, and decoy files to catch secret exfiltration (`CANARY_EXFILTRATION`) with zero false positives.
 * **One-Command MCP Auto-Wiring (`wire.py`):** Automatically locates Claude Desktop, Cursor, and Windsurf configs, backs them up (`.bak`), and wraps `stdio` servers in `mcp_guard_bridge.py`.
 * **Bounded Network Cache & Driver SHA-256 Baseline (`os_coprocessor.py`):** Caps `_ip_conn_timestamps` via configurable `max_tracked_ips` (`16384` default), deduplicates per-process socket alerts, and builds an initial Windows `.sys` SHA-256 baseline on startup.
 
 * **Privilege Isolation, Anti-Tamper Policy & RAM Seal (`v1.6.3`):** Enforces a single-source system state directory (`C:\ProgramData\al3x38-intent-guard` on Windows via `icacls`; `/etc/al3x38-intent-guard` on Linux via `0755`/`0644`/`0600`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (`PolicyWatcher`, immune to `mtime` spoofing), ephemeral `HMAC-BLAKE2b` in-memory policy sealing (`verify_and_heal_runtime_policy` -> `memory_tamper_healed`), and privilege-checked `install` / `uninstall [--purge]` lifecycle commands.
+
+* **Zero-Leak Desktop HUD & Headless `pythonw` Stability (`v1.6.4`):** Replaces destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, diff-guarded `tk.Text` rendering (`undo=False`), thread-local reusable IPC event loops (`threading.local()`), periodic Win32 `SetProcessWorkingSetSize` trimming, and `sys.stderr is None` guards under `pythonw.exe`.

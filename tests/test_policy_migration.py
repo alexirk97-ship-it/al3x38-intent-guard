@@ -950,3 +950,31 @@ def test_cross_platform_windows_branches_on_linux_and_release_containment(tmp_pa
 
     # Освобождение kernel containment для несуществующего/незаблокированного PID
     assert cp.release_kernel_containment(999991) is False
+
+
+def test_claim_single_instance_handles_none_stderr_under_pythonw(tmp_path: Path, monkeypatch) -> None:
+    """Проверяет, что claim_single_instance корректно работает при sys.stderr is None (pythonw.exe / фоновый демон) без моков."""
+    import os
+
+    import pytest
+
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    sdir = tmp_path / "pythonw_none_stderr"
+    sdir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(sys, "stderr", None)
+
+    if os.name == "nt":
+        # На Windows PID 4 — реальный системный процесс ядра (System), должен защищаться и выбрасывать PermissionError
+        (sdir / "daemon.pid").write_text("4", encoding="utf-8")
+        with pytest.raises(PermissionError):
+            cli_mod.claim_single_instance(sdir, "daemon")
+    else:
+        # На Linux/POSIX проверяем реальную очистку устаревшего PID и защиту PID 1 (если запущено не от root)
+        (sdir / "daemon.pid").write_text("999998", encoding="utf-8")
+        pid_f = cli_mod.claim_single_instance(sdir, "daemon")
+        assert int(pid_f.read_text(encoding="utf-8").strip()) == os.getpid()
+        if hasattr(os, "geteuid") and os.geteuid() != 0:
+            (sdir / "daemon.pid").write_text("1", encoding="utf-8")
+            with pytest.raises(PermissionError):
+                cli_mod.claim_single_instance(sdir, "daemon")

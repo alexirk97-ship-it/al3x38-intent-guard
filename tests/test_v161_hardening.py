@@ -11,7 +11,7 @@ from al3x38_intent_guard.policy_engine import CoprocessorPolicy
 
 
 def test_v161_default_ddos_threshold_and_cli_home(tmp_path: Path, monkeypatch) -> None:
-    assert ig.__version__ == "1.6.3"
+    assert ig.__version__ == "1.6.4"
     pol = CoprocessorPolicy()
     assert pol.ddos_conn_per_sec == 100
     custom_home = tmp_path / 'custom_guard_home'

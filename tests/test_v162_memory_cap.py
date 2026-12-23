@@ -10,7 +10,7 @@ from al3x38_intent_guard.policy_engine import CoprocessorPolicy, PolicyWatcher
 
 @pytest.mark.asyncio
 async def test_v162_ip_timestamp_cache_bounded_and_full_policy_hot_reloaded(tmp_path: Path) -> None:
-    assert ig.__version__ == "1.6.3"
+    assert ig.__version__ == "1.6.4"
     assert CoprocessorPolicy().max_tracked_ips == 16384
     p_toml = tmp_path / 'policy.toml'
     pw = PolicyWatcher(p_toml, create_default=True)
