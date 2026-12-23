@@ -789,9 +789,10 @@ def test_claim_single_instance_cmdline_match_kill_fallback_and_posix_geteuid(tmp
     # 2. claim_single_instance обнаруживает процесс по cmdline с --home и добивает через pr.kill() при TimeoutExpired
     sdir = tmp_path / "cmdline_kill_home"
     sdir.mkdir()
+    py_bin = str(Path(_sys.base_prefix) / "python.exe") if _sys.platform == "win32" else _sys.executable
     stubborn = sp.Popen(
         [
-            _sys.executable,
+            py_bin,
             "-c",
             "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)",
             "al3x38_intent_guard",
@@ -801,6 +802,8 @@ def test_claim_single_instance_cmdline_match_kill_fallback_and_posix_geteuid(tmp
         ]
     )
     try:
+        import time
+        time.sleep(0.3)
         pid_f = cli_mod.claim_single_instance(sdir, "daemon")
         assert pid_f.is_file()
         stubborn.wait(timeout=3.0)
