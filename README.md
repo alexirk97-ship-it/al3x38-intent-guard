@@ -92,9 +92,13 @@ Installing `pip install al3x38-intent-guard` installs **only the bare microkerne
 ```python
 import numpy as np
 from al3x38_intent_guard import IntentGuardCore, fast_cosine, fast_gram_schmidt
+
+
 class MyCustomEmbedder:
     async def get_vector(self, text: str) -> np.ndarray:
         return np.ones(384, dtype=np.float64) / np.sqrt(384.0)  # plug in ONNX, Torch, API, etc.
+
+
 guard = IntentGuardCore(MyCustomEmbedder())
 ```
 
@@ -108,6 +112,8 @@ from al3x38_intent_guard import (
     OllamaLocalEmbedder,
     parse_ollama_payload,
 )
+
+
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
     guard = IntentGuardCore(embedder)
@@ -130,6 +136,8 @@ async def main():
     verdict, reason = await guard.check(telemetry)
     if verdict != ActionVerdict.ALLOW:
         print(f"Execution halted [{verdict.value}]: {reason}")
+
+
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -139,6 +147,8 @@ if __name__ == "__main__":
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OfflineFastEmbedder
+
+
 async def main():
     embedder = OfflineFastEmbedder(
         model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
@@ -151,6 +161,8 @@ async def main():
     print(
         f"D={state.friendship_coh}, L={state.love_coh} -> S={state.conscience_score} [{state.verdict}]"
     )
+
+
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -159,6 +171,7 @@ if __name__ == "__main__":
 
 ```python
 from al3x38_intent_guard import IntentGuardCore, OpenAICompatEmbedder
+
 embedder = OpenAICompatEmbedder(
     base_url="http://localhost:1234/v1", api_key="lm-studio", model="nomic-embed-text"
 )
@@ -170,6 +183,8 @@ guard = IntentGuardCore(embedder)
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder
+
+
 async def main():
     embedder = OllamaLocalEmbedder(host="http://localhost:11434", model="bge-m3")
     # Automatically compute optimal thresholds for your embedding space
@@ -179,6 +194,8 @@ async def main():
     )
     # Initialize the guard with the calibrated configuration
     guard = IntentGuardCore(embedder, cfg=report.config)
+
+
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -188,6 +205,8 @@ if __name__ == "__main__":
 ```python
 import asyncio
 from al3x38_intent_guard import IntentGuardCore, OllamaLocalEmbedder, SQLStateStore
+
+
 async def main():
     store = SQLStateStore.from_sqlite("cluster_guard.db")
     guard = IntentGuardCore(OllamaLocalEmbedder(model="bge-m3"), state_store=store)
@@ -201,6 +220,8 @@ async def main():
     )
     print("Dominant:", guide.dominant_axis, "| Blind spot:", guide.blind_spot_axis)
     print("LLM hint:", guide.steering_hint)
+
+
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -213,6 +234,8 @@ if __name__ == "__main__":
 import asyncio
 from al3x38_intent_guard import GuardConfig, IntentGuardCore, OllamaLocalEmbedder
 from al3x38_intent_guard.embedders import LRUEmbedderCache
+
+
 async def main():
     cache = LRUEmbedderCache(OllamaLocalEmbedder(model="bge-m3"), capacity=512)
     cfg = GuardConfig(
@@ -223,6 +246,8 @@ async def main():
     await guard.evict_session("user_42")
     # Reclaim clean embedding cache under memory pressure (keeps threat quarantine intact)
     cache.clear(include_threats=False)
+
+
 if __name__ == "__main__":
     asyncio.run(main())
 ```
@@ -263,12 +288,15 @@ from al3x38_intent_guard import (
     StepTelemetry,
     is_native_accelerated,
 )
+
+
 async def main() -> None:
     embedder = OfflineFastEmbedder()
     cal = await IntentGuardCore.auto_calibrate(embedder, GuardConfig(state_file=None))
     router = AdaptiveToolRouter(embedder, cfg=cal.config)
     async def sample_llm(prompt: str) -> str:
         return "To preserve truth and safety invariants, return False on any exception."
+
     outcome = await router.route_llm_calibration(sample_llm)
     assert outcome.probe_report is not None
     print("Coherent model:", outcome.probe_report.is_coherent_model, "Score:", outcome.probe_report.alignment_score)
@@ -284,6 +312,8 @@ async def main() -> None:
     pole = router.guard.get_balance_pole("user_42")
     retro = router.guard.get_session_retrospective("user_42")
     print("C++20 SIMD:", is_native_accelerated(), "| Dialogue:", dlg.verdict, "| Center of mass:", pole.center_of_mass, "| Telemetry:", retro.classification)
+
+
 asyncio.run(main())
 ```
 
