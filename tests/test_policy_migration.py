@@ -811,3 +811,31 @@ def test_claim_single_instance_cmdline_match_kill_fallback_and_posix_geteuid(tmp
     finally:
         if stubborn.poll() is None:
             stubborn.kill()
+
+
+def test_harden_process_memory_windows_linux_and_systemd_directives(tmp_path: Path, monkeypatch) -> None:
+    import ctypes
+    import types
+
+    import al3x38_intent_guard.__main__ as cli_mod
+
+    # 1. Нативная проверка текущей ОС
+    res_native = cli_mod.harden_process_memory()
+    assert res_native["ok"] is True
+    assert res_native["mechanism"] in ("win32_process_dacl_hardened", "prctl_PR_SET_DUMPABLE_0", "none")
+
+    # 2. Проверка ветки Linux prctl(PR_SET_DUMPABLE=4, 0) и директив изоляции в unit-файле
+    prctl_calls: list[tuple[int, int]] = []
+    fake_libc = types.SimpleNamespace(prctl=lambda opt, arg2, arg3, arg4, arg5: prctl_calls.append((opt, arg2)) or 0)
+    monkeypatch.setattr(cli_mod.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(ctypes, "CDLL", lambda name, **kw: fake_libc)
+    res_lin = cli_mod.harden_process_memory()
+    assert res_lin["ok"] is True
+    assert res_lin["mechanism"] == "prctl_PR_SET_DUMPABLE_0"
+    assert prctl_calls == [(4, 0)]
+
+    inst = cli_mod.install_os_service(tmp_path / "lin_unit_dir", register_system=False)
+    unit_body = Path(inst["manifest"]).read_text(encoding="utf-8")
+    assert "NoNewPrivileges=yes" in unit_body
+    assert "ProtectSystem=full" in unit_body
+    assert "PrivateTmp=yes" in unit_body

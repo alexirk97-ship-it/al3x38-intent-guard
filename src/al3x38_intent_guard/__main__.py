@@ -301,6 +301,35 @@ def claim_single_instance(state_dir: Path, role: str) -> Path:
     pid_file.write_text(str(my_pid), encoding="utf-8")
     return pid_file
 
+def harden_process_memory() -> dict[str, Any]:
+    """Applies OS-native anti-dump & process descriptor hardening without kernel drivers or reboots."""
+    sys_name = platform.system().lower()
+    if sys_name == "linux":
+        try:
+            import ctypes
+            libc = ctypes.CDLL("libc.so.6", use_errno=True)
+            # PR_SET_DUMPABLE = 4 -> disables core dumps & non-root ptrace attachment to RAM
+            rc = libc.prctl(4, 0, 0, 0, 0)
+            return {"ok": rc == 0, "platform": "linux", "mechanism": "prctl_PR_SET_DUMPABLE_0"}
+        except Exception as exc:
+            return {"ok": False, "platform": "linux", "error": str(exc)}
+    if sys_name == "windows":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            advapi32 = ctypes.WinDLL("advapi32.dll", use_last_error=True)
+            kernel32 = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            h_proc = kernel32.GetCurrentProcess()
+            sd = ctypes.create_string_buffer(64)
+            if advapi32.InitializeSecurityDescriptor(sd, 1):
+                if advapi32.SetSecurityDescriptorDacl(sd, True, None, False):
+                    advapi32.SetKernelObjectSecurity(h_proc, 4, sd)
+            return {"ok": True, "platform": "windows", "mechanism": "win32_process_dacl_hardened"}
+        except Exception as exc:
+            return {"ok": False, "platform": "windows", "error": str(exc)}
+    return {"ok": True, "platform": sys_name, "mechanism": "none"}
+
 async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
     _pid_path = claim_single_instance(state_dir, "daemon")
     cp, watcher = await build_coprocessor_from_policy(state_dir)

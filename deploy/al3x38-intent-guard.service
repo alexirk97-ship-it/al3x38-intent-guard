@@ -5,6 +5,9 @@ After=network.target local-fs.target
 Wants=network.target
 
 [Service]
+NoNewPrivileges=yes
+ProtectSystem=full
+PrivateTmp=yes
 Type=simple
 User=root
 Group=root
