@@ -205,7 +205,8 @@ def test_harden_system_state_dir_enforces_acl_and_posix_modes(tmp_path: Path, mo
 
 
 def test_unprivileged_claim_warns_and_preserves_protected_system_pid(tmp_path: Path, monkeypatch, capsys) -> None:
-    import psutil
+    import pytest
+    psutil = pytest.importorskip("psutil")
     import pytest
 
     import al3x38_intent_guard.__main__ as cli_mod
@@ -787,6 +788,8 @@ def test_claim_single_instance_cmdline_match_kill_fallback_and_posix_geteuid(tmp
     monkeypatch.undo()
 
     # 2. claim_single_instance обнаруживает процесс по cmdline с --home и добивает через pr.kill() при TimeoutExpired
+    import pytest
+    pytest.importorskip("psutil")
     sdir = tmp_path / "cmdline_kill_home"
     sdir.mkdir()
     py_bin = str(Path(_sys.base_prefix) / "python.exe") if _sys.platform == "win32" else _sys.executable
