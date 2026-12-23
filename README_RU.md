@@ -690,13 +690,6 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
 * **Техническая спецификация Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Техническая спецификация Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md
 
-## Лицензия
-
-Ядро относится к архитектуре **[AL3X38-CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)** и распространяется по лицензии **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (см. файл [`LICENSE`](LICENSE)).
-
-* **Личное, научное и образовательное использование:** разрешено свободное использование, копирование и модификация при обязательном сохранении атрибуции **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
-* **Коммерческое использование:** продажа, коммерческий SaaS-хостинг или интеграция в коммерческие продукты строго запрещены без предварительного письменного разрешения автора (**AL3X38-OWNER**).
-
 ## Развёртывание в продакшене, модель прав и полное удаление (Windows / Linux)
 
 В промышленной эксплуатации защита работает надёжно только тогда, когда границы прав прозрачны, предсказуемы и не допускают обхода со стороны непривилегированных процессов. Ниже подробно описано, где хранится конфигурация `al3x38-intent-guard`, как безопасно переходить между правами пользователя и администратора и как полностью удалить систему.
@@ -743,3 +736,9 @@ guard = IntentGuardCore(OfflineFastEmbedder(), cfg=cfg)
    ```bash
    pip uninstall al3x38-intent-guard
    ```
+## Лицензия
+
+Ядро относится к архитектуре **[AL3X38-CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)** и распространяется по лицензии **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (см. файл [`LICENSE`](LICENSE)).
+
+* **Личное, научное и образовательное использование:** разрешено свободное использование, копирование и модификация при обязательном сохранении атрибуции **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
+* **Коммерческое использование:** продажа, коммерческий SaaS-хостинг или интеграция в коммерческие продукты строго запрещены без предварительного письменного разрешения автора (**AL3X38-OWNER**).

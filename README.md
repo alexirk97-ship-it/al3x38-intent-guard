@@ -606,11 +606,6 @@ Reproduce on your own hardware: `python examples/benchmark_latency.py`.
 * **Technical Whitepaper (EN):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER.md
 * **Technical Whitepaper (RU):** https://github.com/alexirk97-ship-it/al3x38-intent-guard/blob/main/WHITEPAPER_RU.md
 
-## License
-Distributed under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (see [`LICENSE`](LICENSE)).
-* **Personal, Research & Educational Use:** Free to use, copy, and modify with preserved attribution to **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
-* **Commercial Use & Product Integration:** Strictly prohibited without explicit written permission from the author (**AL3X38-OWNER**).
-
 ## Production Deployment, Privilege Model & Clean Uninstall (Windows / Linux)
 
 In production environments, security controls only work if privilege boundaries are clear, predictable, and impossible for unprivileged processes to bypass. Below is how `al3x38-intent-guard` manages configuration paths, privilege upgrades, memory integrity, and clean removal.
@@ -657,3 +652,7 @@ Nothing is locked against the machine's legitimate Administrator or `root`. To r
    ```bash
    pip uninstall al3x38-intent-guard
    ```
+## License
+Distributed under the **[AL3X38 CORE Custom License](https://github.com/alexirk97-ship-it/AL3X38-CORE/blob/main/LICENSE)** (see [`LICENSE`](LICENSE)).
+* **Personal, Research & Educational Use:** Free to use, copy, and modify with preserved attribution to **[AL3X38 CORE](https://github.com/alexirk97-ship-it/AL3X38-CORE)**.
+* **Commercial Use & Product Integration:** Strictly prohibited without explicit written permission from the author (**AL3X38-OWNER**).
