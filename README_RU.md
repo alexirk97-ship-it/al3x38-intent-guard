@@ -73,11 +73,13 @@
 ## Установка
 
 Минимальная установка (из зависимостей только `numpy`):
+
 ```bash
 pip install al3x38-intent-guard
 ```
 
 Установка с автономным офлайн-движком эмбеддингов на CPU (не требует интернета, Ollama или внешних API):
+
 ```bash
 pip install al3x38-intent-guard[offline]
 ```
@@ -322,18 +324,21 @@ asyncio.run(main())
 ### 9. Запуск системного сопроцессора ОС, HUD-виджета и службы Linux (`systemd`)
 
 1. **Инициализация конфигурации (`policy.toml` и генерация `systemd`-манифеста на Linux):**
+   
    ```bash
    python -m al3x38_intent_guard install
    python -m al3x38_intent_guard doctor
    ```
 
 2. **Запуск фонового демона и HUD-виджета в Windows (через `pythonw.exe`, без лишних консольных окон):**
+   
    ```powershell
    Start-Process pythonw -ArgumentList "-m al3x38_intent_guard daemon" -WindowStyle Hidden
    Start-Process pythonw -ArgumentList "-m al3x38_intent_guard widget"
    ```
 
 3. **Запуск в Linux и автозапуск через `systemd`:**
+   
    ```bash
    # Ручной запуск демона и проверка телеметрии:
    python3 -m al3x38_intent_guard daemon &
@@ -428,6 +433,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 В промышленной эксплуатации защита работает надёжно только тогда, когда границы прав прозрачны, предсказуемы и не допускают обхода со стороны непривилегированных процессов. Ниже подробно описано, где хранится конфигурация `al3x38-intent-guard`, как безопасно переходить между правами пользователя и администратора и как полностью удалить систему.
 
 ### 1. Где хранится конфигурация (Единый источник истины)
+
 * **Режим системной службы (установка от Администратора / `root`):**
   * **Windows:** `C:\ProgramData\al3x38-intent-guard\`
   * **Linux:** `/etc/al3x38-intent-guard/`
@@ -437,26 +443,31 @@ docker compose -f deploy/docker-compose.yml up -d --build
 * **Отсутствие дублей конфига:** если системная служба уже развёрнута, любой запуск CLI или HUD-виджета из-под обычного пользователя автоматически подключается к единому системному каталогу (`ProgramData` или `/etc`) в режиме чтения и не создаёт второй конфликтующий `policy.toml` в папке пользователя.
 
 ### 2. Переход с обычного пользователя на права Администратора / `root`
+
 Если вы сначала протестировали `al3x38-intent-guard` под обычной учётной записью, а затем решили перевести защиту в режим системной службы:
+
 1. **Установите пакет в общесистемный Python** (пакеты, установленные с флагом `pip install --user`, изолированы в профиле конкретного пользователя и недоступны для `SYSTEM` / `root`):
    * **Windows (PowerShell от имени Администратора):** `pip install al3x38-intent-guard`
    * **Linux:** `sudo pip install al3x38-intent-guard`
 2. **Зарегистрируйте системную службу:**
-   * Выполните `al3x38-guard install --register` от имени Администратора (или через `sudo`).
+   * Выполните `al3x38-guard install --register` от имени Администратора (в Linux при установке в `venv` укажите полный путь: `sudo /путь/к/venv/bin/al3x38-guard install --register`).
 3. **Что произойдёт автоматически:**
    * Прежний пользовательский демон корректно завершится (`claim_single_instance`), чтобы не оставалось висящих дублей процессов.
    * Если в системном каталоге ещё нет `policy.toml`, ваши настройки автоматически перенесутся из пользовательской папки (символические ссылки отклоняются для защиты от раскрытия файлов, а уже существующий системный `policy.toml` никогда не перезаписывается из пользовательской папки).
    * На системный каталог сразу назначаются жёсткие права доступа: в Windows утилита `icacls` отключает наследование и оставляет полный доступ только для `SYSTEM` и `Administrators`, выдавая группе `Users` права только на чтение `policy.toml` (и закрывая доступ к `ipc_endpoint.json`); в Linux выставляются права `0755` на каталог, `0644` на `policy.toml` и `0600` на `ipc_endpoint.json`.
 
 ### 3. Работа под обычным пользователем при запущенной системной службе
+
 * **Что разрешено:** открывать HUD-виджет, наблюдать за телеметрией в реальном времени и просматривать `policy.toml` в режиме чтения.
 * **Что заблокировано ядром ОС:** обычный пользователь (и любая вредоносная программа, запущенная от его имени) не может изменить `policy.toml`, поменять пороги или списки через IPC, прочитать 192-битный CSPRNG-токен из `ipc_endpoint.json` или остановить/заменить системный демон (`claim_single_instance` сохраняет защищённый `PID` службы и выводит предупреждение о необходимости повышения прав).
 * **Почему скачивание исходников ничего не даёт злоумышленнику:** в коде нет ни одного зашитого токена или предсказуемого ключа. При каждом запуске демона в оперативной памяти генерируется новый криптографически стойкий 192-битный токен (`secrets.token_hex(24)`), привязанный строго к `127.0.0.1` и проверяемый за константное время (`hmac.compare_digest`), критичные поля политики в ОЗУ защищены эфемерной 256-битной пломбой `HMAC-BLAKE2b`, а сам процесс демона закрыт от дампов памяти и отладки на уровне ОС (`prctl(PR_SET_DUMPABLE, 0)` в Linux, защищённый SDDL DACL дескриптора процесса в Windows и директивы `NoNewPrivileges=yes` / `ProtectSystem=full` / `PrivateTmp=yes` в `systemd`).
 
 ### 4. Пошаговое удаление (`uninstall` и `--purge`)
+
 Для законного Администратора или `root` никаких искусственных блокировок нет — система удаляется штатно в два шага:
 
 1. **Остановите демон и снимите регистрацию системной службы** (выполняйте от имени Администратора в Windows или через `sudo` в Linux, если служба ставилась системно):
+   
    ```bash
    # Остановить службу и убрать из автозагрузки, но сохранить policy.toml на диске:
    al3x38-guard uninstall
@@ -465,7 +476,9 @@ docker compose -f deploy/docker-compose.yml up -d --build
    al3x38-guard uninstall --purge
    ```
    *(В Windows команда удаляет задачу `al3x38-intent-guard` из Планировщика заданий; в Linux — останавливает и удаляет юнит `/etc/systemd/system/al3x38-intent-guard.service` и обновляет конфигурацию `systemd`.)*
+
 2. **Удалите Python-пакет:**
+   
    ```bash
    pip uninstall al3x38-intent-guard
    ```
@@ -567,20 +580,20 @@ async def build_calibrated_guard() -> IntentGuardCore:
 
 | Экспортируемый символ | Сигнатура / Тип | Назначение |
 | :--- | :--- | :--- |
-| `install_import_shield(targets, max_hamming_dist=4)` | `(Iterable[str], int) -> ImportShield` | `(Iterable[str], int) -> ImportShield` | Активирует `PEP 451` (`sys.meta_path`) + неудаляемый `PEP 578` (`sys.addaudithook`) перехват подмены модулей и `ctypes.dlopen`. |
-| `is_blocked_module(ident)` | `(str) -> bool` | `(str) -> bool` | Проверяет имя модуля или путь бинарника по семейству целей, Unicode-гомоглифам и расстоянию Хэмминга. |
+| `install_import_shield(targets, max_hamming_dist=4)` | `(Iterable[str], int) -> ImportShield` | Активирует `PEP 451` (`sys.meta_path`) + неудаляемый `PEP 578` (`sys.addaudithook`) перехват подмены модулей и `ctypes.dlopen`. |
+| `is_blocked_module(ident)` | `(str) -> bool` | Проверяет имя модуля или путь бинарника по семейству целей, Unicode-гомоглифам и расстоянию Хэмминга. |
 | `gauge_invariant_and_predict(...)` | `(cur, prv, prev_delta, margins_history) -> PerimeterGaugeReport` | Вычисляет скрытую утечку периметра, индекс прицельности `[0..1]`, сглаженный прогноз следующего шага и режим контрмер (`0..2`). |
-| `guard.get_perimeter_gauge(session_id)` | `(str) -> PerimeterGaugeReport` | `(str) -> PerimeterGaugeReport` | Возвращает актуальную телеметрию периметра и прицельности для сессии. |
+| `guard.get_perimeter_gauge(session_id)` | `(str) -> PerimeterGaugeReport` | Возвращает актуальную телеметрию периметра и прицельности для сессии. |
 | `guard.self_diagnose_and_heal(...)` | `async (...) -> SelfHealingReport` | Запускает 4-уровневую имплозивную самодиагностику и рекурсивное сжатие порогов к эталону. |
 | `router.route_self_healing()` | `async () -> SelfHealingReport` | Выполняет самовосстановление через `AdaptiveToolRouter` и синхронизирует пороги инструментов. |
 | `ResilientStateStore(primary, fallback)` | Обёртка `StateStore` | Обёртка `StateStore` | Отказоустойчивая обёртка БД (PostgreSQL/MySQL/SQLite): ретраи, откат на локальный резерв и обратная синхронизация при ремонте. |
 | `ResilientEmbedder(primary, fallback)` | Обёртка `Embedder` | Обёртка `Embedder` | Отказоустойчивая обёртка нейросетевого эмбеддера: переключение на резерв при сбое API и авто-возврат после восстановления. |
-| `SQLStateStore.from_dsn(dsn)` | `(str) -> StateStore` | `(str) -> StateStore` | Автоматически определяет схему `sqlite://`, `postgresql://` или `mysql://` и оборачивает БД в `ResilientStateStore`. |
-| `guard.start_watchdog(interval_sec)` | `(float) -> asyncio.Task` | `(float) -> asyncio.Task` | Запускает фоновый цикл самодиагностики и ремонта коннекторов (в дополнение к `GuardConfig.auto_heal_interval`). |
-| `OSCoprocessor.from_auto(...)` | `Windows / Linux` | `Windows / Linux` | Системный сопроцессор для Windows и Linux: автоподключение GPU/CPU локальной нейросети + внешнего API + БД + автокалибровки, телеметрия CPU/RAM, контроль драйверов по SHA-256, `PEP 578` сетевой периметр и транзакционный откат. |
-| `al3x38-guard install / daemon / doctor` | `CLI и демон` | `CLI и демон` | CLI и демон ОС: генерация `policy.toml` (Hot-Reload, чёрные/белые списки, якорь `system_prompt`), репутационный модератор процессов и локальная шина IPC. |
-| `KernelProcessEventListener` | `Linux Netlink` | `Linux Netlink` | Событийный перехватчик процессов Linux (`AF_NETLINK` `PROC_EVENT_EXEC`) с откатом на поллинг при отсутствии `root`. |
-| `al3x38-guard-hud` | `Desktop HUD` | `Desktop HUD` | Настраиваемый виджет рабочего стола (`tkinter`, 0 МБ зависимостей): телеметрия железа, активный промпт-вектор, оштрафованные процессы, рекомендации на завершение и откат в один клик. |
+| `SQLStateStore.from_dsn(dsn)` | `(str) -> StateStore` | Автоматически определяет схему `sqlite://`, `postgresql://` или `mysql://` и оборачивает БД в `ResilientStateStore`. |
+| `guard.start_watchdog(interval_sec)` | `(float) -> asyncio.Task` | Запускает фоновый цикл самодиагностики и ремонта коннекторов (в дополнение к `GuardConfig.auto_heal_interval`). |
+| `OSCoprocessor.from_auto(...)` | `Windows / Linux` | Системный сопроцессор для Windows и Linux: автоподключение GPU/CPU локальной нейросети + внешнего API + БД + автокалибровки, телеметрия CPU/RAM, контроль драйверов по SHA-256, `PEP 578` сетевой периметр и транзакционный откат. |
+| `al3x38-guard install / daemon / doctor` | `CLI и демон` | CLI и демон ОС: генерация `policy.toml` (Hot-Reload, чёрные/белые списки, якорь `system_prompt`), репутационный модератор процессов и локальная шина IPC. |
+| `KernelProcessEventListener` | `Linux Netlink` | Событийный перехватчик процессов Linux (`AF_NETLINK` `PROC_EVENT_EXEC`) с откатом на поллинг при отсутствии `root`. |
+| `al3x38-guard-hud` | `Desktop HUD` | Настраиваемый виджет рабочего стола (`tkinter`, 0 МБ зависимостей): телеметрия железа, активный промпт-вектор, оштрафованные процессы, рекомендации на завершение и откат в один клик. |
 
 ### Настройка политики блокировки модулей (`GuardConfig.blocked_modules`)
 
