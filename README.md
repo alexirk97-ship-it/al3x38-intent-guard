@@ -74,6 +74,9 @@ Minimal installation (requires only `numpy`):
 
 ```bash
 pip install al3x38-intent-guard
+
+# TypeScript / Node.js SDK (npm)
+npm install al3x38-intent-guard
 ```
 With built-in offline CPU embeddings (no Ollama, internet, or external API required):
 

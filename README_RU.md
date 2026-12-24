@@ -76,6 +76,9 @@
 
 ```bash
 pip install al3x38-intent-guard
+
+# TypeScript / Node.js SDK (npm)
+npm install al3x38-intent-guard
 ```
 
 Установка с автономным офлайн-движком эмбеддингов на CPU (не требует интернета, Ollama или внешних API):
