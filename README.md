@@ -483,6 +483,23 @@ Nothing is locked against the machine's legitimate Administrator or `root`. To r
 
 * **Headless / Daemon-Only Note:** This update applies exclusively to the optional Desktop HUD widget (`al3x38-guard widget`). Users running `al3x38-intent-guard` in headless daemon, CLI, or MCP server mode without the GUI widget do not need to upgrade and can safely stay on `v1.6.3`.
 
+## Roadmap to v1.7.0 (Q1 2027) - 4-Channel Structured Audit Logs, Human Reader & LLM/MCP SecOps Pipeline
+
+Planned for the upcoming `v1.7.0` release (open for community contributors and security researchers):
+
+1. **Four Isolated Audit Channels with Independent Quotas in `policy.toml`:**
+   * `logs/security_incidents.jsonl` (`security_max_mb = 15.0`): process isolations/blocks/rollbacks, canary triggers, `policy.toml` tamper attempts, and untrusted driver alerts.
+   * `logs/network_perimeter.jsonl` (`network_max_mb = 15.0`): L4/L7 DDoS alerts, automated `WFP` / `eBPF-XDP` IP bans, and blocked host/port events.
+   * `logs/system_lifecycle.jsonl` (`system_max_mb = 10.0`): daemon start/stop, `observe`/`enforce` switches, atomic `policy.toml` reloads with `BLAKE2b` digests, and self-healing reports.
+   * `logs/runtime_errors.jsonl` (`errors_max_mb = 15.0`): dedicated crash and exception log for the daemon, native C++20 core, and HUD widget via `sys.excepthook` / `threading.excepthook` with `os.fsync()` durability so heavy network floods never overwrite crash diagnostics.
+2. **Dual-Mode Access (Human-Readable Logs + Machine `JSONL`):**
+   * Every record is stored once in compact `JSONL` with a global monotonic sequence number (`seq`) and flood deduplication counter (`rep`).
+   * Humans can read logs directly without any AI tools via `al3x38-guard logs --human` (or export clean chronological `.log` text files and browse channels inside the HUD widget).
+3. **Technical Pipeline for AI / Local LLM / MCP Forensic Analysis:**
+   * **Cross-Channel Causal Reconstruction:** Because all 4 channels share a monotonic `seq` counter (`{"seq": 142, "ts": "...", "ch": "security", "lvl": "CRITICAL", "ev": "PROCESS_ISOLATE", "pid": 8412, "rep": 1, ...}`), an LLM or local Ollama model can merge slices across `network -> security -> system -> errors` in exact causal order.
+   * **Token-Efficient Flood Compression:** Repeated identical events within `dedup_window_sec` collapse into a single `JSONL` line with `"rep": N`, preventing 10,000 DDoS packets from exhausting the LLM context window while preserving exact attack volume.
+   * **Direct MCP & CLI Integration:** `al3x38-guard logs --format llm --since 1h` and a dedicated MCP tool (`get_audit_timeline`) allow connected AI agents (Claude, Cursor, or air-gapped Ollama) to query structured incident timelines on demand and generate root-cause reports.
+
 ### Previous Release: v1.6.4 (Zero-Leak Desktop HUD, Thread-Safe IPC Loop & `pythonw` Stability)
 
 * **Zero-Leak Desktop HUD (`Canvas` / `tk.Text` / GDI Memory Trim):** Replaced destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, added diff-guarded `tk.Text` rendering with `undo=False`, and periodic `gc.collect()` + Win32 `SetProcessWorkingSetSize` trimming so the HUD stays flat at ~35–50 MB RAM over 24/7 uptime.
