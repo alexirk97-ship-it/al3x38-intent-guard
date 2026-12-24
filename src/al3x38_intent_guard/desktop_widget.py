@@ -1,8 +1,8 @@
 """Desktop HUD Widget (tkinter, zero dependencies) with Russian operator explanations and interactive cards."""
 from __future__ import annotations
 
-import asyncio
 import hashlib
+import json
 import os
 import platform
 import subprocess
@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
-from .ipc_bus import send_ipc_command
 from .policy_engine import PolicyWatcher
 
 HELP_TEXT_RU = (
@@ -171,24 +170,35 @@ class HUDController:
         self.recommended_pids: list[tuple[int, str]] = []
         self.last_explanation_ru: str = ""
 
-    def _get_loop(self) -> asyncio.AbstractEventLoop:
-        import threading as _thr
-        tls = getattr(self, "_thread_loops", None)
-        if tls is None:
-            tls = _thr.local()
-            self._thread_loops = tls  # type: ignore[attr-defined]
-        loop = getattr(tls, "loop", None)
-        if loop is None or loop.is_closed():
-            loop = asyncio.new_event_loop()
-            tls.loop = loop
-        return loop
-
     def send(self, cmd: dict[str, Any]) -> dict[str, Any]:
-        coro = send_ipc_command(self.state_dir, cmd, timeout=2.5 if cmd.get("cmd") == "status" else 4.0)
+        import socket as _sock
+        ep_file = Path(self.state_dir) / "ipc_endpoint.json"
+        if not ep_file.is_file():
+            return {"ok": False, "error": "daemon_not_running"}
+        timeout = 2.5 if cmd.get("cmd") == "status" else 4.0
         try:
-            return self._get_loop().run_until_complete(coro)
+            meta = json.loads(ep_file.read_text(encoding="utf-8"))
+            req = dict(cmd)
+            req["token"] = meta["token"]
+            raw = (json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8")
+            with _sock.create_connection((str(meta["host"]), int(meta["port"])), timeout=timeout) as s:
+                s.settimeout(timeout)
+                s.sendall(raw)
+                chunks: list[bytes] = []
+                total = 0
+                while total < 4 * 1024 * 1024:
+                    part = s.recv(65536)
+                    if not part:
+                        break
+                    chunks.append(part)
+                    total += len(part)
+                    if b"\n" in part:
+                        break
+            line = b"".join(chunks).split(b"\n", 1)[0].strip()
+            if not line:
+                return {"ok": False, "error": "empty_ipc_response"}
+            return json.loads(line.decode("utf-8"))
         except Exception as exc:
-            coro.close()
             return {"ok": False, "error": str(exc)}
 
     def fetch_snapshot(self, lang: str = 'ru') -> dict[str, Any]:
@@ -308,7 +318,6 @@ class HUDController:
 
 
 def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_hook: Any = None) -> None:
-    import json
     import sys
     import tkinter as tk
 
@@ -538,7 +547,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
                 _refresh_busy[0] = False
             try:
                 if root.winfo_exists():
-                    root.after(0, lambda: _apply_snapshot(snap_bg))
+                    root.after(0, _apply_snapshot, snap_bg)
             except Exception:
                 pass
         _th.Thread(target=_bg, daemon=True).start()

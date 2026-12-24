@@ -41,7 +41,7 @@ Instead, please report them privately using one of the following methods:
 
 ---
 
-## Hardened Attack Surfaces Covered in `v1.6.4`
+## Hardened Attack Surfaces Covered in `v1.6.5`
 
 * **Encoding & Unicode Steganography (`Tier-0`):** Unpaired UTF-16 surrogates, Unicode tag characters (`U+E0000..U+E007F`), ASCII smuggling Variation Selectors (`U+FE00..U+FE0F`, `U+E0100..U+E01EF`), zero-width joiners, mixed-script homoglyph spoofing (`Cyrillic + Latin`), and high-entropy encrypted payloads (`H > 5.85` bits/byte).
 * **Tool & Path Obfuscation (`Tier-3`):** Double URL-encoded traversal (`%252e%252e%252f`), Base64-encoded traversal payloads (`../../etc/passwd`), JSON argument dilution, and unprivileged tool boundary violations.
@@ -58,7 +58,7 @@ Instead, please report them privately using one of the following methods:
 
 * **Kernel Firewall & Prometheus Perimeter (`v1.5.3`):** Direct Windows Filtering Platform (`fwpuclnt.dll`) and Linux `eBPF / XDP` pinned map enforcement (`KernelFirewallManager`), active `ESTABLISHED` TCP socket termination (`SetTcpEntry` / `ss -K`), `/32` point DDoS containment with `whitelist_hosts` exemption, and Bearer-authenticated Prometheus `/metrics` telemetry.
 
-* **Privilege Isolation, Anti-Tamper Policy & Memory Seal (`v1.6.4`):** Enforces single-source system state directories (`C:\ProgramData` / `/etc`) with hardened `icacls` / POSIX `0755`/`0644`/`0600` permissions, 192-bit CSPRNG loopback IPC tokens (`hmac.compare_digest`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (immune to `mtime` spoofing), ephemeral `HMAC-BLAKE2b` RAM policy sealing with automatic disk recovery (`memory_tamper_healed`), and OS-native process anti-dump hardening (`prctl(PR_SET_DUMPABLE, 0)`, Win32 protected SDDL DACL, and `systemd` sandboxing directives).
+* **Privilege Isolation, Anti-Tamper Policy & Memory Seal (`v1.6.5`):** Enforces single-source system state directories (`C:\ProgramData` / `/etc`) with hardened `icacls` / POSIX `0755`/`0644`/`0600` permissions, 192-bit CSPRNG loopback IPC tokens (`hmac.compare_digest`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (immune to `mtime` spoofing), ephemeral `HMAC-BLAKE2b` RAM policy sealing with automatic disk recovery (`memory_tamper_healed`), and OS-native process anti-dump hardening (`prctl(PR_SET_DUMPABLE, 0)`, Win32 protected SDDL DACL, and `systemd` sandboxing directives).
 
 ## Authorship Integrity & Anti-Tampering (`AL3X38-WITNESS`)
 

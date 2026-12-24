@@ -26,7 +26,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.6.4)
+## Defense Pipeline (v1.6.5)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -474,7 +474,13 @@ Nothing is locked against the machine's legitimate Administrator or `root`. To r
    ```bash
    pip uninstall al3x38-intent-guard
    ```
-## What's New in v1.6.4 (Zero-Leak Desktop HUD, Thread-Safe IPC Loop & `pythonw` Stability)
+## What's New in v1.6.5 (Synchronous Socket IPC & HUD Memory Optimization)
+
+* **Synchronous Socket IPC (`socket.create_connection`) & Resource Optimization:** Replaced per-poll `asyncio` event loop creation inside background HUD polling threads with lightweight synchronous `socket.create_connection` calls (`with` context-managed sockets) and direct `root.after` argument passing, keeping RAM and OS handle usage minimal and flat during extended HUD sessions.
+
+* **Headless / Daemon-Only Note:** This update applies exclusively to the optional Desktop HUD widget (`al3x38-guard widget`). Users running `al3x38-intent-guard` in headless daemon, CLI, or MCP server mode without the GUI widget do not need to upgrade and can safely stay on `v1.6.3`.
+
+### Previous Release: v1.6.4 (Zero-Leak Desktop HUD, Thread-Safe IPC Loop & `pythonw` Stability)
 
 * **Zero-Leak Desktop HUD (`Canvas` / `tk.Text` / GDI Memory Trim):** Replaced destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, added diff-guarded `tk.Text` rendering with `undo=False`, and periodic `gc.collect()` + Win32 `SetProcessWorkingSetSize` trimming so the HUD stays flat at ~35–50 MB RAM over 24/7 uptime.
 * **Thread-Local Reusable IPC Event Loop:** Replaced per-tick `asyncio.run()` (`ProactorEventLoop` / IOCP creation every 2s) in `HUDController` with thread-local reusable event loops, preventing Windows handle and working-set accumulation.

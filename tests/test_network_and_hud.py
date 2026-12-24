@@ -29,7 +29,7 @@ from al3x38_intent_guard.embedders import DeterministicHashEmbedder
 
 
 def test_v152_version_and_policy_ddos_fields() -> None:
-    assert __version__ == "1.6.4"
+    assert __version__ == "1.6.5"
     pol = CoprocessorPolicy.from_dict({"hardware_limits": {"ddos_conn_per_sec": 40, "ddos_window_sec": 1.5}})
     assert pol.ddos_conn_per_sec == 40
     assert pol.ddos_window_sec == 1.5
@@ -591,12 +591,107 @@ def test_linux_cgroup_containment_and_pep578_audit_branches(
 
 
 def test_widget_reuses_thread_loop_and_canvas_items_without_leaks(tmp_path: Path) -> None:
-    """Проверяет переиспользование потокового event loop в HUDController и элементов Canvas/Text без утечек."""
+    """Стресс-тест 300 циклов fetch_snapshot при остановленном демоне: проверяет отсутствие утечки ОЗУ и дескрипторов."""
+    import gc
+    import os
+
+    import psutil
+
     from al3x38_intent_guard.desktop_widget import HUDController
 
-    ctrl = HUDController(tmp_path / "hud_mem_check")
-    loop1 = ctrl._get_loop()
-    loop2 = ctrl._get_loop()
-    assert loop1 is loop2
-    assert not loop1.is_closed()
-    loop1.close()
+    ctrl = HUDController(tmp_path / "hud_mem_stress")
+    proc = psutil.Process(os.getpid())
+    gc.collect()
+    rss_before = proc.memory_info().rss / (1024 * 1024)
+    for _ in range(300):
+        snap = ctrl.fetch_snapshot()
+        assert "ДЕМОН ОСТАНОВЛЕН" in snap["header"]
+    gc.collect()
+    rss_after = proc.memory_info().rss / (1024 * 1024)
+    assert (rss_after - rss_before) < 15.0, f"Memory leak detected: {rss_before:.2f} -> {rss_after:.2f} MB"
+
+
+def test_hud_synchronous_socket_ipc_and_multi_tick_canvas_reuse(tmp_path: Path) -> None:
+    """Проверяет реальный синхронный TCP IPC в HUDController.send (включая пустой ответ) и переиспользование Canvas/Text за 26 тиков."""
+    import json
+    import socket
+    import threading
+
+    from al3x38_intent_guard.desktop_widget import HUDController, launch_widget
+
+    sdir = tmp_path / "hud_live_tcp"
+    sdir.mkdir(parents=True, exist_ok=True)
+    ctrl = HUDController(sdir)
+
+    # 1. Реальный TCP-сервер, возвращающий пустой ответ (ветка empty_ipc_response)
+    srv_empty = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv_empty.bind(("127.0.0.1", 0))
+    srv_empty.listen(2)
+    port_empty = srv_empty.getsockname()[1]
+
+    def _serve_empty() -> None:
+        conn, _ = srv_empty.accept()
+        with conn:
+            conn.recv(4096)
+
+    th_e = threading.Thread(target=_serve_empty, daemon=True)
+    th_e.start()
+    (sdir / "ipc_endpoint.json").write_text(json.dumps({"host": "127.0.0.1", "port": port_empty, "token": "tok1"}), encoding="utf-8")
+    res_empty = ctrl.send({"cmd": "status"})
+    assert res_empty["ok"] is False and res_empty["error"] == "empty_ipc_response"
+    srv_empty.close()
+
+    # 2. Реальный TCP-сервер статуса для 26 тиков launch_widget (покрывает coords/itemconfigure, _refresh_busy и _trim_widget_memory)
+    srv_ok = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv_ok.bind(("127.0.0.1", 0))
+    srv_ok.listen(32)
+    port_ok = srv_ok.getsockname()[1]
+    stop_srv = threading.Event()
+
+    payload_ok = json.dumps(
+        {
+            "ok": True,
+            "health": {
+                "is_healthy": True,
+                "mode": "enforce",
+                "cpu_load_ratio": 0.42,
+                "ram_used_ratio": 0.55,
+                "self_rss_mb": 44.0,
+                "alu_native_ok": True,
+                "storage_ok": True,
+                "embedder_ok": True,
+            },
+            "whitelist": ["python.exe"],
+            "blacklist": [],
+            "thresholds": {"cpu_percent": 75.0, "ram_percent": 78.0, "process_ram_mb": 1028.0},
+            "network": {"active_connections": 12, "blocked_hosts": [], "auto_blocked_ips": [], "firewall_backend": "wfp", "alerts": []},
+            "processes": [{"pid": 1234, "name": "python.exe", "trust": 1.0, "penalties": 0, "rss_mb": 44.0, "status": "ALLOW", "last_reason": "ok"}],
+            "transactions": [],
+        }
+    ).encode("utf-8") + b"\n"
+
+    def _serve_ok() -> None:
+        srv_ok.settimeout(0.2)
+        while not stop_srv.is_set():
+            try:
+                conn, _ = srv_ok.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            with conn:
+                conn.recv(4096)
+                conn.sendall(payload_ok)
+
+    th_ok = threading.Thread(target=_serve_ok, daemon=True)
+    th_ok.start()
+    (sdir / "ipc_endpoint.json").write_text(json.dumps({"host": "127.0.0.1", "port": port_ok, "token": "tok2"}), encoding="utf-8")
+
+    import pytest
+
+    try:
+        pytest.importorskip("tkinter")
+        launch_widget(state_dir=sdir, auto_close_ms=420)
+    finally:
+        stop_srv.set()
+        srv_ok.close()

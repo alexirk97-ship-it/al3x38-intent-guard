@@ -1,4 +1,4 @@
-# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.6.4)
+# Integration Recipes, Adapters & Latency Benchmarks (`al3x38-intent-guard` v1.6.5)
 
 This directory contains runnable integration recipes, framework adapters, and CPU latency benchmarks.
 

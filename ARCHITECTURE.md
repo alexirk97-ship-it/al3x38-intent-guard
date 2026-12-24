@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.4)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.5)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -196,7 +196,7 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 * **Prometheus Telemetry (`prometheus_exporter.py`):** Exposes zero-dependency `Prometheus Text Exposition Format 0.0.4` metrics at `/metrics` (with optional `Authorization: Bearer` protection via `prometheus_token` in `policy.toml`) for multi-node fleet observability.
 * **Sidecar Gateway & Red-Team Verification (`examples/guarded_llm_proxy.py`, `examples/benchmark_redteam.py`, `deploy/Dockerfile`):** Provides a drop-in HTTP guardrail proxy for Ollama/OpenAI/MCP endpoints and a reproducible bilingual Red-Team evaluation suite.
 
-## Runtime Hardening & MCP Perimeter (v1.6.0 - v1.6.4)
+## Runtime Hardening & MCP Perimeter (v1.6.0 - v1.6.5)
 
 * **Cryptographic Canary Traps (`CanaryTrapGuard`):** Mints honeypot tokens (`AL3X38_CANARY_*`) in memory, environment variables, and decoy files to catch secret exfiltration (`CANARY_EXFILTRATION`) with zero false positives.
 * **One-Command MCP Auto-Wiring (`wire.py`):** Automatically locates Claude Desktop, Cursor, and Windsurf configs, backs them up (`.bak`), and wraps `stdio` servers in `mcp_guard_bridge.py`.
@@ -204,4 +204,4 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 
 * **Privilege Isolation, Anti-Tamper Policy & RAM Seal (`v1.6.3`):** Enforces a single-source system state directory (`C:\ProgramData\al3x38-intent-guard` on Windows via `icacls`; `/etc/al3x38-intent-guard` on Linux via `0755`/`0644`/`0600`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (`PolicyWatcher`, immune to `mtime` spoofing), ephemeral `HMAC-BLAKE2b` in-memory policy sealing (`verify_and_heal_runtime_policy` -> `memory_tamper_healed`), and privilege-checked `install` / `uninstall [--purge]` lifecycle commands.
 
-* **Zero-Leak Desktop HUD & Headless `pythonw` Stability (`v1.6.4`):** Replaces destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, diff-guarded `tk.Text` rendering (`undo=False`), thread-local reusable IPC event loops (`threading.local()`), periodic Win32 `SetProcessWorkingSetSize` trimming, and `sys.stderr is None` guards under `pythonw.exe`.
+* **Zero-Leak Desktop HUD & Headless `pythonw` Stability (`v1.6.5`):** Replaces destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, diff-guarded `tk.Text` rendering (`undo=False`), thread-local reusable IPC event loops (`threading.local()`), periodic Win32 `SetProcessWorkingSetSize` trimming, and `sys.stderr is None` guards under `pythonw.exe`.
