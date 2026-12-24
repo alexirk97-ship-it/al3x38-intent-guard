@@ -477,12 +477,6 @@ Nothing is locked against the machine's legitimate Administrator or `root`. To r
    ```bash
    pip uninstall al3x38-intent-guard
    ```
-## What's New in v1.6.5 (Synchronous Socket IPC & HUD Memory Optimization)
-
-* **Synchronous Socket IPC (`socket.create_connection`) & Resource Optimization:** Replaced per-poll `asyncio` event loop creation inside background HUD polling threads with lightweight synchronous `socket.create_connection` calls (`with` context-managed sockets) and direct `root.after` argument passing, keeping RAM and OS handle usage minimal and flat during extended HUD sessions.
-
-* **Headless / Daemon-Only Note:** This update applies exclusively to the optional Desktop HUD widget (`al3x38-guard widget`). Users running `al3x38-intent-guard` in headless daemon, CLI, or MCP server mode without the GUI widget do not need to upgrade and can safely stay on `v1.6.3`.
-
 ## Roadmap to v1.7.0 (Q1 2027) - 4-Channel Structured Audit Logs, Human Reader & LLM/MCP SecOps Pipeline
 
 Planned for the upcoming `v1.7.0` release (open for community contributors and security researchers):
@@ -499,6 +493,12 @@ Planned for the upcoming `v1.7.0` release (open for community contributors and s
    * **Cross-Channel Causal Reconstruction:** Because all 4 channels share a monotonic `seq` counter (`{"seq": 142, "ts": "...", "ch": "security", "lvl": "CRITICAL", "ev": "PROCESS_ISOLATE", "pid": 8412, "rep": 1, ...}`), an LLM or local Ollama model can merge slices across `network -> security -> system -> errors` in exact causal order.
    * **Token-Efficient Flood Compression:** Repeated identical events within `dedup_window_sec` collapse into a single `JSONL` line with `"rep": N`, preventing 10,000 DDoS packets from exhausting the LLM context window while preserving exact attack volume.
    * **Direct MCP & CLI Integration:** `al3x38-guard logs --format llm --since 1h` and a dedicated MCP tool (`get_audit_timeline`) allow connected AI agents (Claude, Cursor, or air-gapped Ollama) to query structured incident timelines on demand and generate root-cause reports.
+
+## What's New in v1.6.5 (Synchronous Socket IPC & HUD Memory Optimization)
+
+* **Synchronous Socket IPC (`socket.create_connection`) & Resource Optimization:** Replaced per-poll `asyncio` event loop creation inside background HUD polling threads with lightweight synchronous `socket.create_connection` calls (`with` context-managed sockets) and direct `root.after` argument passing, keeping RAM and OS handle usage minimal and flat during extended HUD sessions.
+
+* **Headless / Daemon-Only Note:** This update applies exclusively to the optional Desktop HUD widget (`al3x38-guard widget`). Users running `al3x38-intent-guard` in headless daemon, CLI, or MCP server mode without the GUI widget do not need to upgrade and can safely stay on `v1.6.3`.
 
 ### Previous Release: v1.6.4 (Zero-Leak Desktop HUD, Thread-Safe IPC Loop & `pythonw` Stability)
 
