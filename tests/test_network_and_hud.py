@@ -595,9 +595,11 @@ def test_widget_reuses_thread_loop_and_canvas_items_without_leaks(tmp_path: Path
     import gc
     import os
 
-    import psutil
+    import pytest
 
     from al3x38_intent_guard.desktop_widget import HUDController
+
+    psutil = pytest.importorskip("psutil")
 
     ctrl = HUDController(tmp_path / "hud_mem_stress")
     proc = psutil.Process(os.getpid())
