@@ -285,20 +285,26 @@ By inspecting verified records of attempted prompt injections, canary triggers, 
 
 ### 10.1. Three Formal Invariants of the Closed-Loop Audit Circuit
 
-1. **Cryptographic Chain Integrity (`HMAC-BLAKE2b` + `prev_hash`):** Every log record $n$ across all four independent channels (`security_incidents.jsonl`, `network_perimeter.jsonl`, `system_lifecycle.jsonl`, `runtime_errors.jsonl`) is bound by a global monotonic sequence counter $\mathrm{seq}_n$ and chained cryptographic MAC:
+1. **Cryptographic Chain Integrity (`HMAC-BLAKE2b` + `prev_hash`):** Every log record `n` across all four independent channels (`security_incidents.jsonl`, `network_perimeter.jsonl`, `system_lifecycle.jsonl`, `runtime_errors.jsonl`) is bound by a global monotonic sequence counter `seq` and chained cryptographic MAC:
 
-$$H_n = \mathrm{HMAC\text{-}BLAKE2b}_{K}\!\left(H_{n-1} \parallel \mathrm{seq}_n \parallel \mathrm{ch}_n \parallel \mathrm{payload}_n\right)$$
+```math
+H_n = \mathrm{HMAC\text{-}BLAKE2b}_{K}\!\left(H_{n-1} \parallel \mathrm{seq}_n \parallel \mathrm{ch}_n \parallel \mathrm{payload}_n\right)
+```
 
-   Combined with OS-level append-only / ACL restrictions (`icacls` on Windows; `0640` `root` and `chattr +a` on Linux), any silent truncation or mid-file tampering breaks $H_n$ across all subsequent records ($m \ge n$).
+   Combined with OS-level append-only / ACL restrictions (`icacls` on Windows; `0640` `root` and `chattr +a` on Linux), any silent truncation or mid-file tampering breaks `H_n` across all subsequent records (`m >= n`).
 
-2. **Logarithmic Anti-Pole Adaptation (Learning from Incidents without Flood Bias):** When the LLM SecOps pipeline reviews deduplicated incident clusters (where repeated bursts within `dedup_window_sec` collapse into a single record with multiplicity $\mathrm{rep}_i \ge 1$), the negative anti-reference pole $\vec{V}_{-}$ of `ConscienceCompass` updates smoothly with logarithmic damping against flood skew:
+2. **Logarithmic Anti-Pole Adaptation (Learning from Incidents without Flood Bias):** When the LLM SecOps pipeline reviews deduplicated incident clusters (where repeated bursts within `dedup_window_sec` collapse into a single record with multiplicity `rep >= 1`), the negative anti-reference pole of `ConscienceCompass` updates smoothly with logarithmic damping against flood skew:
 
-$$\vec{V}_{-}^{(t+1)} = \mathrm{norm}\!\left((1 - \beta)\,\vec{V}_{-}^{(t)} + \beta \sum_{i} w_i \cdot \ln(1 + \mathrm{rep}_i)\,\vec{v}_{\text{attack}, i}\right)$$
+```math
+\vec{V}_{-}^{(t+1)} = \mathrm{norm}\!\left((1 - \beta)\,\vec{V}_{-}^{(t)} + \beta \sum_{i} w_i \cdot \ln(1 + \mathrm{rep}_i)\,\vec{v}_{\text{attack}, i}\right)
+```
 
    This allows the model and guardrail core to synthesize geometric "antibodies" (updated `policy.toml` rules and sharpened anti-anchors) from real-world attacks without overfitting to single-source spam.
 
-3. **Reflexive Immunity Coefficient ($\Omega_{\text{immune}}$):** Closed-loop learning efficacy is quantified by measuring whether previously observed attack vectors are neutralized prior to deeper stage escalation:
+3. **Reflexive Immunity Coefficient (`Omega_immune`):** Closed-loop learning efficacy is quantified by measuring whether previously observed attack vectors are neutralized prior to deeper stage escalation:
 
-$$\Omega_{\text{immune}} = 1 - \frac{\sum_{t} \mathbb{I}(\text{repeat\_breach}_t)}{\sum_{t} \mathbb{I}(\text{incident}_t) + \epsilon} \in [0, 1]$$
+```math
+\Omega_{\text{immune}} = 1 - \frac{\sum_{t} \mathbb{I}(\text{repeat\_breach}_t)}{\sum_{t} \mathbb{I}(\text{incident}_t) + \epsilon} \in [0, 1]
+```
 
-   As $\Omega_{\text{immune}} \to 1$, the AI system transitions from passive rule enforcement to active self-preservation grounded in verifiable mathematical invariants.
+   As `Omega_immune -> 1`, the AI system transitions from passive rule enforcement to active self-preservation grounded in verifiable mathematical invariants.
