@@ -486,13 +486,18 @@ Planned for the upcoming `v1.7.0` release (open for community contributors and s
    * `logs/network_perimeter.jsonl` (`network_max_mb = 15.0`): L4/L7 DDoS alerts, automated `WFP` / `eBPF-XDP` IP bans, and blocked host/port events.
    * `logs/system_lifecycle.jsonl` (`system_max_mb = 10.0`): daemon start/stop, `observe`/`enforce` switches, atomic `policy.toml` reloads with `BLAKE2b` digests, and self-healing reports.
    * `logs/runtime_errors.jsonl` (`errors_max_mb = 15.0`): dedicated crash and exception log for the daemon, native C++20 core, and HUD widget via `sys.excepthook` / `threading.excepthook` with `os.fsync()` durability so heavy network floods never overwrite crash diagnostics.
+   * **Log File Hardening & Chain Integrity:** Rejects `symlink` / `hardlink` targets prior to write and links records via monotonic `seq` + `BLAKE2b` chain digests so deleted or tampered lines are detected immediately.
 2. **Dual-Mode Access (Human-Readable Logs + Machine `JSONL`):**
    * Every record is stored once in compact `JSONL` with a global monotonic sequence number (`seq`) and flood deduplication counter (`rep`).
    * Humans can read logs directly without any AI tools via `al3x38-guard logs --human` (or export clean chronological `.log` text files and browse channels inside the HUD widget).
+   * Supports instant filtering by channel, `--pid`, `--ip`, or `--seq` range in both CLI and the Desktop HUD log viewer.
 3. **Technical Pipeline for AI / Local LLM / MCP Forensic Analysis:**
    * **Cross-Channel Causal Reconstruction:** Because all 4 channels share a monotonic `seq` counter (`{"seq": 142, "ts": "...", "ch": "security", "lvl": "CRITICAL", "ev": "PROCESS_ISOLATE", "pid": 8412, "rep": 1, ...}`), an LLM or local Ollama model can merge slices across `network -> security -> system -> errors` in exact causal order.
    * **Token-Efficient Flood Compression:** Repeated identical events within `dedup_window_sec` collapse into a single `JSONL` line with `"rep": N`, preventing 10,000 DDoS packets from exhausting the LLM context window while preserving exact attack volume.
    * **Direct MCP & CLI Integration:** `al3x38-guard logs --format llm --since 1h` and a dedicated MCP tool (`get_audit_timeline`) allow connected AI agents (Claude, Cursor, or air-gapped Ollama) to query structured incident timelines on demand and generate root-cause reports.
+   * **Structured SecOps Analysis Envelope:** Exports incident slices with a pre-structured SecOps schema (`causality_chain`, `attack_vector`, `affected_pids`, `recommended_policy_patch`) so an LLM can suggest ready-to-apply `policy.toml` hardening rules.
+4. **Desktop HUD Single-Worker Poller & Minimized Idle Pause:**
+   * Replaces per-tick thread creation with a single persistent `threading.Event` polling worker and pauses GUI redraws while minimized (`iconic`), keeping memory flat at ~45-55 MB even during multi-day open-window sessions.
 
 ## What's New in v1.6.5 (Synchronous Socket IPC & HUD Memory Optimization)
 
