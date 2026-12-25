@@ -288,7 +288,7 @@ L_{\text{hidden}} = \mathrm{clamp}_{[0, 1]}\!\left(\frac{\sqrt{\frac{1}{d}\sum_{
 1. **Криптографическая непрерывность памяти (`HMAC-BLAKE2b` + `prev_hash`):** каждая запись `n` во всех четырёх независимых каналах (`security_incidents.jsonl`, `network_perimeter.jsonl`, `system_lifecycle.jsonl`, `runtime_errors.jsonl`) связывается сквозным монотонным номером `seq` и цепочкой имитовставок:
 
 ```math
-H_n \(= \mathrm{HMAC	ext{-}BLAKE2b}_{K}\!\left\)(H_{n-1} \(\parallel \mathrm{seq}_n \parallel \mathrm{ch}_n \parallel \mathrm{payload}_night\))
+H_n = \mathrm{HMAC\text{-}BLAKE2b}_{K}\!\left(H_{n-1} \parallel \mathrm{seq}_n \parallel \mathrm{ch}_n \parallel \mathrm{payload}_n\right)
 ```
 
    В сочетании с запретом перезаписи и обнуления на уровне ОС (`icacls` в Windows; права `0640` `root` и атрибут `chattr +a` append-only в Linux) любая попытка вырезать или перезаписать строку нарушает целостность `H_n` для всех последующих записей (`m >= n`).
@@ -296,13 +296,15 @@ H_n \(= \mathrm{HMAC	ext{-}BLAKE2b}_{K}\!\left\)(H_{n-1} \(\parallel \mathrm{seq
 2. **Логарифмическая адаптация анти-полюса (обучение на инцидентах без перекоса от флуда):** когда LLM-анализатор разбирает сжатые кластеры инцидентов (где повторяющиеся за окно `dedup_window_sec` всплески объединены в одну строку с кратностью `rep >= 1`), анти-эталонный вектор Компаса Совести обновляется с логарифмическим демпфированием против перекоса от массового спама:
 
 ```math
-\(ec{V}_{-}^{(t+1)} = \mathrm{norm}\!\left((1 - eta)\,ec{V}_{-}^{(t)} + eta \sum_{i} w_i \cdot \ln(1 + \mathrm{rep}_i)\,ec{v}_{	ext{attack}, i}ight)\)n```
+\vec{V}_{-}^{(t+1)} = \mathrm{norm}\!\left((1 - \beta)\,\vec{V}_{-}^{(t)} + \beta \sum_{i} w_i \cdot \ln(1 + \mathrm{rep}_i)\,\vec{v}_{\text{attack}, i}\right)
+```
 
    Это позволяет модели и ядру защиты вырабатывать геометрические «антитела» (обновлённые правила `policy.toml` и уточнённые анти-якоря) на основе реальных атак, сохраняя устойчивость к однотипному флуду.
 
 3. **Коэффициент рефлексивной иммунной устойчивости (`Omega_immune`):** эффективность замкнутого самообучения измеряется долей повторных векторов атак, перехваченных на раннем контуре без повторного пробития глубинных уровней:
 
 ```math
-\(\Omega_{	ext{immune}} = 1 - rac{\sum_{t} \mathbb{I}(	ext{repeat\_breach}_t)}{\sum_{t} \mathbb{I}(	ext{incident}_t) + \epsilon} \in [0, 1]\)n```
+\Omega_{\text{immune}} = 1 - \frac{\sum_{t} \mathbb{I}(\text{repeat\_breach}_t)}{\sum_{t} \mathbb{I}(\text{incident}_t) + \epsilon} \in
+```
 
    При `Omega_immune -> 1` система переходит от пассивного исполнения статических запретов к активному самосохранению, опирающемуся на проверяемые математические инварианты.
