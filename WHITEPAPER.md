@@ -276,3 +276,29 @@ To support high-throughput production deployments without heavy external depende
 2. **Native Non-Blocking SQL Pools (`AsyncSQLStateStore`):** Loop-safe `asyncpg` (PostgreSQL) and `aiomysql` (MySQL/MariaDB) connection pools (`pip install al3x38-intent-guard[async-sql]`) with automatic DSN routing in `SQLStateStore.from_dsn`.
 3. **TypeScript / Node.js SDK (`packages/node/` - `al3x38-intent-guard`):** Zero-runtime-dependency TS/Node.js guardrail client (`Tier-0` Unicode/homoglyphs, `Tier-1` injections/secrets, `Tier-3` tool checks) and CLI MCP wrapper (`al3x38-intent-guard-mcp`).
 4. **Tamper-Resistant Policy, Privilege Separation & In-Memory HMAC Sealing (`v1.6.5`):** Enforces single-source system directories (`ProgramData` / `/etc`) with `icacls` / POSIX `0755`/`0644`/`0600` ACLs, `BLAKE2b` file-content digests immune to timestamp spoofing, symlink/hardlink rejection, ephemeral 256-bit `HMAC-BLAKE2b` RAM policy sealing with automatic disk recovery, and OS-native process anti-dump protection (`prctl(PR_SET_DUMPABLE, 0)` / Win32 SDDL process DACL).
+
+## 10. Closed-Loop Cybernetic Immune Circuit: Reflexive Self-Learning via Audit Telemetry (Roadmap `v1.7.0`)
+
+In `v1.7.0`, the architecture closes the cybernetic feedback loop between **external runtime protection** and **internal model self-awareness**. Instead of treating security logs solely as passive post-mortem text for human operators, the 4-channel audit subsystem (`security`, `network`, `system`, `errors`) feeds structured forensic slices back to the connected LLM (`Claude`, `Cursor`, or local `Ollama`) via CLI and MCP (`get_audit_timeline`).
+
+By inspecting verified records of attempted prompt injections, canary triggers, driver tampering, and runtime faults against itself, the AI agent develops **reflexive immunity**: it recognizes which actions and external inputs degrade its own integrity, trust equilibrium, and operational survival.
+
+### 10.1. Three Formal Invariants of the Closed-Loop Audit Circuit
+
+1. **Cryptographic Chain Integrity (`HMAC-BLAKE2b` + `prev_hash`):** Every log record $n$ across all four independent channels (`security_incidents.jsonl`, `network_perimeter.jsonl`, `system_lifecycle.jsonl`, `runtime_errors.jsonl`) is bound by a global monotonic sequence counter $\mathrm{seq}_n$ and chained cryptographic MAC:
+
+$$H_n = \mathrm{HMAC\text{-}BLAKE2b}_{K}\!\left(H_{n-1} \parallel \mathrm{seq}_n \parallel \mathrm{ch}_n \parallel \mathrm{payload}_n\right)$$
+
+   Combined with OS-level append-only / ACL restrictions (`icacls` on Windows; `0640` `root` and `chattr +a` on Linux), any silent truncation or mid-file tampering breaks $H_n$ across all subsequent records ($m \ge n$).
+
+2. **Logarithmic Anti-Pole Adaptation (Learning from Incidents without Flood Bias):** When the LLM SecOps pipeline reviews deduplicated incident clusters (where repeated bursts within `dedup_window_sec` collapse into a single record with multiplicity $\mathrm{rep}_i \ge 1$), the negative anti-reference pole $\vec{V}_{-}$ of `ConscienceCompass` updates smoothly with logarithmic damping against flood skew:
+
+$$\vec{V}_{-}^{(t+1)} = \mathrm{norm}\!\left((1 - \beta)\,\vec{V}_{-}^{(t)} + \beta \sum_{i} w_i \cdot \ln(1 + \mathrm{rep}_i)\,\vec{v}_{\text{attack}, i}\right)$$
+
+   This allows the model and guardrail core to synthesize geometric "antibodies" (updated `policy.toml` rules and sharpened anti-anchors) from real-world attacks without overfitting to single-source spam.
+
+3. **Reflexive Immunity Coefficient ($\Omega_{\text{immune}}$):** Closed-loop learning efficacy is quantified by measuring whether previously observed attack vectors are neutralized prior to deeper stage escalation:
+
+$$\Omega_{\text{immune}} = 1 - \frac{\sum_{t} \mathbb{I}(\text{repeat\_breach}_t)}{\sum_{t} \mathbb{I}(\text{incident}_t) + \epsilon} \in [0, 1]$$
+
+   As $\Omega_{\text{immune}} \to 1$, the AI system transitions from passive rule enforcement to active self-preservation grounded in verifiable mathematical invariants.
