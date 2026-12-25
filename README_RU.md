@@ -506,6 +506,11 @@ docker compose -f deploy/docker-compose.yml up -d --build
    * **Готовый SecOps-конверт для нейросети:** передаёт срез инцидента вместе со структурированной схемой разбора (`causality_chain`, `attack_vector`, `affected_pids`, `recommended_policy_patch`), чтобы модель сразу предлагала готовые правила усиления для `policy.toml`.
 4. **Доводка фонового режима открытого и свёрнутого HUD-виджета:**
    * Переход на единый постоянный поток опроса (`threading.Event` вместо создания нового потока на каждом тике) и автопауза перерисовки при сворачивании окна (`iconic`), чтобы память держалась на уровне ~45-55 МБ даже при многодневной работе без сворачивания.
+5. **Защита от перезаписи, обнуления (`truncate`) и подмены на уровне ОС и `HMAC-BLAKE2b`:**
+   * Каталог `logs/` закрывается правами ОС (`icacls` без права записи/удаления для `Users` в Windows; права `0640` `root` и атрибут `chattr +a` append-only в Linux), чтобы сторонние процессы не могли перезаписать или обнулить журналы.
+   * Каждая запись заверяется подписью `HMAC-BLAKE2b` со связкой `prev_hash`, а команда `al3x38-guard logs --verify` проверяет целостность всей цепочки.
+6. **Привязка к публичным API и существующим модулям (расширение 94 символов в `API_REFERENCE`):**
+   * В публичный экспорт `__all__` добавляются `AuditLogger`, `AuditRecord`, свойство `OSCoprocessor.audit_logger` и метод `IntentGuardCore.attach_audit_logger(...)` с прямой интеграцией в `PolicyWatcher`, `CanaryTrapGuard`, `KernelFirewallManager`, `PrometheusMetricsServer` и MCP-инструмент `get_audit_timeline` в `mcp_guard_bridge.py`.
 
 ## Что нового в v1.6.5 (Синхронный сокетный IPC и оптимизация потребления памяти HUD-виджета)
 

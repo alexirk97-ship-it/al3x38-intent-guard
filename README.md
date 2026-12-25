@@ -498,6 +498,11 @@ Planned for the upcoming `v1.7.0` release (open for community contributors and s
    * **Structured SecOps Analysis Envelope:** Exports incident slices with a pre-structured SecOps schema (`causality_chain`, `attack_vector`, `affected_pids`, `recommended_policy_patch`) so an LLM can suggest ready-to-apply `policy.toml` hardening rules.
 4. **Desktop HUD Single-Worker Poller & Minimized Idle Pause:**
    * Replaces per-tick thread creation with a single persistent `threading.Event` polling worker and pauses GUI redraws while minimized (`iconic`), keeping memory flat at ~45-55 MB even during multi-day open-window sessions.
+5. **Anti-Overwrite / Append-Only OS Permissions & `HMAC-BLAKE2b` Verification:**
+   * Locks `logs/` with OS ACLs (`icacls` read-only for `Users` on Windows; `0640` `root` + optional Linux `chattr +a` append-only attribute) so unprivileged processes cannot truncate, overwrite, or delete active audit logs.
+   * Signs each record with `HMAC-BLAKE2b` chained to `prev_hash`, allowing `al3x38-guard logs --verify` to detect any tampering or silent truncation.
+6. **Public Python & MCP API Bindings (Extending the 94 Exported Symbols):**
+   * Exposes `AuditLogger`, `AuditRecord`, `OSCoprocessor.audit_logger`, and `IntentGuardCore.attach_audit_logger(...)` in `__all__`, wired directly into `PolicyWatcher`, `CanaryTrapGuard`, `KernelFirewallManager`, `PrometheusMetricsServer`, and `mcp_guard_bridge.py` (`get_audit_timeline`).
 
 ## What's New in v1.6.5 (Synchronous Socket IPC & HUD Memory Optimization)
 
