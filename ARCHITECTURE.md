@@ -1,4 +1,4 @@
-# Architecture & Core Invariants (`al3x38-intent-guard` v1.6.5)
+# Architecture & Core Invariants (`al3x38-intent-guard` v1.7.0)
 
 This document defines the foundational philosophy, mathematical invariants, and architectural boundaries of the **al3x38** behavioral alignment kernel. Every module, driver, or integration built on top of this core follows one overarching rule: **measure alignment against natural invariants rather than patching symptoms with endless static rules.**
 
@@ -190,7 +190,7 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 2. **L4/L7 Flood Containment & Private Subnet Exemption (`scan_network_traffic`):** Evaluates per-source connection rates and half-open `SYN_RECV` queues against `ddos_conn_per_sec` and `ddos_syn_threshold`, enforcing OS firewall rules (`netsh advfirewall` / `iptables`) with transactional rollback while exempting loopback, RFC1918, ULA, and link-local prefixes.
 3. **Socket Payload Filtering (`inspect_network_payload`, `install_network_audit_hook`):** Intercepts `socket.send` and `socket.sendto` byte buffers to block secret exfiltration, prompt injections, and unpaired UTF-16 surrogates. See [`API_REFERENCE.md`](API_REFERENCE.md) for the complete symbol index.
 
-### 7.8. Forensic Audit Architecture & LLM/MCP Telemetry Pipeline (Roadmap `v1.7.0`)
+### 7.8. Forensic Audit Architecture & LLM/MCP Telemetry Pipeline (`v1.7.0`)
 
 1. **Channel Isolation & Independent Quotas (`AuditLogger`):** Separates security incidents (`security_incidents.jsonl`), L4/L7 network perimeter actions (`network_perimeter.jsonl`), daemon lifecycle transitions (`system_lifecycle.jsonl`), and internal runtime/crash diagnostics (`runtime_errors.jsonl`) under independent `policy.toml` byte budgets (`security_max_mb`, `network_max_mb`, `system_max_mb`, `errors_max_mb`) so high-volume network floods cannot evict crash or tamper diagnostics.
 2. **Tamper-Evident Chaining & Append-Only OS Hardening:** Links records across all four files via a global monotonic sequence counter (`seq`) and `HMAC-BLAKE2b` `prev_hash` chain digests (`al3x38-guard logs --verify`), backed by OS-level write/truncate restrictions (`icacls` read-only for `Users` on Windows; `0640` `root` and `chattr +a` on Linux) and `os.fsync()` crash durability.
@@ -212,3 +212,9 @@ While the differential conscience invariant ($D \perp L \rightarrow S$) defines 
 * **Privilege Isolation, Anti-Tamper Policy & RAM Seal (`v1.6.3`):** Enforces a single-source system state directory (`C:\ProgramData\al3x38-intent-guard` on Windows via `icacls`; `/etc/al3x38-intent-guard` on Linux via `0755`/`0644`/`0600`), symlink/hardlink rejection, `BLAKE2b` content-digest hot-reload (`PolicyWatcher`, immune to `mtime` spoofing), ephemeral `HMAC-BLAKE2b` in-memory policy sealing (`verify_and_heal_runtime_policy` -> `memory_tamper_healed`), and privilege-checked `install` / `uninstall [--purge]` lifecycle commands.
 
 * **Zero-Leak Desktop HUD & Headless `pythonw` Stability (`v1.6.4 - v1.6.5`):** Replaces destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, diff-guarded `tk.Text` rendering (`undo=False`), synchronous context-managed `socket.create_connection` IPC polling (`with` sockets + argument-bound `root.after` callbacks), periodic Win32 `SetProcessWorkingSetSize` trimming, and `sys.stderr is None` guards under `pythonw.exe`.
+
+## Closed-Loop Audit & Strict Graphite HUD (v1.7.0)
+
+* **4-Channel Cryptographic Audit (`AuditLogger` + `AuditRecord`):** Isolates `security`, `network`, `system`, and `errors` JSONL logs with independent `policy.toml` quotas, flood deduplication (`rep`), `symlink`/`hardlink` rejection, and chained `HMAC-BLAKE2b` digests (`al3x38-guard logs --verify`).
+* **Dual Human / SecOps Interface & Closed-Loop Immunity:** Provides human-readable CLI/HUD log views (`--human`, `--since`, bilingual 5-tab HUD audit dialog with event-driven refresh and `.log` export) alongside structured SecOps envelopes (`get_audit_timeline` MCP tool) absorbed by `IntentGuardCore.learn_from_audit_bundle()` (`check_immune_memory`).
+* **Asyncio Compatibility & Global Crash Capture (`_async_compat.py`):** Uses native `asyncio.timeout` on Python 3.11+ with automatic fallback to `asyncio.wait_for` on Python 3.10 (pattern reference: [dask/distributed#6211](https://github.comdask/distributed/issues/6211)), and routes uncaught main/worker thread exceptions into `runtime_errors.jsonl` with `os.fsync()`.

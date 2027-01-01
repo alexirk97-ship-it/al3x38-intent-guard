@@ -14,18 +14,18 @@ from . import __version__
 from .policy_engine import PolicyWatcher
 
 HELP_TEXT_RU = (
-    "AL3X38 INTENT GUARD — АВТОНОМНЫЙ СОПРОЦЕССОР БЕЗОПАСНОСТИ ОС\n\n"
+    "AL3X38 INTENT GUARD - АВТОНОМНЫЙ СОПРОЦЕССОР БЕЗОПАСНОСТИ ОС\n\n"
     "1. ВЕКТОР ЗАДАЧИ (ПРОМПТ):\n"
     "   Задаёт смысловую границу разрешённых действий в ОС (до 4000 символов).\n"
     "   Локальная модель (all-MiniLM-L6-v2) точнее всего работает с английскими\n"
     "   промптами; при подключении облачной/мультиязычной модели  на любом языке.\n\n"
     "2. РЕЖИМЫ РАБОТЫ:\n"
-    "    • НАБЛЮДЕНИЕ (OBSERVE) — аудит нагрузки, драйверов и процессов с уведомлениями.\n"
-    "    • АКТИВНАЯ ЗАЩИТА (ENFORCE) — сдерживание процессов через планировщик ядра ОС\n"
+    "    • НАБЛЮДЕНИЕ (OBSERVE) - аудит нагрузки, драйверов и процессов с уведомлениями.\n"
+    "    • АКТИВНАЯ ЗАЩИТА (ENFORCE) - сдерживание процессов через планировщик ядра ОС\n"
     "     (Job Objects / cgroups v2), блокировка чёрного списка и запрещённых портов.\n\n"
     "3. ДРАЙВЕРЫ (SHA-256), СПИСКИ И ЛИМИТЫ:\n"
-    "    • Драйвер SHA-256 — проверка (.sys / .ko) по SHA-256 и занесение в списки.\n"
-    "    • Списки (Б/Ч) и Лимиты CPU/RAM — просмотр/удаление и пороги нагрузки.\n\n"
+    "    • Драйвер SHA-256 - проверка (.sys / .ko) по SHA-256 и занесение в списки.\n"
+    "    • Списки (Б/Ч) и Лимиты CPU/RAM - просмотр/удаление и пороги нагрузки.\n\n"
     "4. ГОТОВЫЕ ШАБЛОНЫ ПРОМПТОВ (скопируйте в Задать промпт):\n"
     "   [Строгий карантин / защита ключей и браузера]:\n"
     "   Strict local isolation mode. Allow only read-only document viewing and offline calculations. Block external uploads, clipboard exfiltration, registry edits, and access to SSH keys or browser profiles.\n\n"
@@ -36,18 +36,18 @@ HELP_TEXT_RU = (
 )
 
 HELP_TEXT_EN = (
-    "AL3X38 INTENT GUARD — AUTONOMOUS OS SECURITY COPROCESSOR\n\n"
+    "AL3X38 INTENT GUARD - AUTONOMOUS OS SECURITY COPROCESSOR\n\n"
     "1. TASK VECTOR (SYSTEM PROMPT):\n"
     "   Defines the semantic boundary of allowed OS actions (up to 4000 chars).\n"
     "   Local MiniLM works best with English prompts; cloud or multilingual\n"
     "   embedders support Russian and English prompts equally.\n\n"
     "2. OPERATION MODES:\n"
-    "    • OBSERVE — audits CPU/RAM load, kernel drivers and processes with alerts.\n"
-    "    • ENFORCE — contains anomalous processes via OS kernel scheduler\n"
+    "    • OBSERVE - audits CPU/RAM load, kernel drivers and processes with alerts.\n"
+    "    • ENFORCE - contains anomalous processes via OS kernel scheduler\n"
     "     (Job Objects / cgroups v2), enforces blacklists and port blocks.\n\n"
     "3. DRIVERS (SHA-256), LISTS & THRESHOLDS:\n"
-    "    • Driver SHA-256 — hashes (.sys / .ko) files and updates whitelist/blacklist.\n"
-    "    • Lists (W/B) & CPU/RAM Limits — inspect/remove entries and tune thresholds.\n\n"
+    "    • Driver SHA-256 - hashes (.sys / .ko) files and updates whitelist/blacklist.\n"
+    "    • Lists (W/B) & CPU/RAM Limits - inspect/remove entries and tune thresholds.\n\n"
     "4. READY-TO-USE PROMPT TEMPLATES (copy into Edit Prompt):\n"
     "   [Strict Isolation / Credential Protection]:\n"
     "   Strict local isolation mode. Allow only read-only document viewing and offline calculations. Block external uploads, clipboard exfiltration, registry edits, and access to SSH keys or browser profiles.\n\n"
@@ -59,7 +59,7 @@ HELP_TEXT_EN = (
 
 I18N: dict[str, dict[str, str]] = {
     "ru": {
-        "title": "AL3X38 Intent Guard — Автономный сопроцессор безопасности ОС",
+        "title": "AL3X38 Intent Guard - Автономный сопроцессор безопасности ОС",
         "stopped_badge": "■ ОСТАНОВЛЕНО",
         "stopped_metrics": "Статус: Служба остановлена. Нажмите Старт демон для запуска.",
         "start_daemon": "Старт демон",
@@ -90,7 +90,7 @@ I18N: dict[str, dict[str, str]] = {
         "b_help": "Справка (?)",
     },
     "en": {
-        "title": "AL3X38 Intent Guard — Autonomous OS Security Coprocessor",
+        "title": "AL3X38 Intent Guard - Autonomous OS Security Coprocessor",
         "stopped_badge": "■ STOPPED",
         "stopped_metrics": "Status: Coprocessor daemon stopped. Click Start Daemon to launch.",
         "start_daemon": "Start Daemon",
@@ -267,10 +267,41 @@ class HUDController:
     def clear_history(self) -> dict[str, Any]:
         return self.send({"cmd": "clear_history"})
 
+    def get_audit_logs(self, channel: str = "", limit: int = 120) -> str:
+        from .audit_logger import AuditLogger
+        alog = AuditLogger(self.state_dir)
+        chs = [channel] if channel else None
+        return alog.render_human(channels=chs, limit=limit)
+
+    def verify_audit_chain(self) -> tuple[bool, list[str]]:
+        from .audit_logger import AuditLogger
+        return AuditLogger(self.state_dir).verify_chain()
+
     def start_daemon(self) -> bool:
         import sys
-        if (self.state_dir / "ipc_endpoint.json").is_file() and self.send({"cmd": "status"}).get("ok"):
+        ep_f = self.state_dir / "ipc_endpoint.json"
+        if ep_f.is_file() and self.send({"cmd": "status"}).get("ok"):
             return True
+        if ep_f.is_file():
+            try:
+                ep_f.unlink(missing_ok=True)
+            except OSError:
+                pass
+        sys_prog_dir = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "al3x38-intent-guard"
+        is_sys_dir = self.state_dir.resolve() == sys_prog_dir.resolve()
+        if platform.system().lower() == "windows" and is_sys_dir:
+            try:
+                res_sch = subprocess.run(["schtasks", "/run", "/tn", "al3x38-intent-guard"], capture_output=True, text=True, encoding="cp866", errors="replace", check=False)
+                if res_sch.returncode != 0:
+                    subprocess.run(["schtasks", "/end", "/tn", "al3x38-intent-guard"], capture_output=True, text=True, encoding="cp866", errors="replace", check=False)
+                    res_sch = subprocess.run(["schtasks", "/run", "/tn", "al3x38-intent-guard"], capture_output=True, text=True, encoding="cp866", errors="replace", check=False)
+                if res_sch.returncode == 0:
+                    for _ in range(25):
+                        time.sleep(0.1)
+                        if ep_f.is_file() and self.send({"cmd": "status"}).get("ok"):
+                            return True
+            except Exception:
+                pass
         py_exe = sys.executable.replace("python.exe", "pythonw.exe") if platform.system().lower() == "windows" else sys.executable
         if not Path(py_exe).is_file():
             py_exe = sys.executable
@@ -285,17 +316,29 @@ class HUDController:
         else:
             kw["start_new_session"] = True
         child_env = os.environ.copy()
+        pkg_parent = str(Path(__file__).resolve().parents[1])
+        prev_pp = child_env.get("PYTHONPATH", "")
+        child_env["PYTHONPATH"] = f"{pkg_parent}{os.pathsep}{prev_pp}" if prev_pp else pkg_parent
         child_env["AL3X38_GUARD_HOME"] = str(self.state_dir)
         proc = subprocess.Popen([py_exe, "-m", "al3x38_intent_guard", "daemon"], env=child_env, **kw)
         if not isinstance(getattr(proc, "pid", None), int):
             return True
-        deadline = time.monotonic() + 6.0
+        def _log_start_err(why: str) -> None:
+            try:
+                from .audit_logger import AuditLogger
+                AuditLogger(self.state_dir).log("errors", "ERROR", "DAEMON_START_FAILED", pid=os.getpid(), detail=why, fsync=True)
+            except Exception:
+                pass
+
+        deadline = time.monotonic() + 40.0
         while time.monotonic() < deadline:
             if (self.state_dir / "ipc_endpoint.json").is_file() and self.send({"cmd": "status"}).get("ok"):
                 return True
             if callable(getattr(proc, "poll", None)) and proc.poll() is not None:
+                _log_start_err(f"Background daemon exited early with code {proc.poll()}")
                 return False
             time.sleep(0.15)
+        _log_start_err("Background daemon did not respond within startup timeout")
         return False
 
     def stop_daemon(self) -> dict[str, Any]:
@@ -390,11 +433,45 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
     row_top = tk.Frame(top_bar, bg="#0f172a")
     row_top.pack(fill="x", padx=10, pady=(7, 2))
     daemon_btn_txt = tk.StringVar(value="Стоп демон")
+    _daemon_starting = [False]
     def _toggle_daemon() -> None:
-        if "ОСТАНОВЛЕНО" in badge_var.get() or "STOPPED" in badge_var.get():
-            ctrl.start_daemon()
-            _push_notice("Запуск фонового сопроцессора..." if lang_state[0] == "ru" else "Starting background coprocessor...")
-            root.after(1200, _refresh)
+        if _daemon_starting[0]:
+            return
+        if "ОСТАНОВЛЕНО" in badge_var.get() or "STOPPED" in badge_var.get() or "ПОДКЛЮЧЕНИЕ" in badge_var.get() or "Старт" in daemon_btn_txt.get() or "Start" in daemon_btn_txt.get():
+            import threading as _th
+            is_en = lang_state[0] == "en"
+            _daemon_starting[0] = True
+            daemon_btn_txt.set("⏳ STARTING..." if is_en else "⏳ ЗАПУСК...")
+            daemon_btn.configure(state="disabled", bg="#1d4ed8")
+            badge_var.set("◐ STARTING DAEMON..." if is_en else "◐ ЗАПУСК ДЕМОНА...")
+            badge_lbl.configure(fg="#38bdf8")
+            _push_notice("Starting background coprocessor..." if is_en else "Запуск фонового сопроцессора...")
+
+            def _bg_start() -> None:
+                ok_st = False
+                try:
+                    ok_st = bool(ctrl.start_daemon())
+                except Exception:
+                    ok_st = False
+
+                def _finish_start(started: bool = ok_st) -> None:
+                    _daemon_starting[0] = False
+                    if not root.winfo_exists():
+                        return
+                    daemon_btn.configure(state="normal")
+                    en_now = lang_state[0] == "en"
+                    if started:
+                        _push_notice("Coprocessor daemon started." if en_now else "Фоновый сопроцессор успешно запущен.")
+                    else:
+                        daemon_btn_txt.set("Start Daemon" if en_now else "Старт демон")
+                        daemon_btn.configure(bg="#15803d")
+                        _push_notice("Failed to start daemon (check Admin rights / Errors)." if en_now else "Не удалось запустить демон (проверьте права Админа / Ошибки).")
+                    _refresh()
+
+                if root.winfo_exists():
+                    root.after(0, _finish_start)
+
+            _th.Thread(target=_bg_start, daemon=True).start()
         else:
             _on_stop()
     daemon_btn = tk.Button(row_top, textvariable=daemon_btn_txt, command=_toggle_daemon, bg="#991b1b", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=3, cursor="hand2")
@@ -533,11 +610,17 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         return card
 
     _refresh_busy = [False]
-    def _refresh() -> None:
+    def _refresh() -> bool:
+        try:
+            if auto_close_ms is None and root.winfo_exists() and root.state() == "iconic":
+                root.after(pol.widget_refresh_ms, _refresh)
+                return False
+        except Exception:
+            pass
         if _refresh_busy[0]:
             if auto_close_ms is None:
                 root.after(pol.widget_refresh_ms, _refresh)
-            return
+            return False
         _refresh_busy[0] = True
         import threading as _th
         def _bg() -> None:
@@ -551,10 +634,20 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
             except Exception:
                 pass
         _th.Thread(target=_bg, daemon=True).start()
+        return True
 
     def _apply_snapshot(snap: dict[str, Any]) -> None:
-        stopped = "ОСТАНОВЛЕН" in snap["header"]
+        stopped = "ОСТАНОВЛЕН" in snap["header"] or "STOPPED" in snap["header"]
         hdr_var.set(f"AL3X38 INTENT GUARD v{__version__}")
+        if stopped and _daemon_starting[0]:
+            is_en_s = lang_state[0] == "en"
+            badge_var.set("◐ STARTING DAEMON..." if is_en_s else "◐ ЗАПУСК ДЕМОНА...")
+            badge_lbl.configure(fg="#38bdf8")
+            daemon_btn_txt.set("⏳ STARTING..." if is_en_s else "⏳ ЗАПУСК...")
+            daemon_btn.configure(bg="#1d4ed8")
+            if auto_close_ms is None:
+                root.after(pol.widget_refresh_ms, _refresh)
+            return
         badge_var.set(_tr("stopped_badge") if stopped else f"● {snap['header'].replace('AL3X38 INTENT GUARD ', '')}")
         badge_lbl.configure(fg="#f56565" if stopped else "#4fd1c5")
         daemon_btn_txt.set(_tr("start_daemon") if stopped else _tr("stop_daemon"))
@@ -590,6 +683,12 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
             if f"{pid}:{name}" != last_alert_sig[0]:
                 last_alert_sig[0] = f"{pid}:{name}"
                 _push_notice(f"ТРЕВОГА: {name} (PID {pid})  нажмите Завершить PID или В белый список!")
+        _adlg_live = active_dialogs.get("audit_logs")
+        if _adlg_live is not None and _adlg_live["win"].winfo_exists():
+            try:
+                _adlg_live["reload"](force=False)
+            except Exception:
+                pass
         _tick_counter[0] += 1
         if _tick_counter[0] % 25 == 0:
             _trim_widget_memory()
@@ -1154,7 +1253,7 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
             ("Copy: Gaming" if is_en else "Копия: Игры/Медиа", "#3182ce", lambda _v: _cp_tpl(p3)),
             ("Close" if is_en else "Закрыть", "#4a5568", None),
         ]
-        return _popup_card("Help — AL3X38 Intent Guard" if is_en else "Справка — AL3X38 Intent Guard", HELP_TEXT_EN if is_en else HELP_TEXT_RU, btns_h, key="help_dialog")
+        return _popup_card("Help - AL3X38 Intent Guard" if is_en else "Справка - AL3X38 Intent Guard", HELP_TEXT_EN if is_en else HELP_TEXT_RU, btns_h, key="help_dialog")
 
     def _on_policy() -> None:
         pfile = str(sdir / "policy.toml")
@@ -1171,14 +1270,28 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         bot_bar.columnconfigure(_c, weight=1, uniform="hud_btn")
 
     ui_btns: dict[str, tk.Button] = {}
-    row1_btns = [("b_mode", lambda: (ctrl.toggle_mode(), _push_notice("Режим защиты переключён." if lang_state[0] == "ru" else "Protection mode toggled."), _refresh()), "#1d4ed8"), ("b_kill", _on_kill, "#b91c1c"), ("b_procs", lambda: _open_process_picker("both"), "#047857"), ("b_lists", _on_lists, "#059669"), ("b_network", _on_network, "#0369a1"), ("b_limits", _on_limits, "#1e40af")]
-    row2_btns = [("b_prompt", _on_prompt, "#0284c7"), ("b_driver", _on_driver, "#0f766e"), ("b_rollback", lambda: (ctrl.rollback(), _push_notice("Выполнен откат последней транзакции." if lang_state[0] == "ru" else "Last transaction rolled back."), _refresh()), "#b45309"), ("b_clear", _on_clear, "#334155"), ("b_policy", _on_policy, "#334155"), ("b_help", _on_help, "#1e293b")]
+    row1_btns: list[tuple[str, Any, str]] = [
+        ("b_mode", lambda: (ctrl.toggle_mode(), _push_notice("Режим защиты переключён." if lang_state[0] == "ru" else "Protection mode toggled."), _refresh()), "#1e3a8a"),
+        ("b_kill", _on_kill, "#7f1d1d"),
+        ("b_procs", lambda: _open_process_picker("both"), "#1e293b"),
+        ("b_lists", _on_lists, "#1e293b"),
+        ("b_network", _on_network, "#1e293b"),
+        ("b_limits", _on_limits, "#1e293b"),
+    ]
+    row2_btns: list[tuple[str, Any, str]] = [
+        ("b_prompt", _on_prompt, "#1e293b"),
+        ("b_driver", _on_driver, "#1e293b"),
+        ("b_rollback", lambda: (ctrl.rollback(), _push_notice("Выполнен откат последней транзакции." if lang_state[0] == "ru" else "Last transaction rolled back."), _refresh()), "#1e293b"),
+        ("b_clear", _on_clear, "#1e293b"),
+        ("b_policy", _on_policy, "#1e293b"),
+        ("b_help", _on_help, "#1e293b"),
+    ]
     for _col, (k_id, fn, col) in enumerate(row1_btns):
-        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="white", font=("Segoe UI", 8, "bold"), relief="flat", pady=5, cursor="hand2")
+        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="#f8fafc", activebackground="#334155", activeforeground="white", font=("Segoe UI", 8, "bold"), relief="flat", highlightbackground="#334155", highlightthickness=1, pady=5, cursor="hand2")
         b.grid(row=0, column=_col, sticky="ew", padx=2, pady=(6, 2))
         ui_btns[k_id] = b
     for _col, (k_id, fn, col) in enumerate(row2_btns):
-        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="white", font=("Segoe UI", 8, "bold"), relief="flat", pady=5, cursor="hand2")
+        b = tk.Button(bot_bar, text=_tr(k_id), command=fn, bg=col, fg="#f8fafc", activebackground="#334155", activeforeground="white", font=("Segoe UI", 8, "bold"), relief="flat", highlightbackground="#334155", highlightthickness=1, pady=5, cursor="hand2")
         b.grid(row=1, column=_col, sticky="ew", padx=2, pady=(2, 6))
         ui_btns[k_id] = b
 
@@ -1191,6 +1304,10 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
         not_card.configure(text=_tr("not_frame"))
         tx_card.configure(text=_tr("tx_frame"))
         copy_prm_btn.configure(text=_tr("copy_prm"))
+        audit_open_btn.configure(text="Audit Logs ↗" if lang_state[0] == "en" else "4-канальный аудит ↗")
+        _adlg = active_dialogs.get("audit_logs")
+        if _adlg is not None and _adlg["win"].winfo_exists() and callable(_adlg.get("retranslate")):
+            _adlg["retranslate"]()
         for _k, _btn in ui_btns.items():
             _btn.configure(text=_tr(_k))
         _refresh()
@@ -1208,8 +1325,173 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
 
     not_card = tk.LabelFrame(right_col, text=_tr("not_frame"), fg="#81e6d9", bg="#111722", font=("Segoe UI", 8, "bold"), bd=1, relief="groove")
     not_card.pack(fill="both", expand=True, pady=(0, 4))
+    def _on_audit() -> dict[str, Any]:
+        is_en = lang_state[0] == "en"
+        title = "4-Channel Audit Logs (HMAC-BLAKE2b)" if is_en else "4-канальный аудит (HMAC-BLAKE2b)"
+        prev = active_dialogs.get("audit_logs")
+        if prev is not None and prev["win"].winfo_exists():
+            prev["win"].lift()
+            prev["win"].focus_force()
+            return prev
+        win = tk.Toplevel(root)
+        win.title(title)
+        win.geometry("760x480+85+85")
+        win.configure(bg="#0f172a")
+        win.transient(root)
+
+        cur_ch = [""]
+        status_var = tk.StringVar(value="Channel: ALL | HMAC-BLAKE2b chain ready" if is_en else "Канал: ВСЕ | Цепочка HMAC-BLAKE2b готова")
+        audit_status_lbl = tk.Label(win, textvariable=status_var, fg="#38bdf8", bg="#0f172a", font=("Segoe UI", 9, "bold"), anchor="w")
+        audit_status_lbl.pack(fill="x", padx=14, pady=(10, 4))
+
+        tab_row = tk.Frame(win, bg="#0f172a")
+        tab_row.pack(fill="x", padx=14, pady=(0, 6))
+        tab_btns: dict[str, tk.Button] = {}
+
+        frm_t = tk.Frame(win, bg="#0f172a")
+        frm_t.pack(fill="both", expand=True, padx=14, pady=4)
+        sb_a = tk.Scrollbar(frm_t, orient="vertical")
+        txt_a = tk.Text(frm_t, bg="#090d16", fg="#e2e8f0", font=("Consolas", 8), wrap="word", relief="flat", padx=8, pady=6, yscrollcommand=sb_a.set)
+        sb_a.config(command=txt_a.yview)
+        sb_a.pack(side="right", fill="y")
+        txt_a.pack(side="left", fill="both", expand=True)
+        _bind_clipboard(txt_a, readonly=True)
+
+        last_sig: list[tuple[Any, ...]] = [()]
+        poll_after_id: list[str | None] = [None]
+
+        def _logs_stat_sig(ch_filter: str) -> tuple[Any, ...]:
+            logs_d = sdir / "logs"
+            if not logs_d.is_dir():
+                return (ch_filter, "no_dir")
+            items: list[tuple[str, int, int]] = []
+            for fn in sorted(os.listdir(logs_d)):
+                if not fn.endswith(".jsonl"):
+                    continue
+                try:
+                    st = (logs_d / fn).lstat()
+                    items.append((fn, int(getattr(st, "st_mtime_ns", 0)), int(st.st_size)))
+                except OSError:
+                    pass
+            return (ch_filter, tuple(items))
+
+        def _reload_audit(ch_sel: str | None = None, force: bool = True) -> bool:
+            if not win.winfo_exists():
+                return False
+            if ch_sel is not None:
+                cur_ch[0] = ch_sel
+                force = True
+            for k_c, b_c in tab_btns.items():
+                b_c.configure(bg="#1e3a8a" if k_c == cur_ch[0] else "#1e293b")
+            sig_now = _logs_stat_sig(cur_ch[0])
+            if not force and sig_now == last_sig[0]:
+                return False
+            last_sig[0] = sig_now
+            body = ctrl.get_audit_logs(channel=cur_ch[0], limit=500)
+            if "No audit records found." in body:
+                body = "No audit records in this channel yet (no incidents or errors detected)." if lang_state[0] == "en" else "В этом канале пока нет записей (нарушений и сбоев не зафиксировано)."
+            txt_a.configure(state="normal")
+            txt_a.delete("1.0", tk.END)
+            txt_a.insert("1.0", body)
+            txt_a.see(tk.END)
+            txt_a.configure(state="disabled")
+            return True
+
+        def _poll_audit_tick() -> None:
+            if not win.winfo_exists():
+                return
+            try:
+                if win.state() != "iconic":
+                    _reload_audit(force=False)
+            except Exception:
+                pass
+            if win.winfo_exists():
+                poll_after_id[0] = win.after(5000, _poll_audit_tick)
+
+        def _close_audit_win() -> None:
+            if poll_after_id[0] is not None:
+                try:
+                    win.after_cancel(poll_after_id[0])
+                except Exception:
+                    pass
+                poll_after_id[0] = None
+            active_dialogs.pop("audit_logs", None)
+            win.destroy()
+
+        win.protocol("WM_DELETE_WINDOW", _close_audit_win)
+
+        tab_specs = (
+            ("", "All", "Все"),
+            ("security", "Security", "Безопасность"),
+            ("network", "Network", "Сеть"),
+            ("system", "System", "Система"),
+            ("errors", "Errors", "Ошибки"),
+        )
+        for ch_key, lbl_en, lbl_ru in tab_specs:
+            ch_lbl = lbl_en if is_en else lbl_ru
+            def _tab_cb(c: str = ch_key) -> None:
+                _reload_audit(c)
+            tb = tk.Button(tab_row, text=ch_lbl, command=_tab_cb, bg="#1e293b", fg="#f8fafc", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=3, cursor="hand2")
+            tb.pack(side="left", padx=2)
+            tab_btns[ch_key] = tb
+
+        def _verify_chain_ui() -> None:
+            ok_c, issues_c = ctrl.verify_audit_chain()
+            if ok_c:
+                msg_v = "✔ OK: HMAC-BLAKE2b chain verified (0 tampering)" if is_en else "✔ OK: Цепочка HMAC-BLAKE2b подтверждена (подмен нет)"
+                status_var.set(msg_v)
+                audit_status_lbl.configure(fg="#10b981")
+            else:
+                msg_v = f"✖ ALERT: Chain broken ({', '.join(issues_c[:2])})" if is_en else f"✖ ТРЕВОГА: Цепочка нарушена ({', '.join(issues_c[:2])})"
+                status_var.set(msg_v)
+                audit_status_lbl.configure(fg="#ef4444")
+            _push_notice(msg_v)
+
+        def _export_log_file() -> None:
+            out_log = sdir / "audit_export.log"
+            out_log.write_text(ctrl.get_audit_logs(channel=cur_ch[0], limit=2000), encoding="utf-8")
+            status_var.set(f"Saved: {out_log}" if is_en else f"Сохранено: {out_log}")
+            _push_notice(f"Audit log exported: {out_log}" if is_en else f"Журнал аудита сохранён: {out_log}")
+
+        btn_b = tk.Frame(win, bg="#0f172a")
+        btn_b.pack(fill="x", padx=14, pady=(6, 12))
+        btn_ver = tk.Button(btn_b, text="Verify HMAC" if is_en else "Проверить HMAC", command=_verify_chain_ui, bg="#1e3a8a", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2")
+        btn_ver.pack(side="left", padx=2)
+        btn_exp = tk.Button(btn_b, text="Export .log" if is_en else "Сохранить .log", command=_export_log_file, bg="#1e293b", fg="#e2e8f0", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2")
+        btn_exp.pack(side="left", padx=2)
+        def _force_reload_audit() -> None:
+            _reload_audit(force=True)
+
+        btn_ref = tk.Button(btn_b, text="Refresh" if is_en else "Обновить", command=_force_reload_audit, bg="#1e293b", fg="#e2e8f0", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2")
+        btn_ref.pack(side="left", padx=2)
+        btn_cls = tk.Button(btn_b, text="Close" if is_en else "Закрыть", command=_close_audit_win, bg="#334155", fg="white", font=("Segoe UI", 8, "bold"), relief="flat", padx=10, pady=4, cursor="hand2")
+        btn_cls.pack(side="right", padx=2)
+
+        _reload_audit("")
+        def _retranslate_audit() -> None:
+            en_now = lang_state[0] == "en"
+            win.title("4-Channel Audit Logs (HMAC-BLAKE2b)" if en_now else "4-канальный аудит (HMAC-BLAKE2b)")
+            for c_k, l_en, l_ru in tab_specs:
+                if c_k in tab_btns:
+                    tab_btns[c_k].configure(text=l_en if en_now else l_ru)
+            btn_ver.configure(text="Verify HMAC" if en_now else "Проверить HMAC")
+            btn_exp.configure(text="Export .log" if en_now else "Сохранить .log")
+            btn_ref.configure(text="Refresh" if en_now else "Обновить")
+            btn_cls.configure(text="Close" if en_now else "Закрыть")
+            _reload_audit()
+
+        poll_after_id[0] = win.after(5000, _poll_audit_tick)
+        card: dict[str, Any] = {"title": title, "win": win, "reload": _reload_audit, "verify": _verify_chain_ui, "export": _export_log_file, "retranslate": _retranslate_audit, "close": _close_audit_win, "poll_tick": _poll_audit_tick}
+        active_dialogs["audit_logs"] = card
+        opened_cards.append(card)
+        return card
+
     tx_card = tk.LabelFrame(right_col, text=_tr("tx_frame"), fg="#cbd5e0", bg="#111722", font=("Segoe UI", 8, "bold"), bd=1, relief="groove")
     tx_card.pack(fill="both", expand=True, pady=(4, 0))
+    tx_hdr_bar = tk.Frame(tx_card, bg="#111722")
+    tx_hdr_bar.pack(fill="x", padx=6, pady=(2, 0))
+    audit_open_btn = tk.Button(tx_hdr_bar, text="Audit Logs ↗" if lang_state[0] == "en" else "4-канальный аудит ↗", command=_on_audit, bg="#1e293b", fg="#38bdf8", font=("Segoe UI", 7, "bold"), relief="flat", padx=8, pady=1, cursor="hand2")
+    audit_open_btn.pack(side="right")
 
     def _make_txt(parent: Any, fg_c: str, bg_c: str, h_r: int) -> tk.Text:
         sb = tk.Scrollbar(parent, orient="vertical")
@@ -1271,11 +1553,12 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
     def _save_notices() -> None:
         notice_file.write_text(json.dumps(notices_mem[:60], ensure_ascii=False), encoding="utf-8")
 
-    def _push_notice(msg: str) -> None:
+    def _push_notice(msg: str) -> bool:
         notices_mem.insert(0, f"• {msg}")
         del notices_mem[60:]
         _set_lines(notice_box, notices_mem)
         _save_notices()
+        return True
 
     if notice_file.is_file():
         notices_mem.extend([str(x) for x in json.loads(notice_file.read_text(encoding="utf-8"))[:60]])
@@ -1285,13 +1568,13 @@ def launch_widget(state_dir: str | Path, auto_close_ms: int | None = None, test_
     _push_notice("Панель AL3X38 Intent Guard готова. Нажмите Справка (?) для руководства.")
     _refresh()
     if callable(test_hook):
-        root.after(120, lambda: test_hook({"kill": _on_kill, "wl": _on_wl, "bl": _on_bl, "prompt": _on_prompt, "driver": _on_driver, "lists": _on_lists, "network": _on_network, "limits": _on_limits, "clear": _on_clear, "help": _on_help, "lang": _switch_lang, "ui_btns": ui_btns, "policy": _on_policy, "stop": _on_stop, "cards": opened_cards}))
+        root.after(120, lambda: test_hook({"kill": _on_kill, "wl": _on_wl, "bl": _on_bl, "prompt": _on_prompt, "driver": _on_driver, "lists": _on_lists, "network": _on_network, "limits": _on_limits, "clear": _on_clear, "help": _on_help, "lang": _switch_lang, "ui_btns": ui_btns, "policy": _on_policy, "stop": _on_stop, "audit": _on_audit, "daemon_btn": daemon_btn, "cards": opened_cards}))
     root.bind("<Configure>", lambda e: (prm_lbl.configure(wraplength=max(360, root.winfo_width() - 190)), exp_lbl.configure(wraplength=max(420, root.winfo_width() - 56)), met_lbl.configure(wraplength=max(260, root.winfo_width() - 280))) if e.widget is root else None)
     if auto_close_ms is not None:
         root.after(int(auto_close_ms), root.destroy)
     root.mainloop()
     for _v in (hdr_var, badge_var, met_var, prm_var, exp_var):
-        _v._tk = None
+        _v._tk = None  # type: ignore[attr-defined]
 
 def main_hud() -> int:
     from .__main__ import default_state_dir

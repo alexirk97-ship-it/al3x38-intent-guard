@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .audit_logger import AuditLogger
 from .core import GuardConfig
 from .ipc_bus import CoprocessorIPCServer, send_ipc_command
 from .os_coprocessor import KernelProcessEventListener, OSCoprocessor
@@ -116,6 +117,12 @@ async def build_coprocessor_from_policy(state_dir: Path) -> tuple[OSCoprocessor,
         cfg=cfg,
     )
     cp.policy_watcher = watcher
+    cp.audit_logger = AuditLogger(
+        watcher.path.parent,
+        quotas_mb={"security": pol.audit_security_max_mb, "network": pol.audit_network_max_mb, "system": pol.audit_system_max_mb, "errors": pol.audit_errors_max_mb},
+        dedup_window_sec=pol.audit_dedup_window_sec,
+    )
+    cp.guard.attach_audit_logger(cp.audit_logger)
     await cp.apply_policy(pol)
     return cp, watcher
 
@@ -204,7 +211,7 @@ def install_os_service(state_dir: Path, register_system: bool = False) -> dict[s
         unit_file.write_text(cmd_text, encoding="utf-8")
         registered = False
         if register_system:
-            res = subprocess.run(["sc.exe", "query", "Al3x38IntentCoprocessor"], capture_output=True, text=True)
+            res = subprocess.run(["sc.exe", "query", "Al3x38IntentCoprocessor"], capture_output=True, text=True, encoding="cp866", errors="replace")
             registered = res.returncode == 0
         return {"ok": True, "platform": "windows", "state_dir": str(state_dir), "policy": str(watcher.path), "manifest": str(unit_file), "registered": registered}
 
@@ -345,6 +352,9 @@ def harden_process_memory() -> dict[str, Any]:
 async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
     _pid_path = claim_single_instance(state_dir, "daemon")
     cp, watcher = await build_coprocessor_from_policy(state_dir)
+    if cp.audit_logger is not None:
+        cp.audit_logger.install_global_excepthooks()
+        cp.audit_logger.log("system", "INFO", "DAEMON_STARTED", pid=os.getpid(), detail=f"mode={watcher.current.mode}")
     ipc = CoprocessorIPCServer(cp, state_dir=state_dir)
     await ipc.start()
     prom_srv: PrometheusMetricsServer | None = None
@@ -362,6 +372,13 @@ async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
         while not cp._shutdown_requested and (max_cycles is None or cycles < max_cycles):
             if watcher.reload_if_changed():
                 await cp.apply_policy(watcher.current)
+                if cp.audit_logger is not None:
+                    p_now = watcher.current
+                    cp.audit_logger.quotas_mb["security"] = max(0.25, float(p_now.audit_security_max_mb))
+                    cp.audit_logger.quotas_mb["network"] = max(0.25, float(p_now.audit_network_max_mb))
+                    cp.audit_logger.quotas_mb["system"] = max(0.25, float(p_now.audit_system_max_mb))
+                    cp.audit_logger.quotas_mb["errors"] = max(0.25, float(p_now.audit_errors_max_mb))
+                    cp.audit_logger.dedup_window_sec = max(0.0, float(p_now.audit_dedup_window_sec))
             cp.enforce_self_budget()
             cp.scan_all_processes()
             cp.scan_network_traffic()
@@ -371,7 +388,13 @@ async def run_daemon(state_dir: Path, max_cycles: int | None = None) -> None:
             if max_cycles is not None and cycles >= max_cycles:
                 break
             await ev_listener.wait_next_event(watcher.current.poll_interval_sec)
+    except Exception as _daemon_exc:
+        if cp.audit_logger is not None:
+            cp.audit_logger.log("errors", "CRITICAL", "DAEMON_CRASH", pid=os.getpid(), detail=str(_daemon_exc), fsync=True)
+        raise
     finally:
+        if cp.audit_logger is not None and state_dir.exists():
+            cp.audit_logger.log("system", "INFO", "DAEMON_STOPPED", pid=os.getpid(), detail="Clean shutdown")
         ev_listener.stop(loop)
         if prom_srv is not None:
             await prom_srv.stop()
@@ -405,6 +428,16 @@ def main(argv: list[str] | None = None) -> int:
         _wp.add_argument("--client", default="claude")
         _wp.add_argument("--config", default="")
     sub.add_parser("metrics", help="Render Prometheus 0.0.4 metrics snapshot")
+    p_logs = sub.add_parser("logs", help="Inspect or verify 4-channel audit logs (human / JSONL / LLM SecOps)")
+    p_logs.add_argument("--human", action="store_true", help="Render human-readable timeline")
+    p_logs.add_argument("--verify", action="store_true", help="Verify HMAC-BLAKE2b chain integrity")
+    p_logs.add_argument("--format", default="jsonl", choices=["jsonl", "llm", "human"], help="Output format")
+    p_logs.add_argument("--channel", default="", help="Filter by channel: security, network, system, errors")
+    p_logs.add_argument("--pid", type=int, default=None, help="Filter by process PID")
+    p_logs.add_argument("--ip", default=None, help="Filter by remote IP")
+    p_logs.add_argument("--min-seq", type=int, default=None, help="Start from sequence number")
+    p_logs.add_argument("--since", default=None, help="Filter records within window, e.g. 1h, 30m, 2d")
+    p_logs.add_argument("--limit", type=int, default=100, help="Maximum records to return")
 
     args = parser.parse_args(argv)
     if args.command in ("wire", "unwire"):
@@ -419,6 +452,24 @@ def main(argv: list[str] | None = None) -> int:
         res_u = uninstall_os_service(sdir, purge=bool(getattr(args, "purge", False)))
         print(json.dumps(res_u, ensure_ascii=False, indent=2))
         return 0 if res_u.get("ok") else 1
+    if cmd == "logs":
+        alog = AuditLogger(sdir)
+        if getattr(args, "verify", False):
+            ok_v, issues_v = alog.verify_chain()
+            print(json.dumps({"ok": ok_v, "issues": issues_v}, ensure_ascii=False, indent=2))
+            return 0 if ok_v else 1
+        chs = [c.strip() for c in str(getattr(args, "channel", "")).split(",") if c.strip()] or None
+        fmt = "human" if getattr(args, "human", False) else str(getattr(args, "format", "jsonl"))
+        if fmt == "human":
+            print(alog.render_human(channels=chs, pid=args.pid, ip=args.ip, limit=args.limit))
+            return 0
+        if fmt == "llm":
+            print(json.dumps(alog.export_secops_bundle(channels=chs, min_seq=args.min_seq, since=args.since, limit=args.limit), ensure_ascii=False, indent=2))
+            return 0
+        recs = alog.query(channels=chs, pid=args.pid, ip=args.ip, min_seq=args.min_seq, since=args.since, limit=args.limit)
+        for r in recs:
+            print(json.dumps(r.to_dict(), ensure_ascii=False))
+        return 0
     if cmd == "install":
         print(json.dumps(install_os_service(sdir, register_system=bool(getattr(args, "register", False))), ensure_ascii=False, indent=2))
         return 0

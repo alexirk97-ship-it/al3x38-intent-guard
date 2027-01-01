@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from ._async_compat import compat_wait_for
 from .core import StepTelemetry
 from .os_coprocessor import OSCoprocessor
 
@@ -44,7 +45,7 @@ class CoprocessorIPCServer:
                 return
             raw_bytes = pol_path.read_bytes()
             pw = getattr(self.coprocessor, "policy_watcher", None)
-            if pw is not None and getattr(pw, "_last_digest", ""):
+            if pw is not None and getattr(pw, "_last_digest", None):
                 if pw._digest_bytes(raw_bytes) != pw._last_digest:
                     return
             raw = raw_bytes.decode("utf-8")
@@ -105,9 +106,10 @@ class CoprocessorIPCServer:
                 out_lines.append(ln)
             new_bytes = ("\n".join(out_lines).rstrip() + "\n").encode("utf-8")
             pol_path.write_bytes(new_bytes)
-            if getattr(cp, "policy_watcher", None) is not None:
-                cp.policy_watcher._last_mtime_ns = pol_path.stat().st_mtime_ns
-                cp.policy_watcher._last_digest = cp.policy_watcher._digest_bytes(new_bytes)
+            pw_inst = getattr(cp, "policy_watcher", None)
+            if pw_inst is not None:
+                pw_inst._last_mtime_ns = pol_path.stat().st_mtime_ns
+                pw_inst._last_digest = pw_inst._digest_bytes(new_bytes)
             if hasattr(cp, "seal_runtime_policy"):
                 cp.seal_runtime_policy()
         except Exception:
@@ -157,7 +159,7 @@ class CoprocessorIPCServer:
 
     async def _handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
-            raw = await asyncio.wait_for(reader.readline(), timeout=3.0)
+            raw = await compat_wait_for(reader.readline(), timeout=3.0)
             if not raw:
                 return
             req = json.loads(raw.decode("utf-8"))
@@ -271,9 +273,9 @@ class CoprocessorIPCServer:
             self.coprocessor.save_persistent_state(self.persist_file)
             return {"ok": True, "drivers": drvs}
         if cmd == "driver_audit":
-            ent = self.coprocessor.record_driver_audit(str(req.get("driver", "")), str(req.get("sha256", "")), str(req.get("status", "TRUSTED")))
+            drv_ent = self.coprocessor.record_driver_audit(str(req.get("driver", "")), str(req.get("sha256", "")), str(req.get("status", "TRUSTED")))
             self._sync_policy_toml()
-            return {"ok": True, **ent}
+            return {"ok": True, **drv_ent}
         if cmd == "set_thresholds":
             res_t = self.coprocessor.update_thresholds(req.get("cpu_percent"), req.get("ram_percent"), req.get("process_ram_mb"))
             self._sync_policy_toml()
@@ -287,11 +289,11 @@ async def send_ipc_command(state_dir: str | Path, payload: dict[str, Any], timeo
     meta = json.loads((Path(state_dir) / "ipc_endpoint.json").read_text(encoding="utf-8"))
     req = dict(payload)
     req["token"] = meta["token"]
-    reader, writer = await asyncio.wait_for(asyncio.open_connection(meta["host"], int(meta["port"]), limit=4 * 1024 * 1024), timeout=timeout)
+    reader, writer = await compat_wait_for(asyncio.open_connection(meta["host"], int(meta["port"]), limit=4 * 1024 * 1024), timeout=timeout)
     try:
         writer.write((json.dumps(req, ensure_ascii=False) + "\n").encode("utf-8"))
         await writer.drain()
-        line = await asyncio.wait_for(reader.readline(), timeout=timeout)
+        line = await compat_wait_for(reader.readline(), timeout=timeout)
         return json.loads(line.decode("utf-8"))
     finally:
         writer.close()

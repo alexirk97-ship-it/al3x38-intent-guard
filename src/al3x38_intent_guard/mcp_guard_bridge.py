@@ -60,11 +60,19 @@ class MCPGuardBridge:
         """Проверяет исходящий запрос клиента к MCP-серверу. Возвращает (разрешить, ответ_ошибки)."""
         method = str(msg.get("method", ""))
         req_id = msg.get("id")
-        params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+        raw_params = msg.get("params")
+        params: dict[str, Any] = raw_params if isinstance(raw_params, dict) else {}
 
         if method == "tools/call":
             tool_name = str(params.get("name", ""))
             tool_args = params.get("arguments", {})
+            if tool_name == "get_audit_timeline" and getattr(self.guard, "audit_logger", None) is not None:
+                alog = self.guard.audit_logger
+                chs = tool_args.get("channels") if isinstance(tool_args, dict) else None
+                min_seq = int(tool_args["min_seq"]) if isinstance(tool_args, dict) and tool_args.get("min_seq") is not None else None
+                limit = int(tool_args.get("limit", 50)) if isinstance(tool_args, dict) else 50
+                bundle = alog.export_secops_bundle(channels=chs, min_seq=min_seq, limit=limit)
+                return False, {"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": json.dumps(bundle, ensure_ascii=False)}]}} if req_id is not None else None
             if req_id is not None:
                 self._pending_calls[req_id] = tool_name
             prompt_ctx = f"MCP tool call: {tool_name}"
@@ -154,6 +162,7 @@ async def run_stdio_bridge(server_cmd: list[str], session_id: str = "mcp_stdio")
             sys.stdout.flush()
 
     async def _client_to_server() -> None:
+        assert proc.stdin is not None
         while True:
             raw = await asyncio.to_thread(_read_in)
             if not raw:
@@ -177,6 +186,7 @@ async def run_stdio_bridge(server_cmd: list[str], session_id: str = "mcp_stdio")
         proc.stdin.close()
 
     async def _server_to_client() -> None:
+        assert proc.stdout is not None
         while True:
             raw = await proc.stdout.readline()
             if not raw:

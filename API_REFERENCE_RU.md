@@ -1,8 +1,8 @@
-# Полный справочник публичного API (`al3x38-intent-guard` v1.6.5)
+# Полный справочник публичного API (`al3x38-intent-guard` v1.7.0)
 
 [English](API_REFERENCE.md) | **Русский**
 
-Сформировано из `al3x38_intent_guard.__all__` (**94 публичных символа**).
+Сформировано из `al3x38_intent_guard.__all__` (**96 публичных символа**).
 
 | Символ | Тип | Параметры | Назначение |
 | :--- | :---: | :--- | :--- |
@@ -72,7 +72,7 @@
 | `ToolInvocation` | Класс | `(name, arguments)` | Описание вызова инструмента или функции агентом с аргументами. |
 | `VinogradovResult` | Класс | `(phase_coherence, synthesis_quality, is_coherent)` | Результат проверки тригонометрической фазовой когерентности оценок. |
 | `WatchContext` | Класс | `(session_id, prompt)` | Контекстный менеджер привязки синхронного блока кода к активной сессии. |
-| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.6.5`). |
+| `__version__` | Константа | `str` | Текущая версия пакета `al3x38-intent-guard` (`1.7.0`). |
 | `batch_cosine` | Функция | `(query, matrix)` | Пакетное косинусное сходство запроса со строками матрицы на C++20 SIMD. |
 | `build_native_core` | Функция | `(force)` | Компиляция нативной библиотеки `native/intent_core.cpp` в кэш пользователя. |
 | `codepoint_entropy_and_anomalies` | Функция | `(text)` | Однопроходный UTF-32 сканер энтропии, суррогатов, тегов и гомоглифов. |
@@ -96,7 +96,7 @@
 | `target_matches_ip` | Функция | `(rule_target, ip_str)` | Проверка попадания IP-адреса под правило блокировки (одиночный IP или CIDR). |
 | `vinogradov_phase_check` | Функция | `(scores)` | Проверка фазовой когерентности последовательности оценок по сумме Виноградова. |
 
-### Символы v1.6.0 - v1.6.2 (Canary-ловушки и автоподключение MCP)
+### Символы v1.6.0 - v1.7.0 (Canary-ловушки, автоподключение MCP и 4-канальный аудит)
 
 | Символ | Назначение |
 | :--- | :--- |
@@ -105,3 +105,10 @@
 | `detect_mcp_config_path` | Находит путь к файлу конфигурации MCP для `claude`, `cursor` или `windsurf`. |
 | `wire_mcp_config` | Делает резервную копию и оборачивает `stdio` MCP-серверы в `mcp_guard_bridge.py`. |
 | `unwire_mcp_config` | Восстанавливает исходные команды запуска `stdio` MCP-серверов. |
+| `AuditLogger` | 4-канальный криптографический журнал аудита JSONL с независимыми квотами, подавлением флуда и цепочкой HMAC-BLAKE2b (`audit_logger.py`). |
+| `AuditRecord` | Структурированная запись аудита со сквозным счётчиком `seq`, `prev_hash`, `mac` и форматерами для человека и SecOps (`audit_logger.py`). |
+| `IntentGuardCore.attach_audit_logger` | Подключает 4-канальный `AuditLogger` к ядру выравнивания (`core.py`). |
+| `IntentGuardCore.learn_from_audit_bundle` | Поглощает верифицированные SecOps-инциденты в векторную иммунную память (`core.py`). |
+| `IntentGuardCore.check_immune_memory` | Проверяет косинусное сходство шага с накопленными иммунными антителами (`core.py`). |
+| `AuditLogger.install_global_excepthooks` | Перехватывает необработанные исключения потоков в `runtime_errors.jsonl` с `fsync` (`audit_logger.py`). |
+| `compat_wait_for` | Использует `asyncio.timeout` на Python 3.11+ с откатом на `asyncio.wait_for` для 3.10 (`_async_compat.py`). |

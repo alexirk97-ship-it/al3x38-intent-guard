@@ -118,7 +118,7 @@ def install_import_shield(
                     raise PermissionError(f"VM audit blocked policy-restricted dlopen: {target_lib!r}")
 
         sys.addaudithook(_audit_hook)
-        sys._al3x38_pkg_import_shield_active = True
+        sys._al3x38_pkg_import_shield_active = True  # type: ignore[attr-defined]
 
     return shield
 

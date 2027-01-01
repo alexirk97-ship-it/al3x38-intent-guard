@@ -303,7 +303,7 @@ def test_61_to_70_coprocessor_process_ledger_and_kill_guards() -> None:
     ok_miss = cp.approve_kill(99999998)
     assert isinstance(ok_miss, bool)
 
-    # 63–66. Штрафы снижают trust процесса и переводят статус в THROTTLE -> RECOMMEND_KILL
+    # 63-66. Штрафы снижают trust процесса и переводят статус в THROTTLE -> RECOMMEND_KILL
     cp.penalize_process(667788, "suspect_proc.exe", penalty=0.40, reason="step1")
     rec1 = cp.process_ledger[667788]
     assert rec1.trust < 1.0
@@ -312,7 +312,7 @@ def test_61_to_70_coprocessor_process_ledger_and_kill_guards() -> None:
     rec2 = cp.process_ledger[667788]
     assert rec2.status == "RECOMMEND_KILL"
 
-    # 67–70. Очистка истории транзакций и проверка get_status_snapshot
+    # 67-70. Очистка истории транзакций и проверка get_status_snapshot
     assert cp.mode == "enforce"
     assert len(cp.process_ledger) >= 1
     cp._transactions.clear()
@@ -372,7 +372,7 @@ def test_81_to_90_coprocessor_block_unblock_matrix(host: str, reason: str, expec
 
 def test_91_to_95_kernel_firewall_manager_status_and_batch_rules() -> None:
     kfw = KernelFirewallManager(prefer_kernel=False)
-    # 91–93. Пакетная блокировка и разблокировка валидных IP в userspace_only режиме
+    # 91-93. Пакетная блокировка и разблокировка валидных IP в userspace_only режиме
     for ip in ("8.8.4.4", "1.1.1.2", "203.0.113.0/24"):
         r_blk = kfw.apply_block(ip, block=True)
         assert r_blk.backend == "userspace_only"

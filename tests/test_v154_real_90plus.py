@@ -141,7 +141,7 @@ def test_04_widget_offline_daemon_all_buttons_safe_noop(tmp_path: Path) -> None:
 def test_05_import_shield_pep578_audit_hook_import_and_dlopen() -> None:
     sh = install_import_shield(("telnetlib", "ctypes"))
     try:
-        # Покрываем строки 107–118 import_shield.py (PEP-578 audit events: import и ctypes.dlopen)
+        # Покрываем строки 107-118 import_shield.py (PEP-578 audit events: import и ctypes.dlopen)
         with pytest.raises(ImportError):
             sys.audit("import", "telnetlib", None, None, None)
         with pytest.raises(PermissionError):
@@ -160,7 +160,7 @@ def test_06_coprocessor_linux_telemetry_rss_and_thermal_branches(tmp_path: Path)
         snap_unk = cp.collect_telemetry()
         assert snap_unk.platform == "freebsd" and snap_unk.cpu_load_ratio == 0.0
 
-    # 2. _collect_linux_telemetry с двумя замерами /proc/meminfo и /proc/stat (строки 330–353)
+    # 2. _collect_linux_telemetry с двумя замерами /proc/meminfo и /proc/stat (строки 330-353)
     meminfo_data = "MemTotal:       16384000 kB\nMemAvailable:    4096000 kB\n"
     stat_samples = iter([
         "cpu  1000 100 300 8600 0 0 0 0 0 0\n",
@@ -187,7 +187,7 @@ def test_06_coprocessor_linux_telemetry_rss_and_thermal_branches(tmp_path: Path)
         with patch("os.path.isfile", return_value=True), patch("os.sysconf", return_value=4096, create=True):
             assert cp.get_self_rss_mb() == 16.0
 
-    # 3. read_hardware_temp_c с реальным временным каталогом thermal_zone (строки 410–421)
+    # 3. read_hardware_temp_c с реальным временным каталогом thermal_zone (строки 410-421)
     t_root = tmp_path / "thermal"
     tz0 = t_root / "thermal_zone0"
     tz0.mkdir(parents=True)

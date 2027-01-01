@@ -59,6 +59,13 @@ enabled = true
 opacity = 0.92
 always_on_top = true
 refresh_ms = 1500
+
+[audit]
+security_max_mb = 15.0
+network_max_mb = 15.0
+system_max_mb = 10.0
+errors_max_mb = 15.0
+dedup_window_sec = 5.0
 """
 
 @dataclass
@@ -102,6 +109,11 @@ class CoprocessorPolicy:
     prometheus_port: int = 9108
     prometheus_token: str = ""
     kernel_firewall_enabled: bool = True
+    audit_security_max_mb: float = 15.0
+    audit_network_max_mb: float = 15.0
+    audit_system_max_mb: float = 10.0
+    audit_errors_max_mb: float = 15.0
+    audit_dedup_window_sec: float = 5.0
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> CoprocessorPolicy:
@@ -113,6 +125,7 @@ class CoprocessorPolicy:
         cn = raw.get("connectors", {}) if isinstance(raw.get("connectors"), dict) else {}
         wg = raw.get("widget", {}) if isinstance(raw.get("widget"), dict) else {}
         pm = raw.get("prometheus", {}) if isinstance(raw.get("prometheus"), dict) else {}
+        au = raw.get("audit", {}) if isinstance(raw.get("audit"), dict) else {}
 
         mode_raw = str(gen.get("mode", "observe")).strip().lower()
         mode: Literal["observe", "enforce"] = "enforce" if mode_raw == "enforce" else "observe"
@@ -166,6 +179,11 @@ class CoprocessorPolicy:
             prometheus_port=max(0, min(65535, int(pm.get("port", 9108)))),
             prometheus_token=str(pm.get("token", "")).strip(),
             kernel_firewall_enabled=bool(gen.get("kernel_firewall_enabled", True)),
+            audit_security_max_mb=max(0.01, float(au.get("security_max_mb", 15.0))),
+            audit_network_max_mb=max(0.01, float(au.get("network_max_mb", 15.0))),
+            audit_system_max_mb=max(0.01, float(au.get("system_max_mb", 10.0))),
+            audit_errors_max_mb=max(0.01, float(au.get("errors_max_mb", 15.0))),
+            audit_dedup_window_sec=max(0.0, float(au.get("dedup_window_sec", 5.0))),
         )
 
 def _migrate_toml_missing_keys(existing_text: str, template_text: str = DEFAULT_POLICY_TOML) -> str:

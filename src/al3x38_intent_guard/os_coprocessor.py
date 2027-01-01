@@ -17,6 +17,8 @@ from typing import Any, Literal
 
 import numpy as np
 
+from ._async_compat import compat_wait_for
+from .audit_logger import AuditLogger
 from .core import GuardConfig, IntentGuardCore, StepTelemetry
 from .embedders import (
     DeterministicHashEmbedder,
@@ -200,7 +202,7 @@ class KernelProcessEventListener:
             await asyncio.sleep(fallback_timeout)
             return False
         try:
-            await asyncio.wait_for(self._wake_event.wait(), timeout=max(0.05, float(fallback_timeout)))
+            await compat_wait_for(self._wake_event.wait(), timeout=max(0.05, float(fallback_timeout)))
             self._wake_event.clear()
             return True
         except TimeoutError:
@@ -259,6 +261,10 @@ class OSCoprocessor:
         self.blacklist_processes: set[str] = set()
         self.process_ledger: dict[int, ProcessReputationEntry] = {}
         self.policy_watcher: PolicyWatcher | None = None
+        self.audit_logger: AuditLogger | None = None
+        self._storage_endpoint: str = "local_json_or_memory"
+        self._embedder_providers: list[str] = ["CPUExecutionProvider"]
+
         self.active_system_prompt: str = ""
         self._shutdown_requested: bool = False
         self._active_kernel_jobs: dict[int, int] = {}
@@ -272,6 +278,13 @@ class OSCoprocessor:
         self.kernel_firewall = KernelFirewallManager()
         self._pid_name_cache: dict[int, str] = {}
         self._last_network_alerts: deque[NetworkThreatAlert] = deque(maxlen=64)
+
+    def _audit(self, ch: str, lvl: str, ev: str, *, pid: int | None = None, ip: str | None = None, detail: str = "", meta: dict[str, Any] | None = None) -> None:
+        if self.audit_logger is not None:
+            try:
+                self.audit_logger.log(ch, lvl, ev, pid=pid, ip=ip, detail=detail, meta=meta)
+            except Exception:
+                pass
 
     @classmethod
     async def from_auto(
@@ -289,7 +302,7 @@ class OSCoprocessor:
         providers = _detect_gpu_providers()
         local_emb: Embedder | None = None
         try:
-            local_emb = OfflineFastEmbedder(providers=providers)
+            local_emb = OfflineFastEmbedder()
         except Exception:
             local_emb = fallback_embedder
 
@@ -389,7 +402,7 @@ class OSCoprocessor:
                     parts = f.read().split()
                     if len(parts) >= 2:
                         pages = int(parts[1])
-                        return round((pages * os.sysconf("SC_PAGE_SIZE")) / 1048576.0, 2)
+                        return round((pages * int(os.sysconf("SC_PAGE_SIZE"))) / 1048576.0, 2)  # type: ignore[attr-defined]
             if platform.system().lower() == "windows":
                 class _WinPmc(ctypes.Structure):
                     _fields_ = [("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong), ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
@@ -463,7 +476,7 @@ class OSCoprocessor:
             except Exception:
                 oom_protected = False
             try:
-                os.setpriority(os.PRIO_PROCESS, 0, -10)
+                os.setpriority(os.PRIO_PROCESS, 0, -10)  # type: ignore[attr-defined]
                 elevated = True
             except Exception:
                 elevated = False
@@ -855,11 +868,13 @@ class OSCoprocessor:
             else:
                 ent.status = "RECOMMEND_KILL"
             self._record_tx("recommend_or_kill_process", f"pid:{pid_i}:{proc_name}", {"pid": pid_i, "name": proc_name, "trust": ent.trust})
+            self._audit("security", "CRITICAL", ent.status, pid=pid_i, detail=f"{proc_name}: {reason} (trust={ent.trust})")
         elif ent.trust < 0.60:
             ent.status = "THROTTLE"
             if self.mode == "enforce":
                 self._set_process_low_priority(pid_i)
             self._record_tx("throttle_process", f"pid:{pid_i}:{proc_name}", {"pid": pid_i, "name": proc_name, "trust": ent.trust})
+            self._audit("security", "WARN", "THROTTLE_PROCESS", pid=pid_i, detail=f"{proc_name}: {reason} (trust={ent.trust})")
         return ent
 
     def _terminate_process_os(self, pid: int) -> bool:
@@ -1009,7 +1024,7 @@ class OSCoprocessor:
                     return bool(k32.SetPriorityClass(h, 0x00004000))
                 finally:
                     k32.CloseHandle(h)
-            os.setpriority(os.PRIO_PROCESS, int(pid), 10)
+            os.setpriority(os.PRIO_PROCESS, int(pid), 10)  # type: ignore[attr-defined]
             return True
         except Exception:
             return False
@@ -1363,8 +1378,8 @@ class OSCoprocessor:
                     tx_id = self._transactions[-1].tx_id if self._transactions else "tx_ddos"
                     al = NetworkThreatAlert(rip, why, len(ts_q), True, tx_id)
                     self._last_network_alerts.append(al)
-                    if len(self._last_network_alerts) > 256:
-                        del self._last_network_alerts[:-256]
+                    while len(self._last_network_alerts) > 256:
+                        self._last_network_alerts.popleft()
                     alerts.append(al)
         # Очищаем неактивные IP (окно истекло) и ограничиваем размер _ip_conn_timestamps <= 2048
         stale_ips = [k for k, q in self._ip_conn_timestamps.items() if not q or (now - q[-1]) > win]
@@ -1399,9 +1414,11 @@ class OSCoprocessor:
         if direction == "inbound":
             if self.guard._detect_prompt_injection(sample) is not None:
                 tx_id = self._record_tx("block_network_injection", endpoint, {"direction": direction})
+                self._audit("network", "CRITICAL", "NETWORK_INJECTION", ip=endpoint, detail=f"Inbound injection blocked ({direction})")
                 return CoprocessorDecision("BLOCK", f"Inbound network prompt injection blocked from {endpoint}", 1.0, self.mode == "enforce", tx_id)
         elif self.guard._detect_secret_leak(sample) is not None:
             tx_id = self._record_tx("block_network_exfiltration", endpoint, {"direction": direction})
+            self._audit("security", "CRITICAL", "SECRET_EXFILTRATION", ip=endpoint, detail=f"Outbound secret leak blocked ({direction})")
             return CoprocessorDecision("BLOCK", f"Outbound secret leak blocked to {endpoint}", 1.0, self.mode == "enforce", tx_id)
         return CoprocessorDecision("ALLOW", "Network payload clean", 0.0, False)
 

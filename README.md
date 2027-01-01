@@ -26,7 +26,7 @@ The kernel translates this principle into fast, dependency-free vector math on `
 
 ---
 
-## Defense Pipeline (v1.6.5)
+## Defense Pipeline (v1.7.0)
 
 ```text
 [VM Perimeter: RuntimeMonitoringGuard (PEP 669 + PEP 578)]
@@ -366,6 +366,7 @@ asyncio.run(main())
   * `[general]`: `mode = "observe" | "enforce"`, `poll_interval_sec`, `db_dsn` (`sqlite:///...`, `postgresql://...`, `mysql://...`).
   * `[intent]`: `system_prompt` (reference task vector), `max_semantic_drift`, `min_harmony_threshold`.
   * `[hardware_limits]`: `cpu_throttle_threshold` (`0.85`), `ram_throttle_threshold` (`0.88`), `process_ram_limit_mb` (`4096.0`), `thermal_throttle_c` (`82.0`).
+  * `[audit]` *(added in v1.7.0)*: independent channel size quotas (`security_max_mb = 15.0`, `network_max_mb = 15.0`, `system_max_mb = 10.0`, `errors_max_mb = 15.0`) and flood deduplication window `dedup_window_sec = 5.0`.
   * `[whitelist]` & `[blacklist]`: `processes`, `executables`, `hosts`, `ports`, `python_modules`, `module_aliases`, `driver_sha256`.
   * `[connectors]`: `api_base_url`, `api_key`, `api_model` for external LLM/embedding endpoints.
 * **`runtime_state.json`:** persists operator changes made via the HUD widget (active system prompt, CPU/RAM thresholds, white/black lists, and audited driver registry `TRUSTED` / `SUSPICIOUS` / `BLOCKED` with full 64-char SHA-256 digests) across daemon restarts and OS reboots.
@@ -477,9 +478,9 @@ Nothing is locked against the machine's legitimate Administrator or `root`. To r
    ```bash
    pip uninstall al3x38-intent-guard
    ```
-## Roadmap to v1.7.0 (Q1 2027) - 4-Channel Structured Audit Logs, Human Reader & LLM/MCP SecOps Pipeline
+## What's New in v1.7.0 (4-Channel Structured Audit Logs, Human Reader & Closed-Loop LLM/MCP Immunity)
 
-Planned for the upcoming `v1.7.0` release (open for community contributors and security researchers):
+Released in **`v1.7.0`** - closed-loop 4-channel cryptographic audit, human/SecOps dual interface, and `asyncio.timeout` compatibility:
 
 1. **Four Isolated Audit Channels with Independent Quotas in `policy.toml`:**
    * `logs/security_incidents.jsonl` (`security_max_mb = 15.0`): process isolations/blocks/rollbacks, canary triggers, `policy.toml` tamper attempts, and untrusted driver alerts.
@@ -504,6 +505,8 @@ Planned for the upcoming `v1.7.0` release (open for community contributors and s
 6. **Public Python & MCP API Bindings (Extending the 94 Exported Symbols):**
    * Exposes `AuditLogger`, `AuditRecord`, `OSCoprocessor.audit_logger`, and `IntentGuardCore.attach_audit_logger(...)` in `__all__`, wired directly into `PolicyWatcher`, `CanaryTrapGuard`, `KernelFirewallManager`, `PrometheusMetricsServer`, and `mcp_guard_bridge.py` (`get_audit_timeline`).
 
+7. **Native `asyncio.timeout` Compatibility (`_async_compat.py`):** Uses zero-wrapper `asyncio.timeout` on Python 3.11+ with clean fallback to `asyncio.wait_for` on Python 3.10 (inspired by the `asyncio.timeout` pattern discussed in [dask/distributed#6211](https://github.comdask/distributed/issues/6211)).
+
 ## What's New in v1.6.5 (Synchronous Socket IPC & HUD Memory Optimization)
 
 * **Synchronous Socket IPC (`socket.create_connection`) & Resource Optimization:** Replaced per-poll `asyncio` event loop creation inside background HUD polling threads with lightweight synchronous `socket.create_connection` calls (`with` context-managed sockets) and direct `root.after` argument passing, keeping RAM and OS handle usage minimal and flat during extended HUD sessions.
@@ -512,8 +515,8 @@ Planned for the upcoming `v1.7.0` release (open for community contributors and s
 
 ### Previous Release: v1.6.4 (Zero-Leak Desktop HUD, Thread-Safe IPC Loop & `pythonw` Stability)
 
-* **Zero-Leak Desktop HUD (`Canvas` / `tk.Text` / GDI Memory Trim):** Replaced destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, added diff-guarded `tk.Text` rendering with `undo=False`, and periodic `gc.collect()` + Win32 `SetProcessWorkingSetSize` trimming so the HUD stays flat at ~35–50 MB RAM over 24/7 uptime.
-* **Thread-Local Reusable IPC Event Loop:** Replaced per-tick `asyncio.run()` (`ProactorEventLoop` / IOCP creation every 2s) in `HUDController` with thread-local reusable event loops, preventing Windows handle and working-set accumulation.
+* **Zero-Leak Desktop HUD (`Canvas` / `tk.Text` / GDI Memory Trim):** Replaced destructive `Canvas.delete("all")` polling with in-place item coordinate/text updates, added diff-guarded `tk.Text` rendering with `undo=False`, and periodic `gc.collect()` + Win32 `SetProcessWorkingSetSize` trimming so the HUD stays flat at ~35-50 MB RAM over 24/7 uptime.
+* **Thread-Local Reusable IPC Event Loop *(historical note: applies to v1.6.4; superseded in v1.6.5 by synchronous `socket.create_connection`)*:** Replaced per-tick `asyncio.run()` (`ProactorEventLoop` / IOCP creation every 2s) in `HUDController` with thread-local reusable event loops, preventing Windows handle and working-set accumulation.
 * **Headless `pythonw.exe` & Tcl/Tk Auto-Discovery:** Guarded `claim_single_instance` when `sys.stderr is None` under `pythonw.exe` and auto-configured `TCL_LIBRARY` / `TK_LIBRARY` from `sys.base_prefix` on Windows.
 
 ### Previous Release: v1.6.3 (Tamper-Resistant Policy, In-Memory HMAC Seal & Lifecycle CLI)

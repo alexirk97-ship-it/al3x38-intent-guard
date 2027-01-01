@@ -1,4 +1,4 @@
-# `al3x38-intent-guard` (TypeScript / Node.js SDK v1.6.5)
+# `al3x38-intent-guard` (TypeScript / Node.js SDK v1.7.0)
 
 Zero-dependency TypeScript and Node.js security client and JSON-RPC 2.0 `stdio` MCP guardrail bridge.
 

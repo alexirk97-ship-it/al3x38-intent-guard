@@ -965,7 +965,7 @@ def test_claim_single_instance_handles_none_stderr_under_pythonw(tmp_path: Path,
     monkeypatch.setattr(sys, "stderr", None)
 
     if os.name == "nt":
-        # На Windows PID 4 — реальный системный процесс ядра (System), должен защищаться и выбрасывать PermissionError
+        # На Windows PID 4 - реальный системный процесс ядра (System), должен защищаться и выбрасывать PermissionError
         (sdir / "daemon.pid").write_text("4", encoding="utf-8")
         with pytest.raises(PermissionError):
             cli_mod.claim_single_instance(sdir, "daemon")

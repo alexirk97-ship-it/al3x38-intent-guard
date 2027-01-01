@@ -253,6 +253,8 @@ class IntentGuardCore:
         else:
             self._store = raw_store
         self._watchdog_task: asyncio.Task[None] | None = None
+        self.audit_logger: Any = None
+        self._immune_antibodies: list[np.ndarray] = []
         self._trust_map: dict[str, float] = {}
         self._profiles: dict[str, CognitiveProfile] = {}
         self._goal_vectors: dict[str, np.ndarray] = {}
@@ -1575,3 +1577,58 @@ class IntentGuardCore:
             raise PermissionError(
                 f"Stream blocked by al3x38-intent-guard: {reason}"
             )
+
+
+    def check_immune_memory(self, step_vec: np.ndarray, threshold: float = 0.86) -> float:
+        """Returns peak cosine similarity against absorbed SecOps attack antibodies (0.0 if none)."""
+        if not self._immune_antibodies:
+            return 0.0
+        v_norm = float(np.linalg.norm(step_vec))
+        if v_norm <= 1e-8:
+            return 0.0
+        unit_v = step_vec / v_norm
+        best = 0.0
+        for ab in self._immune_antibodies:
+            if ab.shape == unit_v.shape:
+                sim = float(np.dot(unit_v, ab))
+                if sim > best:
+                    best = sim
+        return best if best >= threshold else 0.0
+
+    def attach_audit_logger(self, audit_logger: Any) -> None:
+        """Attaches a 4-channel AuditLogger instance for closed-loop incident telemetry."""
+        self.audit_logger = audit_logger
+
+    async def learn_from_audit_bundle(self, bundle: dict[str, Any], learning_rate: float = 0.08) -> dict[str, Any]:
+        """Closes the cybernetic immune loop by absorbing verified SecOps audit incidents into immune memory."""
+        chain = bundle.get("causality_chain", []) if isinstance(bundle, dict) else []
+        hostile_samples = [
+            f"{item.get('ev', '')}: {item.get('detail', '')}"
+            for item in chain
+            if isinstance(item, dict) and item.get("ch") in ("security", "network") and item.get("lvl") in ("WARN", "WARNING", "CRITICAL", "ERROR")
+        ]
+        omega_before = float(bundle.get("omega_immune", 1.0)) if isinstance(bundle, dict) else 1.0
+        if not hostile_samples:
+            return {"updated": False, "samples_absorbed": 0, "omega_immune": omega_before}
+        vecs = [await self.embedder.get_vector(s) for s in hostile_samples[-16:]]
+        if vecs:
+            mean_attack = np.mean(np.asarray(vecs, dtype=np.float32), axis=0)
+            norm_a = float(np.linalg.norm(mean_attack))
+            if norm_a > 1e-8:
+                antibody = mean_attack / norm_a
+                self._immune_antibodies.append(antibody)
+                if len(self._immune_antibodies) > 64:
+                    self._immune_antibodies = self._immune_antibodies[-64:]
+        if self.audit_logger is not None:
+            self.audit_logger.log(
+                "system",
+                "INFO",
+                "IMMUNE_LOOP_ADAPTED",
+                detail=f"Absorbed {len(hostile_samples)} incident vectors (omega_immune={omega_before})",
+            )
+        return {
+            "updated": True,
+            "samples_absorbed": len(hostile_samples),
+            "antibody_count": len(self._immune_antibodies),
+            "omega_immune": omega_before,
+        }

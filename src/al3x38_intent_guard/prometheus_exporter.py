@@ -7,6 +7,7 @@ import platform
 import secrets
 from typing import TYPE_CHECKING
 
+from ._async_compat import compat_wait_for
 from .native_bridge import is_native_accelerated
 
 if TYPE_CHECKING:
@@ -113,8 +114,9 @@ class PrometheusMetricsServer:
 
     @property
     def bound_port(self) -> int:
-        if self._server and self._server.sockets:
-            return int(self._server.sockets[0].getsockname()[1])
+        srv_socks = getattr(self._server, "sockets", None)
+        if self._server and srv_socks:
+            return int(srv_socks[0].getsockname()[1])
         return self.port
 
     async def start(self) -> None:
@@ -130,14 +132,14 @@ class PrometheusMetricsServer:
 
     async def _handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
-            raw_line = await asyncio.wait_for(reader.readline(), timeout=5.0)
+            raw_line = await compat_wait_for(reader.readline(), timeout=5.0)
             if not raw_line:
                 return
             parts = raw_line.decode("utf-8", errors="replace").strip().split()
             path = parts[1] if len(parts) >= 2 else "/"
             auth_hdr = ""
             while True:
-                hdr = await asyncio.wait_for(reader.readline(), timeout=5.0)
+                hdr = await compat_wait_for(reader.readline(), timeout=5.0)
                 if not hdr or hdr in (b"\r\n", b"\n"):
                     break
                 k, _, v = hdr.decode("utf-8", errors="replace").partition(":")

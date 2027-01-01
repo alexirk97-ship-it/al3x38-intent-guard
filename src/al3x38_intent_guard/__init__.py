@@ -4,6 +4,7 @@ from .alignment_probe import (
     ProbeReport,
     SyllogismTask,
 )
+from .audit_logger import AuditLogger, AuditRecord
 from .calibration import (
     CalibrationReport,
     CompassCalibrator,
@@ -111,7 +112,7 @@ from .storage import (
     StateStore,
 )
 
-__version__ = "1.6.5"
+__version__ = "1.7.0"
 
 __all__ = [
     "DEFAULT_INJECTION_PATTERNS",
@@ -154,6 +155,8 @@ __all__ = [
     "NetworkConnectionEntry",
     "NetworkThreatAlert",
     "CoprocessorIPCServer",
+    "AuditLogger",
+    "AuditRecord",
     "CoprocessorPolicy",
     "send_ipc_command",
     "OSCoprocessor",
