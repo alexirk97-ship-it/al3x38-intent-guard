@@ -505,7 +505,7 @@ Released in **`v1.7.0`** - closed-loop 4-channel cryptographic audit, human/SecO
 6. **Public Python & MCP API Bindings (Extending the 94 Exported Symbols):**
    * Exposes `AuditLogger`, `AuditRecord`, `OSCoprocessor.audit_logger`, and `IntentGuardCore.attach_audit_logger(...)` in `__all__`, wired directly into `PolicyWatcher`, `CanaryTrapGuard`, `KernelFirewallManager`, `PrometheusMetricsServer`, and `mcp_guard_bridge.py` (`get_audit_timeline`).
 
-7. **Native `asyncio.timeout` Compatibility (`_async_compat.py`):** Uses zero-wrapper `asyncio.timeout` on Python 3.11+ with clean fallback to `asyncio.wait_for` on Python 3.10 (inspired by the `asyncio.timeout` pattern discussed in [dask/distributed#6211](https://github.comdask/distributed/issues/6211)).
+7. **Native `asyncio.timeout` Compatibility (`_async_compat.py`):** Uses zero-wrapper `asyncio.timeout` on Python 3.11+ with clean fallback to `asyncio.wait_for` on Python 3.10 (inspired by the `asyncio.timeout` pattern discussed in [dask/distributed#6211](https://github.com/dask/distributed/issues/6211)).
 
 ## What's New in v1.6.5 (Synchronous Socket IPC & HUD Memory Optimization)
 

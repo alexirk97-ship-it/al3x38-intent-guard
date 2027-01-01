@@ -512,7 +512,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 6. **Привязка к публичным API и существующим модулям (расширение 94 символов в `API_REFERENCE`):**
    * В публичный экспорт `__all__` добавляются `AuditLogger`, `AuditRecord`, свойство `OSCoprocessor.audit_logger` и метод `IntentGuardCore.attach_audit_logger(...)` с прямой интеграцией в `PolicyWatcher`, `CanaryTrapGuard`, `KernelFirewallManager`, `PrometheusMetricsServer` и MCP-инструмент `get_audit_timeline` в `mcp_guard_bridge.py`.
 
-7. **Совместимость `asyncio.timeout` (`_async_compat.py`):** на Python 3.11+ используется нативный контекстный менеджер `asyncio.timeout` без создания лишних задач-обёрток с автоматическим откатом на `asyncio.wait_for` для Python 3.10 (по паттерну обсуждения в [dask/distributed#6211](https://github.comdask/distributed/issues/6211)).
+7. **Совместимость `asyncio.timeout` (`_async_compat.py`):** на Python 3.11+ используется нативный контекстный менеджер `asyncio.timeout` без создания лишних задач-обёрток с автоматическим откатом на `asyncio.wait_for` для Python 3.10 (по паттерну обсуждения в [dask/distributed#6211](https://github.com/dask/distributed/issues/6211)).
 
 ### Предыдущий релиз: v1.6.5 (Синхронный сокетный IPC и оптимизация потребления памяти HUD-виджета)
 

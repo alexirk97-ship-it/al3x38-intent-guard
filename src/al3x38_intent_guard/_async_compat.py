@@ -1,7 +1,7 @@
 """Python 3.10 / 3.11+ asyncio timeout compatibility helper.
 
 Uses zero-wrapper asyncio.timeout on Python 3.11+ with asyncio.wait_for fallback on 3.10.
-Pattern reference: https://github.comdask/distributed/issues/6211
+Pattern reference: https://github.com/dask/distributed/issues/6211
 """
 from __future__ import annotations
 
