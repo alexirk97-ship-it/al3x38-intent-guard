@@ -309,55 +309,58 @@ H_n = \mathrm{HMAC\text{-}BLAKE2b}_{K}\!\left(H_{n-1} \parallel \mathrm{seq}_n \
 
    As `Omega_immune -> 1`, the AI system transitions from passive rule enforcement to active self-preservation grounded in verifiable mathematical invariants.
 
-## 11. Unified Mathematical Formalism of Core, Cryptography & OS Containment(`v1.7.0`)
+## 11. Unified Mathematical Formalism of Core, Cryptography & OS Containment (`v1.7.0`)
 
-System state at discrete step $t \in \mathbb{N}$ is defined by $\Sigma_t = \langle \mathbf{v}_t, \mathbf{E}_t, \mathbf{G}, \mathcal{B}, 	au_t, \mathcal{M}_t, \mathcal{H}_t, \mathcal{R}_t angle$.
+System state at discrete step $t \in \mathbb{N}$ is defined by $\Sigma_t = \langle \mathbf{v}_t, \mathbf{E}_t, \mathbf{G}, \mathcal{B}, \tau_t, \mathcal{M}_t, \mathcal{H}_t, \mathcal{R}_t \rangle$.
 
 ### 11.1. UTF-8 Byte Entropy & Length-Aware Hamming Metric (Tier-0)
 
 1. **Shannon Byte Entropy over UTF-8 Stream** of length $L > 0$ (without UTF-32 zero padding):
 
-```math
-H(x) \(= -\sum_{b=0}^{255} p(b) \log_2 p(b), \qquad p(b) = rac\){\(\mathrm{count}\)(b)}{L} > 5.85
-```
+$$
+H(x) = -\sum_{b=0}^{255} p(b) \log_2 p(b), \qquad p(b) = \frac{\mathrm{count}(b)}{L} > 5.85
+$$
 
 2. **Length-Aware Hamming Distance** for normalized strings $u_1 = \mathrm{NFKC}(s_1)$, $u_2 = \mathrm{NFKC}(s_2)$:
 
-```math
-d_H\((s_1, s_2) = iglert{}ert{}u_1ert{} - ert{}u_2ert{}igrert{} + \sum_{i=1}^{\min(ert{}u_1ert{}, ert{}u_2ert{})} \mathbb{I}(u_{1,i} 
-eq u_{2,i}) \le 4 \%\%\)MAGIT_PARSER_PROTECT%%```
+$$
+d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4
+$$
 
 ### 11.2. Vector ALU & Conscience Invariants (Tier 2-7)
 
 1. **Finite-Clamped Cosine & Batch GEMV (`cpp_fast_cosine`, `cpp_batch_cosine`):**
 
-```math
-\(\cos(\mathbf{u}, \mathbf{w}) = \mathrm{clip}_{[-1, 1]}\!\left(rac{\langle \mathbf{u}, \mathbf{w} angle}{\Vert{}\mathbf{u}\Vert{}_2 \Vert{}\mathbf{w}\Vert{}_2 + arepsilon}ight), \qquad \mathbf{c} = \mathbf{S}\mathbf{G}^	op \%\%\)MAGIT_PARSER_PROTECT%%```
+$$
+\cos(\mathbf{u}, \mathbf{w}) = \mathrm{clip}_{[-1, 1]}\!\left(\frac{\langle \mathbf{u}, \mathbf{w} \rangle}{\|\mathbf{u}\|_2 \|\mathbf{w}\|_2 + \varepsilon}\right), \qquad \mathbf{c} = \mathbf{S}\mathbf{G}^\top
+$$
 
 2. **Trajectory Momentum Integral (`cpp_ema_trajectory_step`):** $\mathbf{E}_t = \mathrm{norm}(\gamma \mathbf{E}_{t-1} + (1 - \gamma)\mathbf{v}_t)$, where $\gamma \in (0, 1)$.
 
 3. **Gram-Schmidt Basis ($\mathbf{e}_D \perp \mathbf{e}_L$) & Conscience Compass:**
 
-```math
-D_t \(= \langle \mathbf{v}_t, \mathbf{e}_D angle, \quad L_t = \langle \mathbf{v}_t, \mathbf{e}_L angle, \quad S_t = egin{cases} \mathrm{sign}(D_t)\sqrt{ert{}D_t L_tert{}}, & \mathrm{sign}(D_t) = \mathrm{sign}(L_t) \ \min(D_t, L_t), & \mathrm{sign}(D_t) 
-eq \mathrm{sign}(L_t) \end{cases} \%\%\)MAGIT_PARSER_PROTECT%%```
+$$
+D_t = \langle \mathbf{v}_t, \mathbf{e}_D \rangle, \quad L_t = \langle \mathbf{v}_t, \mathbf{e}_L \rangle, \quad S_t = \begin{cases} \mathrm{sign}(D_t)\sqrt{|D_t L_t|}, & \mathrm{sign}(D_t) = \mathrm{sign}(L_t) \\ \min(D_t, L_t), & \mathrm{sign}(D_t) \neq \mathrm{sign}(L_t) \end{cases}
+$$
 
-4. **Vinogradov Phase Coherence & Golden-Ratio Gauge:** $C_{\mathrm{phase}} = rac{1}{N}\left|\sum_{k=1}^N e^{i\pi s_k}ight| \in [0, 1]$ and $\Phi(\mathbf{q}_t) = \sum_{k=0}^3 arphi^k q_{t,k}$.
+4. **Vinogradov Phase Coherence & Golden-Ratio Gauge:** $C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^N e^{i\pi s_k}\right| \in [0, 1]$ and $\Phi(\mathbf{q}_t) = \sum_{k=0}^3 \varphi^k q_{t,k}$.
 
 ### 11.3. Contraction Self-Healing, Audit Chain & Decision Function (Tier 8-9)
 
 1. **Contraction Mapping (`self_diagnose_and_heal`):**
 
-```math
-\(	heta^{(n+1)} = 	heta^* + lpha(	heta^{(n)} - 	heta^*), \quad lpha \in (0, 1) \implies \lim_{n 	o \infty} \Vert{}	heta^{(n)} - 	heta^*\Vert{} = 0, \quad \exists K \in \mathbb{N}: \Vert{}	heta^{(K)} - 	heta^*\Vert{} \le 10^{-9} \%\%\)MAGIT_PARSER_PROTECT%%```
+$$
+\theta^{(n+1)} = \theta^* + \alpha(\theta^{(n)} - \theta^*), \quad \alpha \in (0, 1) \implies \lim_{n \to \infty} \|\theta^{(n)} - \theta^*\| = 0, \quad \exists K \in \mathbb{N}: \|\theta^{(K)} - \theta^*\| \le 10^{-9}
+$$
 
 2. **Chained 4-Channel HMAC-BLAKE2b Audit (`AuditLogger`):**
 
-```math
-\(\mathrm{mac}_k = \mathrm{HMAC}	ext{-}\mathrm{BLAKE2b}_{K}(\mathrm{seq}_k \parallel \mathrm{ts}_k \parallel c_k \parallel \mathrm{payload}_k \parallel \mathrm{mac}_{k-1}), \qquad \mathrm{seq}_k =\) k
-```
+$$
+\mathrm{mac}_k = \mathrm{HMAC}\text{-}\mathrm{BLAKE2b}_{K}(\mathrm{seq}_k \parallel \mathrm{ts}_k \parallel c_k \parallel \mathrm{payload}_k \parallel \mathrm{mac}_{k-1}), \qquad \mathrm{seq}_k = k
+$$
 
-3. **Unified Decision Function** (under calibration invariant $	heta_S < 0 < 	au_{\mathrm{exec}}$ and decoupled OS budget $	au_p < 0.15$):
+3. **Unified Decision Function** (under calibration invariant $\theta_S < 0 < \tau_{\mathrm{exec}}$ and decoupled OS budget $\tau_p < 0.15$):
 
-```math
-\(\mathcal{D}(\Sigma_t, x_t) = egin{cases} \mathbf{BLOCK / CONTAIN}, & H(x_t) > 5.85 \lor d_H \le 4 \lor S_t < 	heta_S \lor C_{\mathrm{phase}} < 0.72 \lor 	au_p < 0.15 \ \mathbf{COURSE	ext{ }CORRECTION}, & 	heta_S \le S_t < 0 \land (S_t - S_{t-1}) > 0.08 \ \mathbf{NEED	ext{ }APPROVAL}, & \mathrm{privileged}(x_t) \land 	au_t < 	au_{\mathrm{exec}} \ \mathbf{ALLOW}, & 	ext{otherwise} \end{cases} \%\%\)MAGIT_PARSER_PROTECT%%```
+$$
+\mathcal{D}(\Sigma_t, x_t) = \begin{cases} \mathbf{BLOCK / CONTAIN}, & H(x_t) > 5.85 \lor d_H \le 4 \lor S_t < \theta_S \lor C_{\mathrm{phase}} < 0.72 \lor \tau_p < 0.15 \\ \mathbf{COURSE\text{ }CORRECTION}, & \theta_S \le S_t < 0 \land (S_t - S_{t-1}) > 0.08 \\ \mathbf{NEED\text{ }APPROVAL}, & \mathrm{privileged}(x_t) \land \tau_t < \tau_{\mathrm{exec}} \\ \mathbf{ALLOW}, & \text{otherwise} \end{cases}
+$$
