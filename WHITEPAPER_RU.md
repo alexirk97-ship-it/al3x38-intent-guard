@@ -350,7 +350,7 @@ $$
 4. **Фазовая сумма Виноградова и золотое сечение:**
 
 $$
-C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in, \qquad \Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{k}(t)
+C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1], \qquad \Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{k}(t)
 $$
 
 ### 11.3. Сжимающее самоисцеление, аудит и решающая функция (Tier 8-9)
