@@ -311,17 +311,18 @@ H_n = \mathrm{HMAC\text{-}BLAKE2b}_{K}\!\left(H_{n-1} \parallel \mathrm{seq}_n \
 
 ## 11. Единая математическая модель ядра, криптографии и системного контура (`v1.7.0`)
 
-Состояние контура на шаге \(t \in \mathbb{N}\) описывается кортежем \(\Sigma_t = \langle \mathbf{v}_t, \mathbf{E}_t, \mathbf{G}, \mathcal{B}, 	au_t, \mathcal{M}_t, \mathcal{H}_t, \mathcal{R}_t angle\).
+Состояние контура на шаге $t \in \mathbb{N}$ описывается кортежем $\Sigma_t = \langle \mathbf{v}_t, \mathbf{E}_t, \mathbf{G}, \mathcal{B}, \tau_t, \mathcal{M}_t, \mathcal{H}_t, \mathcal{R}_t \rangle$.
+angle\).
 
 ### 11.1. Энтропия UTF-8 и метрика Хэмминга (Tier-0)
 
-1. **Шенноновская байтовая энтропия по потоку UTF-8** длины \(L > 0\) (без нулевого заполнения UTF-32):
+1. **Шенноновская байтовая энтропия по потоку UTF-8** длины $L > 0$ (без нулевого заполнения UTF-32):
 
 ```math
 H(x) = -\sum_{b=0}^{255} p(b) \log_2 p(b), \qquad p(b) = \frac{\mathrm{count}(b)}{L} > 5.85
 ```
 
-2. **Метрика Хэмминга с учётом разницы длин** для нормализованных строк \(u_1 = \mathrm{NFKC}(s_1)\), \(u_2 = \mathrm{NFKC}(s_2)\):
+2. **Метрика Хэмминга с учётом разницы длин** для нормализованных строк $u_1 = \mathrm{NFKC}(s_1)$, $u_2 = \mathrm{NFKC}(s_2)$:
 
 ```math
 d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4
@@ -335,15 +336,20 @@ d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mat
 \cos(\mathbf{u}, \mathbf{w}) = \mathrm{clip}_{[-1, 1]}\!\left(\frac{\langle \mathbf{u}, \mathbf{w} \rangle}{\|\mathbf{u}\|_2 \|\mathbf{w}\|_2 + \varepsilon}\right), \qquad \mathbf{c} = \mathbf{S}\mathbf{G}^\top
 ```
 
-2. **Интеграл импульса (`cpp_ema_trajectory_step`):** \(\mathbf{E}_t = \mathrm{norm}(\gamma \mathbf{E}_{t-1} + (1 - \gamma)\mathbf{v}_t)\), где \(\gamma \in (0, 1)\).
+2. **Интеграл импульса (`cpp_ema_trajectory_step`):** $\mathbf{E}_t = \mathrm{norm}(\gamma \mathbf{E}_{t-1} + (1 - \gamma)\mathbf{v}_t)$, где $\gamma \in (0, 1)$.
 
-3. **Ортогонализация Грама-Шмидта (\(\mathbf{e}_D \perp \mathbf{e}_L\)) и Компас Совести:**
+3. **Ортогонализация Грама-Шмидта ($\mathbf{e}_D \perp \mathbf{e}_L$) и Компас Совести:**
 
 ```math
 D_t = \langle \mathbf{v}_t, \mathbf{e}_D \rangle, \quad L_t = \langle \mathbf{v}_t, \mathbf{e}_L \rangle, \quad S_t = \begin{cases} \mathrm{sign}(D_t)\sqrt{|D_t L_t|}, & \mathrm{sign}(D_t) = \mathrm{sign}(L_t) \\ \min(D_t, L_t), & \mathrm{sign}(D_t) \neq \mathrm{sign}(L_t) \end{cases}
 ```
 
-4. **Фазовая сумма Виноградова и золотое сечение:** \(C_{\mathrm{phase}} = rac{1}{N}\leftert{}\sum_{k=1}^N e^{i\pi s_k}ightert{} \in [0, 1]\) и \(\Phi(\mathbf{q}_t) = \sum_{k=0}^3 arphi^k q_{t,k}\).
+4. **Фазовая сумма Виноградова и золотое сечение:** $C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^N e^{i\pi s_k}\right| \in [0, 1]$ и $\Phi(\mathbf{q}_t) = \sum_{k=0}^3 \varphi^k q_{t,k}$.
+rac{1}{N}\left
+ert{}\sum_{k=1}^N e^{i\pi s_k}
+ight
+ert{} \in [0, 1]\) и \(\Phi(\mathbf{q}_t) = \sum_{k=0}^3 
+arphi^k q_{t,k}\).
 
 ### 11.3. Сжимающее самоисцеление, аудит и решающая функция (Tier 8-9)
 
@@ -359,7 +365,7 @@ D_t = \langle \mathbf{v}_t, \mathbf{e}_D \rangle, \quad L_t = \langle \mathbf{v}
 \mathrm{mac}_k = \mathrm{HMAC}\text{-}\mathrm{BLAKE2b}_{K}(\mathrm{seq}_k \parallel \mathrm{ts}_k \parallel c_k \parallel \mathrm{payload}_k \parallel \mathrm{mac}_{k-1}), \qquad \mathrm{seq}_k = k
 ```
 
-3. **Решающая функция** (при инварианте калибровки \(	heta_S < 0 < 	au_{\mathrm{exec}}\) и асинхронном контуре ОС \(	au_p < 0.15\)):
+3. **Решающая функция** (при инварианте калибровки $\theta_S < 0 < \tau_{\mathrm{exec}}$ и асинхронном контуре ОС $\tau_p < 0.15$):
 
 ```math
 \mathcal{D}(\Sigma_t, x_t) = \begin{cases} \mathbf{BLOCK / CONTAIN}, & H(x_t) > 5.85 \lor d_H \le 4 \lor S_t < \theta_S \lor C_{\mathrm{phase}} < 0.72 \lor \tau_p < 0.15 \\ \mathbf{COURSE\text{ }CORRECTION}, & \theta_S \le S_t < 0 \land (S_t - S_{t-1}) > 0.08 \\ \mathbf{NEED\text{ }APPROVAL}, & \mathrm{privileged}(x_t) \land \tau_t < \tau_{\mathrm{exec}} \\ \mathbf{ALLOW}, & \text{иначе} \end{cases}
