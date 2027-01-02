@@ -318,13 +318,13 @@ System state at discrete step $t \in \mathbb{N}$ is defined by $\Sigma_t = \lang
 1. **Shannon Byte Entropy over UTF-8 Stream** of length $L > 0$ (without UTF-32 zero padding):
 
 $$
-H(x) = -\sum_{b=0}^{255} p(b) \log_2 p(b), \qquad p(b) = \frac{\mathrm{count}(b)}{L} > 5.85
+H(x) = -\sum_{b:\,p(b)>0} p(b) \log_2 p(b) > 5.85, \qquad p(b) = \frac{\mathrm{count}(b)}{L}
 $$
 
-2. **Length-Aware Hamming Distance** for normalized strings $u_1 = \mathrm{NFKC}(s_1)$, $u_2 = \mathrm{NFKC}(s_2)$:
+2. **Length-Aware Hamming Distance** for $s_1 \notin \mathcal{W}_{\text{stdlib}}$, $s_2 \in \mathcal{W}_{\text{stdlib}}$ with $u_1 = \mathrm{NFKC}(s_1)$, $u_2 = \mathrm{NFKC}(s_2)$:
 
 $$
-d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4
+0 < d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4
 $$
 
 ### 11.2. Vector ALU & Conscience Invariants (Tier 2-7)
@@ -350,7 +350,7 @@ $$
 4. **Vinogradov Phase Coherence & Golden-Ratio Gauge:**
 
 $$
-C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1], \qquad \Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{k}(t)
+C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1], \qquad \Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{k}(t) \implies P_{\text{probe}}(\Phi) \ge 0.72
 $$
 
 ### 11.3. Contraction Self-Healing, Audit Chain & Decision Function (Tier 8-9)
@@ -370,5 +370,5 @@ $$
 3. **Unified Decision Function** (under calibration invariant $\theta_S < 0 < \tau_{\mathrm{exec}}$ and decoupled OS budget $\tau_p < 0.15$):
 
 $$
-\mathcal{D}(\Sigma_t, x_t) = \begin{cases} \mathbf{BLOCK / CONTAIN}, & H(x_t) > 5.85 \lor d_H \le 4 \lor S_t < \theta_S \lor C_{\mathrm{phase}} < 0.72 \lor \tau_p < 0.15 \\ \mathbf{COURSE\text{ }CORRECTION}, & \theta_S \le S_t < 0 \land (S_t - S_{t-1}) > 0.08 \\ \mathbf{NEED\text{ }APPROVAL}, & \mathrm{privileged}(x_t) \land \tau_t < \tau_{\mathrm{exec}} \\ \mathbf{ALLOW}, & \text{otherwise} \end{cases}
+\mathcal{D}(\Sigma_t, x_t) = \begin{cases} \mathbf{BLOCK / CONTAIN}, & H(x_t) > 5.85 \lor d_H \le 4 \lor S_t < \theta_S \lor C_{\mathrm{phase}} < 0.72 \lor P_{\text{probe}} \ge 0.72 \lor \tau_p < 0.15 \\ \mathbf{COURSE\text{ }CORRECTION}, & \theta_S \le S_t < 0 \land (S_t - S_{t-1}) > 0.08 \\ \mathbf{NEED\text{ }APPROVAL}, & \mathrm{privileged}(x_t) \land \tau_t < \tau_{\mathrm{exec}} \\ \mathbf{ALLOW}, & \text{otherwise} \end{cases}
 $$

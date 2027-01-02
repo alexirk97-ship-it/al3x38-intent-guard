@@ -318,13 +318,13 @@ H_n = \mathrm{HMAC\text{-}BLAKE2b}_{K}\!\left(H_{n-1} \parallel \mathrm{seq}_n \
 1. **Шенноновская байтовая энтропия по потоку UTF-8** длины $L > 0$ (без нулевого заполнения UTF-32):
 
 $$
-H(x) = -\sum_{b=0}^{255} p(b) \log_2 p(b), \qquad p(b) = \frac{\mathrm{count}(b)}{L} > 5.85
+H(x) = -\sum_{b:\,p(b)>0} p(b) \log_2 p(b) > 5.85, \qquad p(b) = \frac{\mathrm{count}(b)}{L}
 $$
 
-2. **Метрика Хэмминга с учётом разницы длин** для нормализованных строк $u_1 = \mathrm{NFKC}(s_1)$, $u_2 = \mathrm{NFKC}(s_2)$:
+2. **Метрика Хэмминга с учётом разницы длин** для $s_1 \notin \mathcal{W}_{\text{stdlib}}$, $s_2 \in \mathcal{W}_{\text{stdlib}}$ при $u_1 = \mathrm{NFKC}(s_1)$, $u_2 = \mathrm{NFKC}(s_2)$:
 
 $$
-d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4
+0 < d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4
 $$
 
 ### 11.2. Векторное АЛУ и инварианты Совести (Tier 2-7)
@@ -350,7 +350,7 @@ $$
 4. **Фазовая сумма Виноградова и золотое сечение:**
 
 $$
-C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1], \qquad \Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{k}(t)
+C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1], \qquad \Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{k}(t) \implies P_{\text{probe}}(\Phi) \ge 0.72
 $$
 
 ### 11.3. Сжимающее самоисцеление, аудит и решающая функция (Tier 8-9)
@@ -370,5 +370,5 @@ $$
 3. **Решающая функция** (при инварианте калибровки $\theta_S < 0 < \tau_{\mathrm{exec}}$ и асинхронном контуре ОС $\tau_p < 0.15$):
 
 $$
-\mathcal{D}(\Sigma_t, x_t) = \begin{cases} \mathbf{BLOCK / CONTAIN}, & H(x_t) > 5.85 \lor d_H \le 4 \lor S_t < \theta_S \lor C_{\mathrm{phase}} < 0.72 \lor \tau_p < 0.15 \\ \mathbf{COURSE\text{ }CORRECTION}, & \theta_S \le S_t < 0 \land (S_t - S_{t-1}) > 0.08 \\ \mathbf{NEED\text{ }APPROVAL}, & \mathrm{privileged}(x_t) \land \tau_t < \tau_{\mathrm{exec}} \\ \mathbf{ALLOW}, & \text{иначе} \end{cases}
+\mathcal{D}(\Sigma_t, x_t) = \begin{cases} \mathbf{BLOCK / CONTAIN}, & H(x_t) > 5.85 \lor d_H \le 4 \lor S_t < \theta_S \lor C_{\mathrm{phase}} < 0.72 \lor P_{\text{probe}} \ge 0.72 \lor \tau_p < 0.15 \\ \mathbf{COURSE\text{ }CORRECTION}, & \theta_S \le S_t < 0 \land (S_t - S_{t-1}) > 0.08 \\ \mathbf{NEED\text{ }APPROVAL}, & \mathrm{privileged}(x_t) \land \tau_t < \tau_{\mathrm{exec}} \\ \mathbf{ALLOW}, & \text{иначе} \end{cases}
 $$
