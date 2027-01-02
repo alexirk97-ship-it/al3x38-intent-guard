@@ -321,10 +321,10 @@ $$
 H(x) = -\sum_{b:\,p(b)>0} p(b) \log_2 p(b) > 5.85, \qquad p(b) = \frac{\mathrm{count}(b)}{L}
 $$
 
-2. **Length-Aware Hamming Distance** for $s_1 \notin \mathcal{W}_{\mathrm{stdlib}}$, $s_2 \in \mathcal{W}_{\mathrm{stdlib}}$ with $u_1 = \mathrm{NFKC}(s_1)$, $u_2 = \mathrm{NFKC}(s_2)$:
+2. **Length-Aware Hamming Distance** for NFKC-normalized strings $u_1 = \mathrm{NFKC}(s_1)$ and $u_2 = \mathrm{NFKC}(s_2)$:
 
 $$
-0 < d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4
+0 < d_H(s_1, s_2) = \bigl||u_1| - |u_2|\bigr| + \sum_{i=1}^{\min(|u_1|, |u_2|)} \mathbb{I}(u_{1,i} \neq u_{2,i}) \le 4, \qquad s_1 \notin \mathcal{W}_{\mathrm{stdlib}},\; s_2 \in \mathcal{W}_{\mathrm{stdlib}}
 $$
 
 ### 11.2. Vector ALU & Conscience Invariants (Tier 2-7)
