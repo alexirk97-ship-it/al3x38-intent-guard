@@ -335,7 +335,7 @@ $$
 \cos(\mathbf{u}, \mathbf{w}) = \mathrm{clip}_{[-1, 1]}\!\left(\frac{\langle \mathbf{u}, \mathbf{w} \rangle}{\|\mathbf{u}\|_2 \|\mathbf{w}\|_2 + \varepsilon}\right), \qquad \mathbf{c} = \mathbf{S}\mathbf{G}^\top
 $$
 
-2. **Trajectory Momentum Integral (`cpp_ema_trajectory_step`):** $\mathbf{E}_t = \mathrm{norm}(\gamma \mathbf{E}_{t-1} + (1 - \gamma)\mathbf{v}_t)$, where $\gamma \in (0, 1)$.
+2. **Trajectory Momentum Integral (`cpp_ema_trajectory_step`):** $\mathbf{E}_{t} = \mathrm{norm}(\gamma \mathbf{E}_{t-1} + (1 - \gamma)\mathbf{v}_{t})$, where $\gamma \in (0, 1)$.
 
 3. **Gram-Schmidt Basis ($\mathbf{e}_D \perp \mathbf{e}_L$) & Conscience Compass:**
 
@@ -343,14 +343,14 @@ $$
 D_t = \langle \mathbf{v}_t, \mathbf{e}_D \rangle, \quad L_t = \langle \mathbf{v}_t, \mathbf{e}_L \rangle, \quad S_t = \begin{cases} \mathrm{sign}(D_t)\sqrt{|D_t L_t|}, & \mathrm{sign}(D_t) = \mathrm{sign}(L_t) \\ \min(D_t, L_t), & \mathrm{sign}(D_t) \neq \mathrm{sign}(L_t) \end{cases}
 $$
 
-4. **Vinogradov Phase Coherence & Golden-Ratio Gauge:** $C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^N e^{i\pi s_k}\right| \in [0, 1]$ and $\Phi(\mathbf{q}_t) = \sum_{k=0}^3 \varphi^k q_{t,k}$.
+4. **Vinogradov Phase Coherence & Golden-Ratio Gauge:** $C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1]$ and $\Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{t,k}$.
 
 ### 11.3. Contraction Self-Healing, Audit Chain & Decision Function (Tier 8-9)
 
 1. **Contraction Mapping (`self_diagnose_and_heal`):**
 
 $$
-\theta^{(n+1)} = \theta^* + \alpha(\theta^{(n)} - \theta^*), \quad \alpha \in (0, 1) \implies \lim_{n \to \infty} \|\theta^{(n)} - \theta^*\| = 0, \quad \exists K \in \mathbb{N}: \|\theta^{(K)} - \theta^*\| \le 10^{-9}
+\theta^{(n+1)} = \theta^{*} + \alpha(\theta^{(n)} - \theta^{*}), \quad \alpha \in (0, 1) \implies \lim_{n \to \infty} \|\theta^{(n)} - \theta^{*}\| = 0, \quad \exists K \in \mathbb{N}: \|\theta^{(K)} - \theta^{*}\| \le 10^{-9}
 $$
 
 2. **Chained 4-Channel HMAC-BLAKE2b Audit (`AuditLogger`):**
