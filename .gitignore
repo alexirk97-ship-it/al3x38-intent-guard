@@ -19,3 +19,6 @@ node_modules/
 !packages/
 packages/node/node_modules/
 packages/node/dist/
+
+# Compiled eBPF / C object files
+*.o
