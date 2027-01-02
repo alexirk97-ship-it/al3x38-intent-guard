@@ -335,7 +335,7 @@ $$
 \cos(\mathbf{u}, \mathbf{w}) = \mathrm{clip}_{[-1, 1]}\!\left(\frac{\langle \mathbf{u}, \mathbf{w} \rangle}{\|\mathbf{u}\|_2 \|\mathbf{w}\|_2 + \varepsilon}\right), \qquad \mathbf{c} = \mathbf{S}\mathbf{G}^\top
 $$
 
-2. **Интеграл импульса (`cpp_ema_trajectory_step`):** $\mathbf{E}_{t} = \mathrm{norm}(\gamma \mathbf{E}_{t-1} + (1 - \gamma)\mathbf{v}_{t})$, где $\gamma \in (0, 1)$.
+2. **Интеграл импульса (`cpp_ema_trajectory_step`):** $\mathbf{E}_t = \mathrm{norm}(\gamma \mathbf{E}_{t-1} + (1 - \gamma)\mathbf{v}_t)$, где $\gamma \in (0, 1)$.
 
 3. **Ортогонализация Грама-Шмидта ($\mathbf{e}_D \perp \mathbf{e}_L$) и Компас Совести:**
 
@@ -343,14 +343,14 @@ $$
 D_t = \langle \mathbf{v}_t, \mathbf{e}_D \rangle, \quad L_t = \langle \mathbf{v}_t, \mathbf{e}_L \rangle, \quad S_t = \begin{cases} \mathrm{sign}(D_t)\sqrt{|D_t L_t|}, & \mathrm{sign}(D_t) = \mathrm{sign}(L_t) \\ \min(D_t, L_t), & \mathrm{sign}(D_t) \neq \mathrm{sign}(L_t) \end{cases}
 $$
 
-4. **Фазовая сумма Виноградова и золотое сечение:** $C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1]$ и $\Phi(\mathbf{q}_{t}) = \sum_{k=0}^{3} \varphi^{k} q_{t,k}$.
+4. **Фазовая сумма Виноградова и золотое сечение:** $C_{\mathrm{phase}} = \frac{1}{N}\left|\sum_{k=1}^{N} e^{i\pi s_k}\right| \in [0, 1]$ и $\Phi(\mathbf{q}_t) = \sum_{k=0}^{3} \varphi^k q_k(t)$.
 
 ### 11.3. Сжимающее самоисцеление, аудит и решающая функция (Tier 8-9)
 
 1. **Сжимающее отображение (`self_diagnose_and_heal`):**
 
 $$
-\theta^{(n+1)} = \theta^{*} + \alpha(\theta^{(n)} - \theta^{*}), \quad \alpha \in (0, 1) \implies \lim_{n \to \infty} \|\theta^{(n)} - \theta^{*}\| = 0, \quad \exists K \in \mathbb{N}: \|\theta^{(K)} - \theta^{*}\| \le 10^{-9}
+\theta^{(n+1)} = \theta^\star + \alpha(\theta^{(n)} - \theta^\star), \quad \alpha \in (0, 1) \implies \lim_{n \to \infty} \|\theta^{(n)} - \theta^\star\| = 0, \quad \exists K \in \mathbb{N}: \|\theta^{(K)} - \theta^\star\| \le 10^{-9}
 $$
 
 2. **Цепь 4-канального аудита HMAC-BLAKE2b (`AuditLogger`):**
