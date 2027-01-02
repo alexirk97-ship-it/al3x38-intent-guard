@@ -44,4 +44,4 @@
 2. **Enterprise Control Plane:** разработка централизованного веб-сервера управления флотом машин с AI-агентами поверх готового экспортера Prometheus и аудита `HMAC-BLAKE2b`.
 3. **Пилотные внедрения (B2B):** запуск 3-5 платных пилотов в командах разработки, финтехе и компаниях, внедряющих автономных ИИ-агентов в закрытом контуре.
 
-**Контакт основателя:** Creator & Principal Maintainer `al3x38` | `alexirk97@gmail.com` | `https://github.com`
+**Контакт основателя:** Creator & Principal Maintainer `al3x38` | `alexirk97@gmail.com` | [https://github.com/alexirk97-ship-it/al3x38-intent-guard](https://github.com/alexirk97-ship-it/al3x38-intent-guard)

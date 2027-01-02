@@ -44,4 +44,4 @@ Capital goes directly to enterprise trust infrastructure and B2B commercializati
 2. **Fleet Control Plane:** Multi-node web console aggregating Prometheus `/metrics` and `HMAC-BLAKE2b` audit timelines across enterprise AI workstations.
 3. **B2B Design Partners:** Onboarding 3-5 paid enterprise pilots deploying autonomous AI agents in regulated or air-gapped environments.
 
-**Founder Contact:** Creator & Principal Maintainer `al3x38` | `alexirk97@gmail.com` | `https://github.com`
+**Founder Contact:** Creator & Principal Maintainer `al3x38` | `alexirk97@gmail.com` | [https://github.com/alexirk97-ship-it/al3x38-intent-guard](https://github.com/alexirk97-ship-it/al3x38-intent-guard)
